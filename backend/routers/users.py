@@ -122,3 +122,16 @@ def traiter_demande(demande_id: int, decision: str, admin: User = Depends(get_ad
             u.role = "proprietaire"
     db.commit()
     return _demande_dict(d, db)
+
+
+# ══ ADMINISTRATION ══
+@router.get("/")
+def lister_utilisateurs(recherche: Optional[str] = None, limit: int = 200, offset: int = 0,
+                        admin: User = Depends(get_admin_user), db: Session = Depends(get_db)):
+    """Comptes (admin uniquement), du plus récent au plus ancien."""
+    q = db.query(User)
+    if recherche:
+        s = f"%{recherche}%"
+        q = q.filter(User.email.ilike(s) | User.nom.ilike(s) | User.prenom.ilike(s))
+    users = q.order_by(User.id.desc()).offset(offset).limit(min(limit, 500)).all()
+    return [{**user_to_dict(u), "is_verified": bool(u.is_verified)} for u in users]

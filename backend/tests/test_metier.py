@@ -171,3 +171,11 @@ def test_contrat_champs_lus_par_flutter(client, proprio_et_residence):
     assert {"type", "id", "conversation_id", "sender_id", "contenu", "created_at"} <= m.keys()
     hist = client.get(f"/api/messages/conversations/{conv['id']}/messages", headers=h).json()
     assert {"id", "sender_id", "contenu", "created_at", "lu"} <= hist[0].keys()
+
+
+def test_liste_des_comptes_reservee_aux_admins(client):
+    _, h = creer_utilisateur(email="u@rezi.ci")
+    _, admin = creer_utilisateur(email="admin@rezi.ci", role="admin")
+    assert client.get("/api/users/", headers=h).status_code == 403
+    comptes = client.get("/api/users/?recherche=u@", headers=admin).json()
+    assert [c["email"] for c in comptes] == ["u@rezi.ci"] and "hashed_password" not in comptes[0]

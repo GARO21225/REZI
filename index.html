@@ -3376,6 +3376,9 @@ function nettoyerDonnees(v){
 function esc(t){
   return String(t??'').replace(/&(?!(amp|lt|gt|quot);)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+// Données de démonstration (annonces, avis, conversations… inventés) : UNIQUEMENT avec
+// ?demo=1 dans l'adresse (présentation). Jamais montrées par défaut à de vrais utilisateurs.
+const MODE_DEMO = new URLSearchParams(location.search).get('demo') === '1';
 (function(){
   const _json=Response.prototype.json;
   Response.prototype.json=async function(){ return nettoyerDonnees(await _json.call(this)); };
@@ -3475,7 +3478,7 @@ const CI_LIEUX = [
   {name:'Jacqueville',lat:5.205,lon:-4.415,type:'ville',desc:`Jacqueville, Côte d'Ivoire`},
 ];
 
-const DEMOS = [
+const DEMOS = MODE_DEMO ? [
   {id:1,titre:"Villa Prestige Cocody",adresse:"Rue des Jardins, Cocody",ville:"Abidjan",latitude:5.367,longitude:-3.968,type_logement:"villa",prix_par_nuit:85000,capacite:8,nb_chambres:4,nb_salles_bain:3,photo_facade_url:"https://images.unsplash.com/photo-1613977257363-707ba9348227?w=400",photos_supplementaires:["https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=600","https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=600","https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?w=600","https://images.unsplash.com/photo-1584738766473-61c083514bf4?w=600"],equipements:["Piscine","Jacuzzi","Jardin","Barbecue","Climatisation","Wi-Fi","TV écran plat","Parking","Sécurité 24h","Chauffe-eau","Cuisine équipée","Groupe électrogène"],disponible:true,note_moyenne:4.8,nb_avis:23,distance_km:2.1,description:"Magnifique villa avec piscine dans le quartier résidentiel de Cocody.",superficie:320},
   {id:2,titre:"Appartement Vue Mer Plateau",adresse:"Avenue Noguès, Plateau",ville:"Abidjan",latitude:5.3187,longitude:-4.0219,type_logement:"appartement",prix_par_nuit:35000,capacite:4,nb_chambres:2,nb_salles_bain:1,photo_facade_url:"https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=400",photos_supplementaires:["https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600","https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600","https://images.unsplash.com/photo-1536584754829-12214d404f32?w=600"],equipements:["Climatisation","Wi-Fi","TV écran plat","Sécurité 24h","Chauffe-eau","Réfrigérateur","Machine à café","Balcon"],disponible:true,note_moyenne:4.5,nb_avis:41,distance_km:5.8,description:"Superbe appartement meublé en plein cœur du Plateau financier.",superficie:85},
   {id:3,titre:"Studio Moderne Marcory",adresse:"Zone 4, Marcory",ville:"Abidjan",latitude:5.304,longitude:-4.004,type_logement:"studio",prix_par_nuit:15000,capacite:2,nb_chambres:1,nb_salles_bain:1,photo_facade_url:"https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=400",photos_supplementaires:[],equipements:["Climatisation","Wi-Fi","Cuisine équipée","Réfrigérateur","Micro-ondes","Chauffe-eau","Fer à repasser"],disponible:true,note_moyenne:4.2,nb_avis:18,distance_km:4.3,description:"Studio bien équipé, idéal pour séjour professionnel court.",superficie:35},
@@ -3486,7 +3489,7 @@ const DEMOS = [
   {id:8,titre:"Hôtel Palm Club Cocody",adresse:"Riviera Golf, Cocody",ville:"Abidjan",latitude:5.378,longitude:-3.962,type_logement:"hotel",prix_par_nuit:95000,capacite:2,nb_chambres:1,nb_salles_bain:1,photo_facade_url:"https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=400",photos_supplementaires:["https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=600","https://images.unsplash.com/photo-1615460549969-36fa19521a4f?w=600","https://images.unsplash.com/photo-1564501049412-61c2a3083791?w=600","https://images.unsplash.com/photo-1582719508461-905c673771fd?w=600"],equipements:["Piscine","Jacuzzi","Spa","Hammam","Gym / Salle sport","Sauna","Restaurant","Bar","Climatisation","Wi-Fi","TV écran plat","Netflix","Sécurité 24h","Parking","Navette aéroport","Coffre-fort","Vue golf","Chauffe-eau"],disponible:true,note_moyenne:4.9,nb_avis:287,distance_km:7.8,description:"Hôtel 5 étoiles avec vue sur le golf, le summum du luxe à Abidjan.",superficie:null},
   {id:9,titre:"Villa Bouaké Centre",adresse:"Quartier Commerce, Bouaké",ville:"Bouaké",latitude:7.691,longitude:-5.031,type_logement:"villa",prix_par_nuit:45000,capacite:6,nb_chambres:3,nb_salles_bain:2,photo_facade_url:"https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=400",photos_supplementaires:[],equipements:["Jardin","Barbecue","Climatisation","Parking","Wi-Fi","TV écran plat","Chauffe-eau","Cuisine équipée"],disponible:true,note_moyenne:4.3,nb_avis:15,distance_km:null,description:"Belle villa au cœur de Bouaké avec grand jardin.",superficie:250},
   {id:10,titre:"Appartement Grand-Bassam",adresse:"Bord de Mer, Grand-Bassam",ville:"Grand-Bassam",latitude:5.197,longitude:-3.741,type_logement:"appartement",prix_par_nuit:30000,capacite:4,nb_chambres:2,nb_salles_bain:1,photo_facade_url:"https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=400",photos_supplementaires:[],equipements:["Vue mer","Terrasse","Climatisation","Wi-Fi","TV écran plat","Chauffe-eau","Réfrigérateur","Machine à café","Balcon"],disponible:true,note_moyenne:4.7,nb_avis:33,distance_km:null,description:"Appartement en bord de mer à Grand-Bassam, vue imprenable.",superficie:90},
-];
+] : [];
 
 const GEO_CI = {
   "Abidjan":{"Abobo":["Abobo Baoulé","Agnissankoi","Avocatier","Cosmos","Sagbé","Williamsville"],"Adjamé":["Commerce","Liberté","Marché Gouro","Nord","Résidentiel"],"Cocody":["Angré","Bonoumin","Deux Plateaux","Riviera 1","Riviera 2","Riviera 3","Riviera 4","Riviera Golf","Saint-Jean","Vallon"],"Koumassi":["Centre","Zone Industrielle","Remblai"],"Marcory":["Anoumabo","Biétry","Centre","Zone 4A","Zone 4B"],"Plateau":["Centre","Commerce","Résidentiel"],"Port-Bouët":["Abouabou","Adjouffou","Vridi 1","Vridi 2"],"Treichville":["Canal","Commerce","Gare"],"Yopougon":["Andokoi","Faya","Koweït","Niangon Nord","Niangon Sud","Selmer","Sideci","Wassakara"]},
@@ -3685,7 +3688,7 @@ function useDemo(){
   if(!document.querySelector('.demo-banner')){
     const banner=document.createElement('div');
     banner.className='demo-banner';
-    banner.innerHTML='🎭 Mode démo — <a href="#" onclick="event.preventDefault();loadResidences()" style="color:var(--accent)">Reconnecter le backend</a>';
+    banner.innerHTML=(MODE_DEMO?'🎭 Mode démo (données fictives)':'⚠️ Service momentanément indisponible')+' — <a href="#" onclick="event.preventDefault();loadResidences()" style="color:var(--accent)">Réessayer</a>';
     document.body.appendChild(banner);
   }
 }
@@ -4140,7 +4143,7 @@ const CAL_MOIS  = ['Janvier','Février','Mars','Avril','Mai','Juin',
                    'Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
 // Dates réservées par résidence (chargées depuis l'API ou démo)
-const RESERVATIONS_DEMO = {
+const RESERVATIONS_DEMO = MODE_DEMO ? {
   1: [  // Villa Prestige Cocody
     {debut:'2026-03-22',fin:'2026-03-25'},
     {debut:'2026-04-05',fin:'2026-04-10'},
@@ -4149,7 +4152,7 @@ const RESERVATIONS_DEMO = {
   2: [{debut:'2026-03-28',fin:'2026-04-02'},{debut:'2026-04-14',fin:'2026-04-16'}],
   5: [{debut:'2026-04-01',fin:'2026-04-07'},{debut:'2026-04-22',fin:'2026-04-25'}],
   7: [{debut:'2026-03-23',fin:'2026-03-24'},{debut:'2026-04-03',fin:'2026-04-05'},{debut:'2026-04-11',fin:'2026-04-13'}],
-};
+} : {};
 
 function dateToStr(d){ return d.toISOString().split('T')[0]; }
 function strToDate(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
@@ -5662,7 +5665,7 @@ function cycleLang() {
 
 
 // ══ AVIS DÉMO ══
-const AVIS_DEMO = {
+const AVIS_DEMO = MODE_DEMO ? {
   1: [
     {id:1,auteur:'Koné Mamadou',initiales:'KM',date:'15 mars 2026',note:5,
      verifie:true,sejour:'10–13 mars 2026',
@@ -5699,7 +5702,7 @@ const AVIS_DEMO = {
      sous_notes:{proprete:5,communication:5,emplacement:5,rapport_qualite:5},
      reponse:null},
   ],
-};
+} : {};
 
 
 // ══════════════════════════════════════════════════════════════
@@ -5921,6 +5924,9 @@ async function soumettreAvis() {
         return;
       }
     } catch(e) { showToast('error','Erreur réseau, réessayez.'); return; }
+  } else if(!MODE_DEMO) {
+    showToast('error','Service indisponible : votre avis n\'a pas été publié.');
+    return;
   } else {
     // Mode démo — ajouter localement
     const r = state.residences.find(x => x.id === avisState.residenceId);
@@ -9412,14 +9418,14 @@ function renderDashTab(tab,u,myProps){
 
 // ══ MESSAGERIE ══
 
-const HISTORIQUE_DEMO=[
+const HISTORIQUE_DEMO= MODE_DEMO ? [
   {id:1,residence:'Villa Prestige Cocody',residence_id:1,photo:'https://images.unsplash.com/photo-1613977257363-707ba9348227?w=100',debut:'22/03/2026',fin:'25/03/2026',nb_nuits:3,total:255000,statut:'confirmee',paiement:'Orange Money',ref:'RZI-20260322-A1B2',date_commande:'21/03/2026',note:0,avis:''},
   {id:2,residence:'Duplex Luxe Riviera',residence_id:5,photo:'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=100',debut:'28/03/2026',fin:'02/04/2026',nb_nuits:5,total:325000,statut:'en_attente',paiement:'Wave',ref:'RZI-20260325-C3D4',date_commande:'24/03/2026',note:0,avis:''},
   {id:3,residence:'Studio Moderne Marcory',residence_id:3,photo:'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=100',debut:'10/02/2026',fin:'14/02/2026',nb_nuits:4,total:60000,statut:'terminee',paiement:'MTN MoMo',ref:'RZI-20260208-E5F6',date_commande:'07/02/2026',note:4,avis:'Très propre, bon emplacement.'},
   {id:4,residence:'Hôtel Ivotel Plateau',residence_id:7,photo:'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=100',debut:'15/01/2026',fin:'18/01/2026',nb_nuits:3,total:165000,statut:'terminee',paiement:'Orange Money',ref:'RZI-20260113-G7H8',date_commande:'12/01/2026',note:5,avis:'Service impeccable, personnel très professionnel !'},
   {id:5,residence:'Maison Familiale Yopougon',residence_id:4,photo:'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=100',debut:'05/12/2025',fin:'08/12/2025',nb_nuits:3,total:84000,statut:'annulee',paiement:'Moov Money',ref:'RZI-20251203-I9J0',date_commande:'02/12/2025',note:0,avis:''},
   {id:6,residence:'Appartement Grand-Bassam',residence_id:10,photo:'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=100',debut:'20/11/2025',fin:'23/11/2025',nb_nuits:3,total:90000,statut:'terminee',paiement:'Wave',ref:'RZI-20251118-K1L2',date_commande:'17/11/2025',note:5,avis:'Vue mer magnifique, appartement parfait !'},
-];
+] : [];
 
 function filtreHistorique(statut, btn){
   document.querySelectorAll('#histo-list').forEach(()=>{});
@@ -9823,7 +9829,7 @@ async function contacterProprietaire(proprietaireId, residenceId, residenceTitre
   }
 }
 
-const CONVS_DEMO=[{id:1,nom:'Koné Mamadou',initiales:'KM',residence:'Villa Prestige Cocody',messages:[{from:'them',text:'Bonjour, la villa est-elle disponible ce week-end ?',time:'10:32'},{from:'me',text:'Oui, disponible du 22 au 25 mars.',time:'10:45'},{from:'them',text:'Parfait, je réserve !',time:'11:02'}],unread:0},{id:2,nom:'Traoré Awa',initiales:'TA',residence:'Duplex Luxe Riviera',messages:[{from:'them',text:'Y a-t-il un parking sécurisé ?',time:'08:15'},{from:'me',text:'Oui, parking privé avec gardien.',time:'08:30'},{from:'them',text:'Super, encore une question.',time:'09:00'}],unread:2},{id:3,nom:'Bah Ibrahim',initiales:'BI',residence:'Hôtel Ivotel',messages:[{from:'them',text:'Ma réservation a bien été annulée ?',time:'Hier'}],unread:1}];
+const CONVS_DEMO= MODE_DEMO ? [{id:1,nom:'Koné Mamadou',initiales:'KM',residence:'Villa Prestige Cocody',messages:[{from:'them',text:'Bonjour, la villa est-elle disponible ce week-end ?',time:'10:32'},{from:'me',text:'Oui, disponible du 22 au 25 mars.',time:'10:45'},{from:'them',text:'Parfait, je réserve !',time:'11:02'}],unread:0},{id:2,nom:'Traoré Awa',initiales:'TA',residence:'Duplex Luxe Riviera',messages:[{from:'them',text:'Y a-t-il un parking sécurisé ?',time:'08:15'},{from:'me',text:'Oui, parking privé avec gardien.',time:'08:30'},{from:'them',text:'Super, encore une question.',time:'09:00'}],unread:2},{id:3,nom:'Bah Ibrahim',initiales:'BI',residence:'Hôtel Ivotel',messages:[{from:'them',text:'Ma réservation a bien été annulée ?',time:'Hier'}],unread:1}] : [];
 async function ouvrirMessagerie(convId){
   if(convId) convActive = convId;
   if(state.apiConnected && state.user) await loadConversations();
@@ -9978,24 +9984,65 @@ function renderChat(convId){
 function envoyerMessage(convId){const input=document.getElementById('msg-input');const text=input?.value?.trim();if(!text)return;const conv=CONVS_DEMO.find(c=>c.id===convId);if(!conv)return;const now=new Date();const time=`${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;conv.messages.push({from:'me',text,time});input.value='';const body=document.getElementById(`chat-body-${convId}`);if(body){const div=document.createElement('div');div.className='msg-bubble sent';div.innerHTML=`${text}<div class="msg-time">${time}</div>`;body.appendChild(div);body.scrollTop=body.scrollHeight;}setTimeout(()=>{const repTime=`${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2,'0')}`;const rep='Merci pour votre message, je vous réponds dans les meilleurs délais.';conv.messages.push({from:'them',text:rep,time:repTime});if(body){const div=document.createElement('div');div.className='msg-bubble recv';div.innerHTML=`${rep}<div class="msg-time">${repTime}</div>`;body.appendChild(div);body.scrollTop=body.scrollHeight;}},2000);}
 
 // ══ ADMIN ══
-const USERS_DEMO=[{id:1,prenom:'Koné',nom:'Mamadou',email:'kone@email.ci',role:'usager',verified:true,docs:true,created:'2026-01-15'},{id:2,prenom:'Traoré',nom:'Awa',email:'traore@mail.ci',role:'proprietaire',verified:false,docs:true,created:'2026-02-03'},{id:3,prenom:'Bah',nom:'Ibrahim',email:'bah@mail.ci',role:'usager',verified:true,docs:false,created:'2026-02-18'}];
+const USERS_DEMO= MODE_DEMO ? [{id:1,prenom:'Koné',nom:'Mamadou',email:'kone@email.ci',role:'usager',verified:true,docs:true,created:'2026-01-15'},{id:2,prenom:'Traoré',nom:'Awa',email:'traore@mail.ci',role:'proprietaire',verified:false,docs:true,created:'2026-02-03'},{id:3,prenom:'Bah',nom:'Ibrahim',email:'bah@mail.ci',role:'usager',verified:true,docs:false,created:'2026-02-18'}] : [];
 let adminTab='users';
-function ouvrirAdmin(){if(state.user?.role!=='admin'){showToast('error','🛡️ Accès réservé aux administrateurs.');return;}renderAdmin();openModal('modal-admin');}
+// ══ ADMINISTRATION (données réelles de l'API) ══
+let ADMIN={users:[],demandes:[],charge:false};
+async function ouvrirAdmin(){
+  if(state.user?.role!=='admin'){showToast('error','🛡️ Accès réservé aux administrateurs.');return;}
+  renderAdmin();openModal('modal-admin');await chargerAdmin();
+}
+async function chargerAdmin(){
+  const h={'Authorization':`Bearer ${state.token}`};
+  try{
+    const [u,d]=await Promise.all([
+      fetch(`${API}/users/`,{headers:h}).then(r=>r.ok?r.json():[]),
+      fetch(`${API}/users/demandes-proprietaire`,{headers:h}).then(r=>r.ok?r.json():[])
+    ]);
+    ADMIN={users:u,demandes:d,charge:true};
+  }catch(e){ADMIN.charge=true;showToast('error','Impossible de charger les données d\'administration');}
+  renderAdmin();
+}
+async function traiterDemande(id,decision){
+  const r=await fetch(`${API}/users/demandes-proprietaire/${id}/${decision}`,{method:'POST',headers:{'Authorization':`Bearer ${state.token}`}});
+  const d=await r.json().catch(()=>({}));
+  showToast(r.ok?'success':'error',r.ok?(decision==='valider'?'✅ Propriétaire validé':'Demande refusée'):(d.detail||'Erreur'));
+  await chargerAdmin();
+}
+async function retirerResidenceAdmin(id){
+  if(!confirm('Retirer cette résidence ? Elle sera archivée si elle a des réservations ou des avis.'))return;
+  const r=await fetch(`${API}/residences/${id}`,{method:'DELETE',headers:{'Authorization':`Bearer ${state.token}`}});
+  const d=await r.json().catch(()=>({}));
+  showToast(r.ok?'success':'error',d.message||d.detail||'Erreur');
+  if(r.ok){await loadResidences();renderAdmin();}
+}
 function renderAdmin(){document.getElementById('admin-root').innerHTML=`<div><div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--bg);border-bottom:1px solid var(--border)"><div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700">🛡️ Panel Admin</div><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-admin')">×</button></div><div class="admin-tabs"><button class="admin-tab${adminTab==='users'?' active':''}" onclick="switchAdminTab('users')">👤 Utilisateurs</button><button class="admin-tab${adminTab==='residences'?' active':''}" onclick="switchAdminTab('residences')">🏠 Résidences</button><button class="admin-tab${adminTab==='stats'?' active':''}" onclick="switchAdminTab('stats')">📊 Stats</button></div><div class="admin-body" id="admin-body">${renderAdminTab(adminTab)}</div></div>`;}
 function switchAdminTab(tab){adminTab=tab;document.querySelectorAll('.admin-tab').forEach((b,i)=>b.classList.toggle('active',['users','residences','stats'][i]===tab));document.getElementById('admin-body').innerHTML=renderAdminTab(tab);}
-function renderAdminTab(tab){switch(tab){case 'users':return`<h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Tous les utilisateurs</h3>${USERS_DEMO.map(u=>`<div class="user-row"><div class="avatar">${u.prenom[0]}${u.nom[0]}</div><div class="user-row-info"><div class="user-row-name">${u.prenom} ${u.nom}</div><div class="user-row-email">${u.email} · ${u.role}</div><div style="display:flex;gap:5px;margin-top:3px"><span class="verify-badge ${u.verified?'ok':'pending'}">${u.verified?'✓ Vérifié':'⏳ En attente'}</span><span class="verify-badge ${u.docs?'ok':'refused'}">${u.docs?'📄 Docs OK':'📄 Manquants'}</span></div></div><div class="user-row-actions">${!u.verified?`<button class="btn btn-success btn-sm" onclick="USERS_DEMO.find(x=>x.id===${u.id}).verified=true;renderAdmin();showToast('success','✅ Validé')">✓</button>`:''}<button class="btn btn-danger btn-sm" onclick="showToast('error','⛔ Suspendu')">⛔</button></div></div>`).join('')}`;
-  case 'residences':return`<h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Toutes les résidences (${state.residences.length})</h3>${state.residences.map(r=>`<div class="res-row"><img src="${r.photo_facade_url}" style="width:44px;height:34px;object-fit:cover;border-radius:6px" onerror="this.style.display='none'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement} · ${starsDisplay(r.note_moyenne)}</div></div><div><div class="res-row-price">${formatPrice(r.prix_par_nuit)}</div><span class="verify-badge ${r.disponible?'ok':'refused'}" style="margin-top:3px;display:block">${r.disponible?'Actif':'Inactif'}</span></div><button class="btn btn-danger btn-sm" onclick="state.residences=state.residences.filter(x=>x.id!==${r.id});state.filtered=state.filtered.filter(x=>x.id!==${r.id});renderAll();renderAdmin();showToast('success','Supprimé')" style="margin-left:7px">✗</button></div>`).join('')}`;
-  case 'stats':return`<div class="dash-grid"><div class="dash-kpi"><div class="k-icon">👤</div><div class="k-val">${USERS_DEMO.length}</div><div class="k-lbl">Utilisateurs</div></div><div class="dash-kpi"><div class="k-icon">🏠</div><div class="k-val">${state.residences.length}</div><div class="k-lbl">Résidences</div></div><div class="dash-kpi"><div class="k-icon">✅</div><div class="k-val">${state.residences.filter(r=>r.disponible).length}</div><div class="k-lbl">Disponibles</div></div><div class="dash-kpi"><div class="k-icon">🏨</div><div class="k-val">${state.residences.filter(r=>r.type_logement==='hotel').length}</div><div class="k-lbl">Hôtels</div></div><div class="dash-kpi"><div class="k-icon">⭐</div><div class="k-val">${(state.residences.reduce((s,r)=>s+r.note_moyenne,0)/state.residences.length).toFixed(1)}</div><div class="k-lbl">Note moy.</div></div><div class="dash-kpi"><div class="k-icon">⏳</div><div class="k-val">${USERS_DEMO.filter(u=>!u.verified).length}</div><div class="k-lbl">À valider</div></div></div>`;
+function renderAdminTab(tab){
+  if(!ADMIN.charge) return '<p style="color:var(--text-muted);font-size:13px">Chargement…</p>';
+  const roles={usager:'Usager',proprietaire:'Propriétaire',admin:'Admin'};
+  switch(tab){
+  case 'users':return`
+    <h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Demandes « devenir propriétaire » (${ADMIN.demandes.length})</h3>
+    ${ADMIN.demandes.length?ADMIN.demandes.map(d=>`<div class="user-row"><div class="user-row-info"><div class="user-row-name">${d.utilisateur?d.utilisateur.prenom+' '+d.utilisateur.nom:'Compte #'+d.user_id}</div><div class="user-row-email">${d.utilisateur?.email||''} · ${[d.donnees.type_bien,d.donnees.ville,d.donnees.whatsapp].filter(Boolean).join(' · ')}</div></div><div class="user-row-actions"><button class="btn btn-success btn-sm" onclick="traiterDemande(${d.id},'valider')">✓</button><button class="btn btn-danger btn-sm" onclick="traiterDemande(${d.id},'refuser')">✗</button></div></div>`).join(''):'<p style="color:var(--text-muted);font-size:12px;margin-bottom:14px">Aucune demande en attente.</p>'}
+    <h3 style="font-size:13px;font-weight:700;margin:16px 0 12px">Comptes (${ADMIN.users.length})</h3>
+    ${ADMIN.users.map(u=>`<div class="user-row"><div class="avatar">${(u.prenom||'?')[0]}${(u.nom||'?')[0]}</div><div class="user-row-info"><div class="user-row-name">${u.prenom} ${u.nom}</div><div class="user-row-email">${u.email} · ${roles[u.role]||u.role}${u.is_active?'':' · désactivé'}</div><div style="display:flex;gap:5px;margin-top:3px"><span class="verify-badge ${u.is_verified?'ok':'pending'}">${u.is_verified?'✓ Email vérifié':'⏳ Email non vérifié'}</span><span class="verify-badge ${u.documents_verified?'ok':'refused'}">${u.documents_verified?'📄 Pièces vérifiées':'📄 Pièces non vérifiées'}</span></div></div></div>`).join('')}`;
+  case 'residences':return`<h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Toutes les résidences (${state.residences.length})</h3>${state.residences.map(r=>`<div class="res-row"><img src="${r.photo_facade_url}" style="width:44px;height:34px;object-fit:cover;border-radius:6px" onerror="this.style.display='none'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement} · ${starsDisplay(r.note_moyenne)}</div></div><div><div class="res-row-price">${formatPrice(r.prix_par_nuit)}</div><span class="verify-badge ${r.disponible?'ok':'refused'}" style="margin-top:3px;display:block">${r.disponible?'Actif':'Inactif'}</span></div><button class="btn btn-danger btn-sm" onclick="retirerResidenceAdmin(${r.id})" style="margin-left:7px" title="Retirer">✗</button></div>`).join('')}`;
+  case 'stats':{
+    const n=state.residences.length;
+    const notes=state.residences.filter(r=>r.nb_avis>0);
+    const moy=notes.length?(notes.reduce((s,r)=>s+r.note_moyenne,0)/notes.length).toFixed(1):'—';
+    return`<div class="dash-grid"><div class="dash-kpi"><div class="k-icon">👤</div><div class="k-val">${ADMIN.users.length}</div><div class="k-lbl">Comptes</div></div><div class="dash-kpi"><div class="k-icon">🏠</div><div class="k-val">${n}</div><div class="k-lbl">Résidences</div></div><div class="dash-kpi"><div class="k-icon">✅</div><div class="k-val">${state.residences.filter(r=>r.disponible).length}</div><div class="k-lbl">Disponibles</div></div><div class="dash-kpi"><div class="k-icon">🏘️</div><div class="k-val">${ADMIN.users.filter(u=>u.role==='proprietaire').length}</div><div class="k-lbl">Propriétaires</div></div><div class="dash-kpi"><div class="k-icon">⭐</div><div class="k-val">${moy}</div><div class="k-lbl">Note moy. (biens notés)</div></div><div class="dash-kpi"><div class="k-icon">⏳</div><div class="k-val">${ADMIN.demandes.length}</div><div class="k-lbl">Demandes à traiter</div></div></div>`;}
   default:return'';}}
 
 // ══ NOTIFICATIONS ══
-const NOTIFS_DEMO=[
+const NOTIFS_DEMO= MODE_DEMO ? [
   {id:1,type:'success',icon:'✅',titre:'Réservation confirmée',texte:'Votre séjour à Villa Prestige Cocody est confirmé.',time:'Il y a 2h',lue:false,action:'reservation',residence_id:1},
   {id:2,type:'info',icon:'💳',titre:'Paiement reçu',texte:'Vous avez reçu 255 000 FCFA via Orange Money.',time:'Il y a 3h',lue:false,action:'reservation'},
   {id:3,type:'msg',icon:'💬',titre:'Nouveau message',texte:'Traoré Awa vous a envoyé un message.',time:'Il y a 5h',lue:false,action:'message'},
   {id:4,type:'info',icon:'⭐',titre:'Nouvel avis',texte:'Koné Mamadou a laissé une note de 5/5.',time:'Hier',lue:true,action:'residence',residence_id:1},
   {id:5,type:'promo',icon:'🏷️',titre:'Offre spéciale',texte:'Villa Prestige Cocody à -20% ce weekend !',time:'Il y a 1j',lue:true,action:'residence',residence_id:1},
-];
+] : [];
 function ouvrirNotifications(){
   document.getElementById('notif-list').innerHTML = NOTIFS_DEMO.map(n => `
     <div class="notif-item${n.lue?'':' notif-unread'}" style="cursor:pointer"
