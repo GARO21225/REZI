@@ -28,7 +28,7 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://204.168.229.74:8081}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      RESEND_FROM: ${RESEND_FROM:-REZI <noreply@rezi.ink>}
+      RESEND_FROM: ${RESEND_FROM:-}
       # Paiements : disabled tant qu'aucun compte marchand n'est configuré (voir .env.example)
       PAYMENT_MODE: ${PAYMENT_MODE:-disabled}
       CALLBACK_BASE_URL: ${CALLBACK_BASE_URL:-}

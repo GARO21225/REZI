@@ -29,8 +29,8 @@ def _masquer(email: str) -> str:
 async def envoyer_email(to: str, subject: str, html: str) -> bool:
     """Envoie un email via Resend. Renvoie False (sans lever) si l'envoi est impossible.
     La clé n'a pas de valeur par défaut : sans RESEND_API_KEY, aucun email ne part."""
-    if not settings.RESEND_API_KEY:
-        logger.warning("Email non envoyé (%s) : RESEND_API_KEY non configurée", _masquer(to))
+    if not settings.RESEND_API_KEY or not settings.RESEND_FROM:
+        logger.warning("Email non envoyé (%s) : RESEND_API_KEY ou RESEND_FROM non configuré", _masquer(to))
         return False
     try:
         async with httpx.AsyncClient() as client:
@@ -74,7 +74,7 @@ async def envoyer_otp(email: str, prenom: str, code: str) -> bool:
         </p>
       </div>
       <div style="background:#131929;padding:16px;text-align:center;font-size:11px;color:#4a5568">
-        REZI CI · contact@rezi.ci · <a href="{APP_URL}" style="color:#f5a623">{APP_URL}</a>
+        REZI · Côte d'Ivoire
       </div>
     </div>
     """
@@ -106,12 +106,12 @@ async def envoyer_bienvenue(email: str, prenom: str) -> bool:
             <div><div style="font-weight:700;font-size:13px">Navigation GPS</div><div style="color:#8892a4;font-size:12px">Itinéraire vers votre résidence</div></div>
           </div>
         </div>
-        <a href="{APP_URL}" style="display:block;background:linear-gradient(135deg,#f5a623,#e8855a);color:#fff;text-align:center;padding:14px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px">
+        <a href="{APP_URL or '#'}" style="display:block;background:linear-gradient(135deg,#f5a623,#e8855a);color:#fff;text-align:center;padding:14px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px">
           Accéder à REZI →
         </a>
       </div>
       <div style="background:#131929;padding:16px;text-align:center;font-size:11px;color:#4a5568">
-        REZI CI · contact@rezi.ci
+        REZI · Côte d'Ivoire
       </div>
     </div>
     """
@@ -140,7 +140,7 @@ async def envoyer_code_reinitialisation(email: str, prenom: str, code: str) -> b
         </p>
       </div>
       <div style="background:#131929;padding:16px;text-align:center;font-size:11px;color:#4a5568">
-        REZI CI · contact@rezi.ci
+        REZI · Côte d'Ivoire
       </div>
     </div>
     """

@@ -71,6 +71,7 @@ def _wave_live(settings, monkeypatch):
     monkeypatch.setattr(settings, "WAVE_API_KEY", "cle")
     monkeypatch.setattr(settings, "WAVE_WEBHOOK_SECRET", "secret-webhook")
     monkeypatch.setattr(settings, "CALLBACK_BASE_URL", "https://api.rezi.test")
+    monkeypatch.setattr(settings, "APP_URL", "https://rezi.test")
 
 
 def _creer_paiement_wave(client, resa_id, h, monkeypatch):
@@ -124,6 +125,7 @@ def test_webhook_orange_exige_jeton_de_notification(client, reservation, setting
     monkeypatch.setattr(settings, "ORANGE_AUTHORIZATION_HEADER", "Basic x")
     monkeypatch.setattr(settings, "ORANGE_MERCHANT_KEY", "m")
     monkeypatch.setattr(settings, "CALLBACK_BASE_URL", "https://api.rezi.test")
+    monkeypatch.setattr(settings, "APP_URL", "https://rezi.test")
     import services.mobile_money as mm
 
     async def faux(numero, montant, reference, description):

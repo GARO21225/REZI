@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Dépendances système
 RUN apt-get update && apt-get install -y \
-    libpq-dev gcc gdal-bin libgdal-dev \
+    libpq-dev gcc \
     && rm -rf /var/lib/apt/lists/*
 
 # Dépendances Python

@@ -36,7 +36,7 @@ jobs:
           REZI_TEST_PG: postgresql://postgres:postgres@localhost:5432/postgres
         run: pytest -q
       - name: Dépendances vulnérables
-        run: pip-audit -r requirements.txt || echo "::warning::pip-audit signale des vulnérabilités (voir le journal)"
+        run: pip-audit -r requirements.txt
 
   flutter:
     name: Flutter (analyse)

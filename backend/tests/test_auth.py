@@ -99,7 +99,7 @@ def test_connexion_sociale_exige_email_verifie(client, monkeypatch):
 
 
 def test_jeton_signe_avec_ancienne_cle_publique_refuse(client):
-    from jose import jwt
+    import jwt
     uid, _ = creer_utilisateur()
     faux = jwt.encode({"sub": str(uid), "role": "admin"}, "rezi-super-secret-key-changez-en-prod", "HS256")
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {faux}"}).status_code == 401

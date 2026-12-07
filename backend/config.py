@@ -53,8 +53,10 @@ class Settings:
 
         # ── Email (Resend) ──
         self.RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
-        self.RESEND_FROM = os.getenv("RESEND_FROM", "REZI <noreply@rezi.ink>")
-        self.APP_URL = os.getenv("APP_URL", "https://rezi.ink")
+        # Expéditeur sur un domaine VÉRIFIÉ dans Resend (sinon Resend refuse l'envoi).
+        self.RESEND_FROM = os.getenv("RESEND_FROM", "")
+        # Adresse publique de l'application (liens des emails, retours de paiement).
+        self.APP_URL = os.getenv("APP_URL", "").rstrip("/")
 
         # ── Fichiers ──
         # URL publique sous laquelle /uploads est servi. Vide = URL relative (/uploads/...).
@@ -109,9 +111,9 @@ class Settings:
     def operateurs_configures(self) -> dict:
         """Opérateurs dont la configuration minimale est présente (mode live)."""
         return {
-            "orange_money": bool(self.ORANGE_AUTHORIZATION_HEADER and self.ORANGE_MERCHANT_KEY and self.CALLBACK_BASE_URL),
+            "orange_money": bool(self.ORANGE_AUTHORIZATION_HEADER and self.ORANGE_MERCHANT_KEY and self.CALLBACK_BASE_URL and self.APP_URL),
             "mtn_momo": bool(self.MTN_MOMO_SUBSCRIPTION_KEY and self.MTN_MOMO_USER_ID and self.MTN_MOMO_API_KEY),
-            "wave": bool(self.WAVE_API_KEY and self.WAVE_WEBHOOK_SECRET and self.CALLBACK_BASE_URL),
+            "wave": bool(self.WAVE_API_KEY and self.WAVE_WEBHOOK_SECRET and self.CALLBACK_BASE_URL and self.APP_URL),
             "moov_money": False,  # aucune intégration Moov n'existe
         }
 
