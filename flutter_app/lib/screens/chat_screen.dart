@@ -23,6 +23,7 @@ class _ChatScreenState extends State<ChatScreen> {
   List<ChatMessage> _messages = [];
   WebSocketChannel? _channel;
   bool _loading = true;
+  String? _moi;
 
   @override
   void initState() {
@@ -35,13 +36,16 @@ class _ChatScreenState extends State<ChatScreen> {
       final msgs = await _api.fetchMessages(widget.conversationId);
       setState(() { _messages = msgs; _loading = false; });
       final token = await _storage.read(key: 'jwt_token');
-      // NB: l'URL du WS suppose que l'id utilisateur est extrait du JWT côté backend,
-      // adapter selon votre implémentation (voir index.html ligne ~9400).
-      if (token != null) {
-        final uri = _api.messagesWebSocketUrl(widget.conversationId, token);
+      _moi = await _api.userId;
+      // Le WebSocket est ouvert au nom de l'UTILISATEUR (et non de la conversation).
+      if (token != null && _moi != null) {
+        final uri = _api.messagesWebSocketUrl(_moi!, token);
         _channel = WebSocketChannel.connect(uri);
         _channel!.stream.listen((event) {
           final data = jsonDecode(event);
+          // Seuls les messages de CETTE conversation (ignorer présence, saisie, pong…).
+          if (data['type'] != 'message' || data['conversation_id'].toString() != widget.conversationId) return;
+          if (!mounted) return;
           setState(() => _messages.add(ChatMessage.fromJson(data)));
         }, onError: (_) {});
       }
@@ -53,7 +57,11 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    _channel?.sink.add(jsonEncode({'contenu': text, 'conversation_id': widget.conversationId}));
+    _channel?.sink.add(jsonEncode({
+      'type': 'message',
+      'contenu': text,
+      'conversation_id': int.parse(widget.conversationId),
+    }));
     _controller.clear();
   }
 
@@ -78,13 +86,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     itemCount: _messages.length,
                     itemBuilder: (context, i) {
                       final m = _messages[i];
+                      final deMoi = m.expediteurId == _moi;
                       return Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: deMoi ? Alignment.centerRight : Alignment.centerLeft,
                         child: Container(
                           margin: const EdgeInsets.symmetric(vertical: 4),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                            color: deMoi
+                                ? Theme.of(context).colorScheme.primaryContainer
+                                : Theme.of(context).colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(ReziTokens.radiusMd),
                           ),
                           child: Text(m.contenu),

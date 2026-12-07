@@ -144,3 +144,30 @@ def test_demande_proprietaire(client):
     assert len(demandes) == 1 and demandes[0]["utilisateur"]["email"] == "u@rezi.ci"
     assert client.post(f"/api/users/demandes-proprietaire/{demandes[0]['id']}/valider", headers=admin).status_code == 200
     assert client.get("/api/auth/me", headers=h).json()["role"] == "proprietaire"
+
+
+def test_contrat_champs_lus_par_flutter(client, proprio_et_residence):
+    """Pendant de flutter_app/test/contrat_api_test.dart : mêmes noms de champs."""
+    puid, hp, rid = proprio_et_residence
+    r = client.get(f"/api/residences/{rid}").json()
+    assert {"type", "prix", "photos", "note", "titre", "latitude", "longitude", "disponible"} <= r.keys()
+    uid, h = creer_utilisateur(email="l@rezi.ci")
+    resa = _reserver(client, h, rid).json()
+    assert {"id", "residence_id", "date_debut", "date_fin", "montant", "statut", "residence_titre"} <= resa.keys()
+    _sejour_termine(rid, uid)
+    client.post(f"/api/residences/{rid}/avis", headers=h, json={"note": 4, "texte": "Bien"})
+    avis = client.get(f"/api/residences/{rid}/avis").json()[0]
+    assert {"id", "auteur", "note", "commentaire", "date"} <= avis.keys()
+    conv = client.post(f"/api/messages/conversations?other_user_id={puid}", headers=h).json()
+    c = client.get("/api/messages/conversations", headers=h).json()[0]
+    assert {"id", "other_user", "dernier_message", "derniere_activite", "non_lus"} <= c.keys()
+    assert {"prenom", "nom"} <= c["other_user"].keys()
+    jeton = h["Authorization"].split()[1]
+    with client.websocket_connect(f"/api/messages/ws/{uid}?token={jeton}") as ws:
+        ws.send_json({"type": "message", "conversation_id": conv["id"], "contenu": "Salut"})
+        m = ws.receive_json()
+        while m.get("type") != "message":
+            m = ws.receive_json()
+    assert {"type", "id", "conversation_id", "sender_id", "contenu", "created_at"} <= m.keys()
+    hist = client.get(f"/api/messages/conversations/{conv['id']}/messages", headers=h).json()
+    assert {"id", "sender_id", "contenu", "created_at", "lu"} <= hist[0].keys()

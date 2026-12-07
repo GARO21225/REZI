@@ -18,6 +18,20 @@ class ApiService {
 
   Future<String?> get _token async => _storage.read(key: 'jwt_token');
 
+  /// Identifiant de l'utilisateur connecté, lu dans le jeton (champ « sub »).
+  Future<String?> get userId async {
+    final token = await _token;
+    if (token == null) return null;
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      return payload['sub']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Map<String, String> _headers(String? token) => {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
@@ -187,17 +201,33 @@ class ApiService {
     Map<String, String> champs,
     List<(String, Uint8List)> photos,
   ) async {
+    if (photos.isEmpty) throw Exception('Ajoutez au moins une photo (la première sert de photo de façade).');
+    // L'API exige des coordonnées GPS : on géolocalise l'adresse saisie.
+    final lieux = await suggestionsAdresse(champs['adresse'] ?? '');
+    if (lieux.isEmpty) throw Exception('Adresse introuvable : précisez le quartier et la ville.');
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/residences/'));
     final token = await _token;
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
-    req.fields.addAll(champs);
-    for (final (nom, bytes) in photos) {
-      req.files.add(http.MultipartFile.fromBytes('photos', bytes, filename: nom));
+    req.fields.addAll({
+      'titre': champs['titre'] ?? '',
+      'type_logement': (champs['type'] ?? '').isEmpty ? 'appartement' : champs['type']!,
+      'prix_par_nuit': champs['prix'] ?? '',
+      'adresse': champs['adresse'] ?? '',
+      'ville': (lieux.first['ville'] ?? '').toString().isEmpty ? 'Abidjan' : lieux.first['ville'].toString(),
+      'description': champs['description'] ?? '',
+      'latitude': lieux.first['latitude'].toString(),
+      'longitude': lieux.first['longitude'].toString(),
+    });
+    final (premierNom, premiers) = photos.first;
+    req.files.add(http.MultipartFile.fromBytes('photo_facade', premiers, filename: premierNom));
+    for (final (nom, bytes) in photos.skip(1)) {
+      req.files.add(http.MultipartFile.fromBytes('photos_supplementaires', bytes, filename: nom));
     }
     final streamed = await req.send();
     final res = await http.Response.fromStream(streamed);
     if (res.statusCode != 200 && res.statusCode != 201) {
-      throw Exception('Erreur création résidence (${res.statusCode})');
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      throw Exception(data['detail'] is String ? data['detail'] : 'Erreur création résidence (${res.statusCode})');
     }
     return Residence.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
   }
@@ -215,8 +245,18 @@ class ApiService {
   Future<List<DateTime>> fetchDatesReservees(String residenceId) async {
     final res = await http.get(Uri.parse('$baseUrl/residences/$residenceId/dates-reservees'));
     if (res.statusCode != 200) throw Exception('Erreur chargement disponibilités');
+    // L'API renvoie des périodes {debut, fin} : on liste chaque nuit occupée.
     final data = jsonDecode(utf8.decode(res.bodyBytes)) as List;
-    return data.map((e) => DateTime.parse(e.toString())).toList();
+    final jours = <DateTime>[];
+    for (final p in data) {
+      var jour = DateTime.parse(p['debut'] as String);
+      final fin = DateTime.parse(p['fin'] as String);
+      while (jour.isBefore(fin)) {
+        jours.add(jour);
+        jour = jour.add(const Duration(days: 1));
+      }
+    }
+    return jours;
   }
 
   // ── Favoris ──
@@ -245,13 +285,15 @@ class ApiService {
       Uri.parse('$baseUrl/reservations/'),
       headers: _headers(await _token),
       body: jsonEncode({
-        'residence_id': residenceId,
+        'residence_id': int.parse(residenceId),
         'date_debut': debut.toIso8601String(),
         'date_fin': fin.toIso8601String(),
       }),
     );
     if (res.statusCode != 200 && res.statusCode != 201) {
-      throw Exception('Réservation refusée (${res.statusCode})');
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final detail = data['detail'];
+      throw Exception(detail is String ? detail : (detail is List && detail.isNotEmpty ? detail.first['msg'] : 'Réservation refusée'));
     }
     return Reservation.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
   }
@@ -285,14 +327,28 @@ class ApiService {
   }
 
   // ── Paiement ──
-  Future<Map<String, dynamic>> initierPaiement(String reservationId) async {
+  /// Opérateurs Mobile Money réellement ouverts côté serveur (liste vide = paiement fermé).
+  Future<List<Map<String, dynamic>>> operateursDisponibles() async {
+    final res = await http.get(Uri.parse('$baseUrl/paiements/operateurs'));
+    if (res.statusCode != 200) return [];
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    return ((data['operateurs'] as List?) ?? [])
+        .cast<Map<String, dynamic>>()
+        .where((o) => o['disponible'] == true)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> initierPaiement(String reservationId, String operateur, String numero) async {
     final res = await http.post(
       Uri.parse('$baseUrl/paiements/initier'),
       headers: _headers(await _token),
-      body: jsonEncode({'reservation_id': reservationId}),
+      body: jsonEncode({'reservation_id': int.parse(reservationId), 'operateur': operateur, 'numero_telephone': numero}),
     );
-    if (res.statusCode != 200) throw Exception('Erreur initiation paiement');
-    return jsonDecode(utf8.decode(res.bodyBytes));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (res.statusCode != 200) {
+      throw Exception(data['detail'] is String ? data['detail'] : 'Erreur initiation paiement');
+    }
+    return data;
   }
 
   Future<String> statutPaiement(String paiementId) async {
