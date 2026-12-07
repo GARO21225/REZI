@@ -4,6 +4,7 @@
 > 🔒 = nécessite votre autorisation explicite (production, données, action destructive ou compte externe).
 
 > **Avancement** : lot 1 (P0 dans le code : P0-01, P0-03 à P0-09) réalisé sur la branche de travail, non déployé — détail et procédure dans [REZI_LOT1_CORRECTIONS_P0.md](REZI_LOT1_CORRECTIONS_P0.md). Restent à votre charge : révocation de la clé Resend (P0-01) et vérifications sur le serveur (P0-02).
+> Lot 2 (P1 sauf HTTPS) réalisé, non déployé — [REZI_LOT2_P1.md](REZI_LOT2_P1.md). Bloquant : aucun nom de domaine depuis la disparition de rezi.ink (emails, HTTPS).
 
 ## Plan en un coup d'œil
 
