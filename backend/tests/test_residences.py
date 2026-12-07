@@ -33,15 +33,6 @@ def test_uploads_nosniff(client):
     assert r.status_code == 200 and r.headers["x-content-type-options"] == "nosniff"
 
 
-def test_avis_lisibles(client):
-    _, proprio = creer_utilisateur(email="p@rezi.ci")
-    rid = creer_residence(client, proprio)
-    _, h = creer_utilisateur(email="v@rezi.ci", prenom="Yao", nom="Kouassi")
-    assert client.post(f"/api/reservations/residences/{rid}/avis", headers=h, json={"note": 4, "texte": "Bien"}).status_code == 200
-    avis = client.get(f"/api/reservations/residences/{rid}/avis")
-    assert avis.status_code == 200 and avis.json()[0]["auteur"] == "Yao K."
-
-
 def test_documentation_desactivable(client, settings):
     # en test (ENV=test) la documentation reste disponible ; en production elle est coupée (voir test_config)
     assert client.get("/openapi.json").status_code == 200

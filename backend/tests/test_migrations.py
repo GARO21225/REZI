@@ -77,8 +77,8 @@ def test_etat_b_cree_par_create_all_avec_donnees(base_jetable):
         c.execute(sa.text("INSERT INTO alembic_version VALUES ('005_avis')"))
         c.execute(sa.text("INSERT INTO users (id, email, nom, prenom, hashed_password, role) VALUES (1,'a@x.ci','A','Aa','h','usager')"))
         c.execute(sa.text("INSERT INTO residences (id, proprietaire_id, titre, prix_par_nuit) VALUES (1, 1, 'Villa', 50000)"))
-        c.execute(sa.text("INSERT INTO reservations (id, residence_id, usager_id, date_debut, date_fin, prix_total) "
-                          "VALUES (1, 1, 1, '2026-01-10', '2026-01-12', 100000)"))
+        c.execute(sa.text("INSERT INTO reservations (id, residence_id, usager_id, date_debut, date_fin, prix_total, statut, note, commentaire) "
+                          "VALUES (1, 1, 1, '2026-01-10', '2026-01-12', 100000, 'terminee', 5, 'Parfait')"))
         c.execute(sa.text("INSERT INTO paiements (id, reservation_id, usager_id, montant, montant_total, operateur, "
                           "numero_telephone, reference_interne, statut) VALUES "
                           "(1, 1, 1, 100000, 102000, 'orange_money', '0700000000', 'PCR-2', 'initie')"))
@@ -87,6 +87,10 @@ def test_etat_b_cree_par_create_all_avec_donnees(base_jetable):
     with eng.connect() as c:
         p = c.execute(sa.text("SELECT operateur, statut, montant_total FROM paiements")).one()
         assert tuple(p) == ("orange_money", "initie", 102000.0)
+        # l'ancien avis (note sur la réservation) est copié dans la table avis, l'original reste
+        assert tuple(c.execute(sa.text("SELECT note, texte, verifie FROM avis")).one()) == (5.0, "Parfait", True)
+        assert c.execute(sa.text("SELECT note FROM reservations")).scalar() == 5
+        assert tuple(c.execute(sa.text("SELECT nb_avis, note_moyenne FROM residences")).one()) == (1, 5.0)
     eng.dispose()
 
 

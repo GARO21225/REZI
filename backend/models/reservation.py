@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, Boolean, JSON, Index
+from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, Boolean, JSON, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database import Base
@@ -48,4 +48,7 @@ class Avis(Base):
     __table_args__ = (
         Index("ix_avis_residence", "residence_id"),
         Index("ix_avis_user", "user_id"),
+        # Un seul avis par séjour
+        Index("ux_avis_reservation", "reservation_id", unique=True,
+              postgresql_where=text("reservation_id IS NOT NULL")),
     )

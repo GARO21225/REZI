@@ -1,0 +1,146 @@
+"""Règles métier : réservations, avis, favoris, archivage, demandes propriétaire."""
+import threading
+from datetime import datetime, timedelta
+
+import pytest
+
+from conftest import creer_utilisateur, creer_residence
+
+
+@pytest.fixture
+def proprio_et_residence(client):
+    uid, h = creer_utilisateur(email="p@rezi.ci", role="proprietaire")
+    return uid, h, creer_residence(client, h, prix=10000)
+
+
+def _reserver(client, h, rid, debut="2030-01-10", fin="2030-01-12", **kw):
+    return client.post("/api/reservations/", headers=h, json=dict(residence_id=rid, date_debut=debut, date_fin=fin, **kw))
+
+
+def _sejour_termine(rid, uid):
+    """Séjour passé et terminé, inséré directement (l'API refuse les dates passées)."""
+    from database import SessionLocal
+    from models.reservation import Reservation
+    db = SessionLocal()
+    r = Reservation(usager_id=uid, residence_id=rid, date_debut=datetime.now() - timedelta(days=5),
+                    date_fin=datetime.now() - timedelta(days=3), nb_personnes=1, prix_total=20000, statut="terminee")
+    db.add(r)
+    db.commit()
+    rid_ = r.id
+    db.close()
+    return rid_
+
+
+@pytest.mark.parametrize("corps,attendu", [
+    (dict(debut="2020-01-01", fin="2020-01-03"), 422),          # passé
+    (dict(debut="2030-01-12", fin="2030-01-10"), 422),          # fin avant début
+    (dict(nb_personnes=0), 422),
+    (dict(nb_personnes=-5), 422),
+    (dict(nb_personnes=50), 400),                               # au-delà de la capacité (2)
+    (dict(debut="2030-01-01", fin="2031-06-01"), 422),          # plus de 365 nuits
+])
+def test_reservation_validee(client, proprio_et_residence, corps, attendu):
+    _, _, rid = proprio_et_residence
+    _, h = creer_utilisateur(email="l@rezi.ci")
+    assert _reserver(client, h, rid, **corps).status_code == attendu
+
+
+def test_pas_de_reservation_de_sa_propre_residence(client, proprio_et_residence):
+    _, h, rid = proprio_et_residence
+    assert _reserver(client, h, rid).status_code == 400
+
+
+def test_double_reservation_concurrente(client, proprio_et_residence):
+    _, _, rid = proprio_et_residence
+    entetes = [creer_utilisateur(email=f"l{i}@rezi.ci")[1] for i in range(6)]
+    statuts = []
+    depart = threading.Barrier(len(entetes))
+
+    def reserver(h):
+        depart.wait()
+        statuts.append(_reserver(client, h, rid).status_code)
+
+    fils = [threading.Thread(target=reserver, args=(h,)) for h in entetes]
+    [f.start() for f in fils]
+    [f.join() for f in fils]
+    assert sorted(statuts) == [200] + [400] * 5
+
+
+def test_transitions_de_statut(client, proprio_et_residence):
+    _, hp, rid = proprio_et_residence
+    _, hl = creer_utilisateur(email="l@rezi.ci")
+    resa = _reserver(client, hl, rid).json()["id"]
+    put = lambda h, st: client.put(f"/api/reservations/{resa}/statut?statut={st}", headers=h).status_code
+    assert put(hl, "confirmee") == 400           # le locataire ne confirme pas lui-même
+    assert put(hp, "terminee") == 400            # pas terminée avant la fin du séjour
+    assert put(hp, "confirmee") == 200
+    assert put(hp, "refusee") == 400             # confirmée → refusée interdit
+    _, autre = creer_utilisateur(email="x@rezi.ci")
+    assert client.post(f"/api/reservations/{resa}/annuler", headers=autre).status_code == 403
+    assert client.post(f"/api/reservations/{resa}/annuler", headers=hl).status_code == 200
+    # les dates sont de nouveau libres
+    assert _reserver(client, autre, rid).status_code == 200
+
+
+def test_avis_exige_un_sejour_termine_et_un_seul(client, proprio_et_residence):
+    _, _, rid = proprio_et_residence
+    uid, h = creer_utilisateur(email="v@rezi.ci", prenom="Yao", nom="Kouassi")
+    avis = {"note": 4, "texte": "Très bien"}
+    assert client.post(f"/api/residences/{rid}/avis", headers=h, json=avis).status_code == 400
+    _sejour_termine(rid, uid)
+    assert client.post(f"/api/residences/{rid}/avis", headers=h, json=avis).status_code == 200
+    assert client.post(f"/api/residences/{rid}/avis", headers=h, json=avis).status_code == 400
+    assert client.post(f"/api/residences/{rid}/avis", headers=h, json={"note": 9, "texte": "x"}).status_code == 422
+    liste = client.get(f"/api/residences/{rid}/avis").json()
+    assert liste[0]["auteur"] == "Yao K." and liste[0]["verifie"] is True
+    assert client.get(f"/api/reservations/residences/{rid}/avis").json() == liste   # ancien chemin
+    r = client.get(f"/api/residences/{rid}").json()
+    assert r["nb_avis"] == 1 and r["note_moyenne"] == 4.0
+
+
+def test_favoris_sous_les_deux_chemins(client, proprio_et_residence):
+    _, _, rid = proprio_et_residence
+    _, h = creer_utilisateur(email="f@rezi.ci")
+    assert client.post(f"/api/favoris/{rid}", headers=h).status_code == 200
+    assert client.post("/api/favoris/999999", headers=h).status_code == 404
+    favs = client.get("/api/favoris", headers=h).json()
+    assert favs[0]["residence_id"] == rid and favs[0]["titre"] == "Studio Cocody" and favs[0]["prix"] == 10000
+    assert client.get("/api/users/favoris", headers=h).json()[0]["residence_id"] == rid
+    assert client.delete(f"/api/favoris/{rid}", headers=h).status_code == 200
+    assert client.get("/api/favoris", headers=h).json() == []
+
+
+def test_suppression_archive_si_historique(client, proprio_et_residence):
+    _, hp, rid = proprio_et_residence
+    _, hl = creer_utilisateur(email="l@rezi.ci")
+    _reserver(client, hl, rid)
+    r = client.delete(f"/api/residences/{rid}", headers=hp)
+    assert r.status_code == 200 and r.json()["archive"] is True
+    assert rid not in [x["id"] for x in client.get("/api/residences/").json()]
+    assert client.get("/api/reservations/mes-reservations", headers=hl).json()[0]["residence_titre"] == "Studio Cocody"
+    # sans historique : vraie suppression
+    rid2 = creer_residence(client, hp, titre="Vide")
+    assert client.delete(f"/api/residences/{rid2}", headers=hp).json()["archive"] is False
+
+
+def test_recherche_par_rayon_et_champs_flutter(client):
+    _, h = creer_utilisateur(email="p@rezi.ci")
+    creer_residence(client, h, titre="Cocody")          # 5.35, -3.98
+    r = client.get("/api/residences/?lat=5.35&lng=-3.98&rayon_km=5").json()
+    assert len(r) == 1 and r[0]["distance_km"] == 0.0 and r[0]["type"] == "studio" and r[0]["photos"]
+    assert client.get("/api/residences/?lat=7.69&lng=-5.03&rayon_km=5").json() == []   # Bouaké
+    assert len(client.get("/api/residences/?type=studio").json()) == 1
+    assert client.get("/api/residences/?type=villa").json() == []
+
+
+def test_demande_proprietaire(client):
+    uid, h = creer_utilisateur(email="u@rezi.ci")
+    _, admin = creer_utilisateur(email="admin@rezi.ci", role="admin")
+    r = client.post("/api/users/demande-proprietaire", headers=h, json={"ville": "Abidjan", "type_bien": "villa", "pirate": "x"})
+    assert r.status_code == 200 and r.json()["statut"] == "en_attente" and "pirate" not in r.json()["donnees"]
+    assert client.post("/api/users/demande-proprietaire", headers=h).json()["message"].startswith("Demande déjà")
+    assert client.get("/api/users/demandes-proprietaire", headers=h).status_code == 403
+    demandes = client.get("/api/users/demandes-proprietaire", headers=admin).json()
+    assert len(demandes) == 1 and demandes[0]["utilisateur"]["email"] == "u@rezi.ci"
+    assert client.post(f"/api/users/demandes-proprietaire/{demandes[0]['id']}/valider", headers=admin).status_code == 200
+    assert client.get("/api/auth/me", headers=h).json()["role"] == "proprietaire"

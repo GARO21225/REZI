@@ -5791,7 +5791,7 @@ async function renderAvisSection(residenceId) {
             <div class="avis-avatar">${a.initiales || a.auteur?.substring(0,2)?.toUpperCase() || '??'}</div>
             <div>
               <div class="avis-auteur">${a.auteur}</div>
-              <div class="avis-date">${a.date} ${a.sejour ? '· Séjour : '+a.sejour : ''}</div>
+              <div class="avis-date">${(a.date && !isNaN(Date.parse(a.date))) ? new Date(a.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}) : (a.date||'')} ${a.sejour ? '· Séjour : '+a.sejour : ''}</div>
             </div>
             ${a.verifie ? `<div class="avis-verifie"><i class="fas fa-check-circle"></i> Séjour vérifié</div>` : ''}
           </div>
@@ -5915,8 +5915,12 @@ async function soumettreAvis() {
         headers: {'Authorization':`Bearer ${state.token}`,'Content-Type':'application/json'},
         body: JSON.stringify(payload)
       });
-      if(!resp.ok) { showToast('error','Erreur lors de la publication'); return; }
-    } catch(e) {}
+      if(!resp.ok) {
+        const d = await resp.json().catch(() => ({}));
+        showToast('error', typeof d.detail === 'string' ? d.detail : 'Erreur lors de la publication');
+        return;
+      }
+    } catch(e) { showToast('error','Erreur réseau, réessayez.'); return; }
   } else {
     // Mode démo — ajouter localement
     const r = state.residences.find(x => x.id === avisState.residenceId);

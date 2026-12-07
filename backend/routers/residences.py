@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Q
 from sqlalchemy.orm import Session
 from typing import Optional, List
 import json
+from datetime import datetime, timezone
 
 from database import get_db
 from models.residence import Residence
@@ -11,14 +12,18 @@ from services.limitation import limiter, noter
 
 router = APIRouter()
 
+def distance_km(lat1, lon1, lat2, lon2):
+    from math import radians, sin, cos, sqrt, atan2
+    if None in (lat1, lon1, lat2, lon2):
+        return None
+    la1, lo1, la2, lo2 = map(radians, [lat1, lon1, lat2, lon2])
+    a = sin((la2 - la1) / 2) ** 2 + cos(la1) * cos(la2) * sin((lo2 - lo1) / 2) ** 2
+    return round(6371 * 2 * atan2(sqrt(a), sqrt(1 - a)), 1)
+
+
 def res_to_dict(r, user_lat=None, user_lng=None):
-    dist = None
-    if user_lat and user_lng:
-        from math import radians, sin, cos, sqrt, atan2
-        R = 6371
-        lat1,lon1,lat2,lon2 = map(radians,[user_lat,user_lng,r.latitude,r.longitude])
-        a = sin((lat2-lat1)/2)**2 + cos(lat1)*cos(lat2)*sin((lon2-lon1)/2)**2
-        dist = round(R * 2 * atan2(sqrt(a), sqrt(1-a)), 1)
+    dist = distance_km(user_lat, user_lng, r.latitude, r.longitude) if user_lat is not None and user_lng is not None else None
+    photos = [p for p in [r.photo_facade_url, *(r.photos_supplementaires or [])] if p]
     return {
         "id": r.id, "titre": r.titre, "description": r.description,
         "adresse": r.adresse, "ville": r.ville,
@@ -34,13 +39,17 @@ def res_to_dict(r, user_lat=None, user_lng=None):
         "note_moyenne": r.note_moyenne or 0.0,
         "nb_avis": r.nb_avis or 0,
         "distance_km": dist,
+        "archive": r.archived_at is not None,
         "created_at": str(r.created_at) if r.created_at else None,
+        # Noms lus par l'application Flutter (mêmes valeurs)
+        "type": r.type_logement, "prix": r.prix_par_nuit, "photos": photos, "note": r.note_moyenne or 0.0,
     }
 
 @router.get("/")
 def list_residences(
     ville: Optional[str] = None,
     type_logement: Optional[str] = None,
+    type_alias: Optional[str] = Query(None, alias="type"),  # nom envoyé par l'application Flutter
     disponible: Optional[bool] = None,
     prix_min: Optional[float] = None,
     prix_max: Optional[float] = None,
@@ -52,8 +61,9 @@ def list_residences(
     offset: int = 0,
     db: Session = Depends(get_db)
 ):
-    q = db.query(Residence)
+    q = db.query(Residence).filter(Residence.archived_at.is_(None))
     if ville: q = q.filter(Residence.ville.ilike(f"%{ville}%"))
+    type_logement = type_logement or type_alias
     if type_logement: q = q.filter(Residence.type_logement == type_logement)
     if disponible is not None: q = q.filter(Residence.disponible == disponible)
     if prix_min: q = q.filter(Residence.prix_par_nuit >= prix_min)
@@ -66,7 +76,16 @@ def list_residences(
             Residence.ville.ilike(s) |
             Residence.description.ilike(s)
         )
-    residences = q.offset(offset).limit(limit).all()
+    if lat is not None and lng is not None and rayon_km:
+        # Filtre par rayon (en attendant PostGIS, backlog P2-02) : calcul sur les biens du cadre.
+        delta = rayon_km / 111.0 + 0.01
+        q = q.filter(Residence.latitude.between(lat - delta, lat + delta))
+        avec_distance = [(distance_km(lat, lng, r.latitude, r.longitude), r) for r in q.all()]
+        avec_distance = sorted((d, r.id, r) for d, r in avec_distance if d is not None and d <= rayon_km)
+        residences = [r for _, _, r in avec_distance]
+        residences = residences[offset:offset + limit]
+    else:
+        residences = q.order_by(Residence.id.desc()).offset(offset).limit(limit).all()
     return [res_to_dict(r, lat, lng) for r in residences]
 
 @router.get("/{residence_id}")
@@ -104,7 +123,14 @@ async def create_residence(
         db.commit()
     elif current_user.role not in ["proprietaire","admin"]:
         raise HTTPException(403, "Accès refusé")
-    if prix_par_nuit <= 0: raise HTTPException(400, "Le prix doit être positif")
+    if not (0 < prix_par_nuit <= 100_000_000):
+        raise HTTPException(400, "Le prix doit être positif")
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise HTTPException(400, "Coordonnées GPS invalides")
+    if not titre.strip() or len(titre) > 150 or len(adresse) > 300 or len(description or "") > 5000:
+        raise HTTPException(400, "Titre (150 car.), adresse (300) ou description (5000) invalide")
+    if not (1 <= capacite <= 100 and 0 <= nb_chambres <= 100 and 0 <= nb_salles_bain <= 100):
+        raise HTTPException(400, "Capacité ou nombre de pièces invalide")
 
     facade_url = save_file(photo_facade, "photos")
     photos_urls = []
@@ -151,9 +177,18 @@ async def update_residence(
     if not r: raise HTTPException(404, "Résidence introuvable")
     if r.proprietaire_id != current_user.id and current_user.role != "admin":
         raise HTTPException(403, "Non autorisé")
-    if titre: r.titre = titre
-    if description: r.description = description
-    if prix_par_nuit: r.prix_par_nuit = prix_par_nuit
+    if titre:
+        if len(titre) > 150:
+            raise HTTPException(400, "Titre trop long (150 caractères)")
+        r.titre = titre
+    if description:
+        if len(description) > 5000:
+            raise HTTPException(400, "Description trop longue (5000 caractères)")
+        r.description = description
+    if prix_par_nuit is not None:
+        if not (0 < prix_par_nuit <= 100_000_000):
+            raise HTTPException(400, "Le prix doit être positif")
+        r.prix_par_nuit = prix_par_nuit
     if disponible is not None: r.disponible = disponible
     if equipements:
         try: r.equipements = json.loads(equipements)
@@ -167,8 +202,20 @@ def delete_residence(residence_id: int, current_user: User = Depends(get_current
     if not r: raise HTTPException(404, "Résidence introuvable")
     if r.proprietaire_id != current_user.id and current_user.role != "admin":
         raise HTTPException(403, "Non autorisé")
-    db.delete(r); db.commit()
-    return {"message": "Résidence supprimée"}
+    from models.reservation import Reservation, Avis
+    a_historique = db.query(Reservation).filter(Reservation.residence_id == r.id).first() or \
+        db.query(Avis).filter(Avis.residence_id == r.id).first()
+    if a_historique:
+        # Réservations / avis liés : on archive (retirée de la recherche) au lieu d'effacer l'historique.
+        r.archived_at = datetime.now(timezone.utc)
+        r.disponible = False
+        db.commit()
+        return {"message": "Résidence retirée de la recherche (historique conservé)", "archive": True}
+    from models.user import Favori
+    db.query(Favori).filter(Favori.residence_id == r.id).delete(synchronize_session=False)
+    db.delete(r)
+    db.commit()
+    return {"message": "Résidence supprimée", "archive": False}
 
 @router.get("/{residence_id}/dates-reservees")
 def dates_reservees(residence_id: int, db: Session = Depends(get_db)):
@@ -233,3 +280,18 @@ async def modifier_equipements(
     res.equipements = equip_list
     db.commit(); db.refresh(res)
     return res_to_dict(res)
+
+
+# ══ AVIS (chemins utilisés par le site et l'application) ══
+from routers.reservations import AvisCreate, lister_avis, publier_avis  # noqa: E402
+
+
+@router.get("/{residence_id}/avis")
+def avis_residence(residence_id: int, db: Session = Depends(get_db)):
+    return lister_avis(residence_id, db)
+
+
+@router.post("/{residence_id}/avis")
+def publier_avis_residence(residence_id: int, data: AvisCreate,
+                           current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    return publier_avis(residence_id, data, current_user, db)

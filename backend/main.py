@@ -60,6 +60,7 @@ app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads"
 
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentification"])
 app.include_router(users.router, prefix="/api/users", tags=["Utilisateurs"])
+app.include_router(users.router_favoris, prefix="/api/favoris", tags=["Utilisateurs"])
 app.include_router(residences.router, prefix="/api/residences", tags=["Résidences"])
 app.include_router(reservations.router, prefix="/api/reservations", tags=["Réservations"])
 app.include_router(paiements.router, prefix="/api/paiements", tags=["Paiements Mobile Money"])

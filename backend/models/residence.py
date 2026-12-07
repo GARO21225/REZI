@@ -26,5 +26,7 @@ class Residence(Base):
     photos_supplementaires = Column(JSON)
     note_moyenne = Column(Float, default=0)
     nb_avis = Column(Integer, default=0)
+    # Retirée de la recherche (historique conservé) au lieu d'être supprimée
+    archived_at = Column(DateTime(timezone=True))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
