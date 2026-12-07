@@ -95,7 +95,7 @@ def get_residence(residence_id: int, lat: Optional[float] = None, lng: Optional[
     return res_to_dict(r, lat, lng)
 
 @router.post("/")
-async def create_residence(
+def create_residence(
     request: Request,
     titre: str = Form(...),
     description: Optional[str] = Form(None),
@@ -163,7 +163,7 @@ async def create_residence(
     return result
 
 @router.put("/{residence_id}")
-async def update_residence(
+def update_residence(
     residence_id: int,
     titre: Optional[str] = Form(None),
     description: Optional[str] = Form(None),
@@ -231,7 +231,7 @@ def dates_reservees(residence_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{residence_id}/photos")
-async def ajouter_photo(
+def ajouter_photo(
     residence_id: int,
     photo: UploadFile = File(...),
     current_user: User = Depends(get_current_active_user),
@@ -249,7 +249,7 @@ async def ajouter_photo(
     return {"photos": res.photos_supplementaires}
 
 @router.delete("/{residence_id}/photos")
-async def supprimer_photo(
+def supprimer_photo(
     residence_id: int,
     photo_url: str,
     current_user: User = Depends(get_current_active_user),
@@ -265,7 +265,7 @@ async def supprimer_photo(
     return {"photos": photos}
 
 @router.put("/{residence_id}/equipements")
-async def modifier_equipements(
+def modifier_equipements(
     residence_id: int,
     equipements: str = Form(...),
     current_user: User = Depends(get_current_active_user),

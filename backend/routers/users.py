@@ -121,6 +121,11 @@ def traiter_demande(demande_id: int, decision: str, admin: User = Depends(get_ad
         if u and u.role == "usager":
             u.role = "proprietaire"
     db.commit()
+    from services.notifications import notifier
+    notifier(db, d.user_id, "compte",
+             "Vous êtes propriétaire sur REZI" if decision == "valider" else "Demande propriétaire refusée",
+             "Vous pouvez publier vos résidences." if decision == "valider" else "Contactez le support pour en savoir plus.",
+             action="compte")
     return _demande_dict(d, db)
 
 

@@ -26,6 +26,7 @@ from models.user import User
 from routers.auth import get_current_user
 from services import mobile_money
 from services.mobile_money import calculer_frais, generer_reference, OperateurIndisponible
+from services.notifications import notifier
 
 logger = logging.getLogger("rezi.paiements")
 
@@ -95,6 +96,17 @@ def appliquer_statut(db: Session, paiement: Paiement, statut: str, montant=None,
         if reservation and reservation.statut in (StatutReservation.en_attente, StatutReservation.confirmee):
             reservation.statut = StatutReservation.confirmee
         db.commit()
+        montant = f"{int(paiement.montant_total):,}".replace(",", " ")
+        donnees = {"reservation_id": paiement.reservation_id, "paiement_id": paiement.id}
+        test = " (paiement de TEST)" if paiement.simule else ""
+        notifier(db, paiement.usager_id, "paiement_recu", "Paiement confirmé" + test,
+                 f"{montant} FCFA — réservation #{paiement.reservation_id} confirmée", action="reservation", donnees=donnees)
+        if reservation:
+            from models.residence import Residence
+            res = db.query(Residence).filter(Residence.id == reservation.residence_id).first()
+            if res:
+                notifier(db, res.proprietaire_id, "paiement_recu", "Paiement reçu" + test,
+                         f"{montant} FCFA pour « {res.titre} »", action="reservation", donnees=donnees)
         return True
     if statut == StatutPaiement.echoue.value:
         paiement.statut = StatutPaiement.echoue.value

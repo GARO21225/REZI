@@ -125,20 +125,20 @@ def user_to_dict(user):
     }
 
 
-async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     user = utilisateur_depuis_jeton(token, db)
     if not user:
         raise HTTPException(status_code=401, detail="Token invalide ou expiré", headers={"WWW-Authenticate": "Bearer"})
     return user
 
 
-async def get_current_active_user(current_user=Depends(get_current_user)):
+def get_current_active_user(current_user=Depends(get_current_user)):
     if not current_user.is_active:
         raise HTTPException(400, "Compte désactivé")
     return current_user
 
 
-async def get_admin_user(current_user=Depends(get_current_user)):
+def get_admin_user(current_user=Depends(get_current_user)):
     if current_user.role != "admin":
         raise HTTPException(403, "Accès admin requis")
     return current_user
@@ -270,7 +270,7 @@ async def verify_otp(
 
 # ── Inscription directe sans code : développement uniquement ──
 @router.post("/register")
-async def register(
+def register(
     email: str = Form(...), mot_de_passe: str = Form(...),
     nom: str = Form(...), prenom: str = Form(...),
     telephone: Optional[str] = Form(None),
@@ -296,7 +296,7 @@ async def register(
 
 
 @router.post("/login")
-async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     email = form_data.username.lower().strip()
     limiter(db, request, "login", email)
     user = db.query(User).filter(User.email == email).first()
@@ -322,7 +322,7 @@ def _verifier_jeton_firebase(id_token: str) -> dict:
 
 
 @router.post("/social-login")
-async def social_login(id_token: str = Form(...), db: Session = Depends(get_db)):
+def social_login(id_token: str = Form(...), db: Session = Depends(get_db)):
     try:
         decoded = _verifier_jeton_firebase(id_token)
     except Exception:
@@ -360,12 +360,12 @@ async def social_login(id_token: str = Form(...), db: Session = Depends(get_db))
 
 
 @router.get("/me")
-async def me(current_user=Depends(get_current_active_user)):
+def me(current_user=Depends(get_current_active_user)):
     return user_to_dict(current_user)
 
 
 @router.put("/me")
-async def update_me(
+def update_me(
     nom: Optional[str] = Form(None), prenom: Optional[str] = Form(None),
     telephone: Optional[str] = Form(None),
     current_user=Depends(get_current_active_user), db: Session = Depends(get_db)
@@ -411,7 +411,7 @@ async def forgot_password(data: ForgotPasswordRequest, request: Request, db: Ses
 
 
 @router.post("/reset-password")
-async def reset_password(data: ResetPasswordRequest, request: Request, db: Session = Depends(get_db)):
+def reset_password(data: ResetPasswordRequest, request: Request, db: Session = Depends(get_db)):
     """Étape 2 : code + nouveau mot de passe. Toutes les sessions ouvertes sont fermées."""
     email = data.email.lower().strip()
     limiter(db, request, "code", email)
@@ -452,7 +452,7 @@ async def change_password(
 
 
 @router.post("/logout-all")
-async def deconnecter_partout(current_user=Depends(get_current_active_user), db: Session = Depends(get_db)):
+def deconnecter_partout(current_user=Depends(get_current_active_user), db: Session = Depends(get_db)):
     """Ferme toutes les sessions du compte (tous les appareils, y compris celui-ci)."""
     current_user.token_version = (current_user.token_version or 0) + 1
     db.commit()

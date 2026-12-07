@@ -3080,7 +3080,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   <button class="bnav-btn" id="bnav-notifs" onclick="bnavSwitch('notifs')">
     <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;margin-top:-20px;box-shadow:0 4px 16px rgba(245,166,35,.5);position:relative">
       <i class="fas fa-bell" style="font-size:18px;color:#fff"></i>
-      <span class="bnav-badge show" id="bnav-badge-notifs" style="top:-4px;right:-4px">0</span>
+      <span class="bnav-badge" id="bnav-badge-notifs" style="top:-4px;right:-4px">0</span>
     </div>
     <span style="margin-top:2px">Notifs</span>
   </button>
@@ -5988,7 +5988,8 @@ function bnavSwitch(tab) {
       break;
 
     case 'notifs':
-      ouvrirModalNotifs();
+      // Notifications réelles (API) ; l'ancienne liste locale n'existe plus qu'en mode démo
+      if(MODE_DEMO) ouvrirModalNotifs(); else ouvrirNotifications();
       break;
 
     case 'reservations':
@@ -6182,11 +6183,11 @@ async function renderModalResa() {
 
 
 // ══ NOTIFICATIONS MOBILE ══
-let notifsList = [
+let notifsList = MODE_DEMO ? [
   {id:1, icon:'🎉', msg:'Bienvenue sur REZI ! Trouvez votre logement idéal.', time:'À l\'instant', unread:true},
   {id:2, icon:'🏠', msg:'10 nouvelles résidences disponibles à Cocody.', time:'Il y a 5 min', unread:true},
   {id:3, icon:'💰', msg:'Offre spéciale : -20% sur les villas ce week-end !', time:'Il y a 1h', unread:false},
-];
+] : [];
 
 function ouvrirModalNotifs() {
   const modal = document.getElementById('modal-notifs');
@@ -7287,7 +7288,8 @@ function updateAuthUI(){
       if(btnDash)  btnDash.style.display  = '';
       if(btnMsg)   btnMsg.style.display   = '';
       if(btnAdmin) btnAdmin.style.display = u.role === 'admin' ? '' : 'none';
-      if(notifDot) notifDot.style.display = '';
+      if(notifDot) notifDot.style.display = 'none';
+      chargerNotifications();
       // Badge nav mobile compte
       const bnavCompte = document.getElementById('bnav-compte');
       if(bnavCompte) bnavCompte.querySelector('span:last-child').textContent = 'Compte';
@@ -9513,6 +9515,8 @@ function handleWsMessage(data) {
       onTypingUpdate(data); break;
     case 'presence':
       onPresenceUpdate(data); break;
+    case 'notification':
+      ajouterNotifServeur(data, true); break;
     case 'pong':
       break; // Keep-alive response
   }
@@ -10043,8 +10047,48 @@ const NOTIFS_DEMO= MODE_DEMO ? [
   {id:4,type:'info',icon:'⭐',titre:'Nouvel avis',texte:'Koné Mamadou a laissé une note de 5/5.',time:'Hier',lue:true,action:'residence',residence_id:1},
   {id:5,type:'promo',icon:'🏷️',titre:'Offre spéciale',texte:'Villa Prestige Cocody à -20% ce weekend !',time:'Il y a 1j',lue:true,action:'residence',residence_id:1},
 ] : [];
-function ouvrirNotifications(){
-  document.getElementById('notif-list').innerHTML = NOTIFS_DEMO.map(n => `
+// ══ Notifications réelles (API) ══
+const _CLASSES_NOTIF = {nouvelle_reservation:'info', reservation_confirmee:'success', reservation_refusee:'error',
+  reservation_annulee:'error', reservation_terminee:'success', paiement_recu:'info', nouvel_avis:'info',
+  nouveau_message:'msg', compte:'info'};
+function _tempsRelatif(iso){
+  const t = Date.parse(iso); if(isNaN(t)) return '';
+  const min = Math.round((Date.now() - t) / 60000);
+  if(min < 1) return 'À l\'instant'; if(min < 60) return `Il y a ${min} min`;
+  const h = Math.round(min / 60); if(h < 24) return `Il y a ${h} h`;
+  return new Date(t).toLocaleDateString('fr-FR', {day:'numeric', month:'long'});
+}
+function ajouterNotifServeur(n, enDirect){
+  if(NOTIFS_DEMO.some(x => x.id === n.id)) return;
+  const notif = {id:n.id, serveur:true, type:_CLASSES_NOTIF[n.type_notif||n.type]||'info', icon:n.icon||'🔔',
+    titre:n.titre, texte:n.texte||'', time:_tempsRelatif(n.created_at), lue:!!n.lue, action:n.action,
+    residence_id:(n.donnees||{}).residence_id};
+  if(enDirect) NOTIFS_DEMO.unshift(notif); else NOTIFS_DEMO.push(notif);
+  _majPastilleNotif();
+  if(enDirect) showToast(notif.type === 'error' ? 'error' : 'success', `${notif.icon} ${notif.titre}`);
+}
+function _majPastilleNotif(){
+  const nonLues = NOTIFS_DEMO.filter(x => !x.lue).length;
+  const dot = document.getElementById('notif-dot');
+  if(dot) dot.style.display = nonLues ? '' : 'none';
+  const badge = document.getElementById('bnav-badge-notifs');
+  if(badge){ badge.textContent = nonLues; badge.classList.toggle('show', nonLues > 0); badge.style.display = nonLues > 0 ? 'block' : 'none'; }
+}
+async function chargerNotifications(){
+  if(!state.token || MODE_DEMO) return;
+  try{
+    const r = await fetch(`${API}/notifications/`, {headers:{'Authorization':`Bearer ${state.token}`}});
+    if(!r.ok) return;
+    const d = await r.json();
+    NOTIFS_DEMO.splice(0, NOTIFS_DEMO.length);
+    (d.notifications||[]).forEach(n => ajouterNotifServeur(n, false));
+    _majPastilleNotif();
+  }catch(e){}
+}
+async function ouvrirNotifications(){
+  await chargerNotifications();
+  document.getElementById('notif-list').innerHTML = NOTIFS_DEMO.length ? '' : '<p style="text-align:center;color:var(--text-muted);font-size:13px;padding:20px">Aucune notification pour le moment.</p>';
+  document.getElementById('notif-list').innerHTML += NOTIFS_DEMO.map(n => `
     <div class="notif-item${n.lue?'':' notif-unread'}" style="cursor:pointer"
       onclick="naviguerVersNotif(${n.id})">
       <div class="notif-icon ${n.type}">${n.icon}</div>
@@ -10068,6 +10112,7 @@ function naviguerVersNotif(id) {
   // Marquer comme lu
   if(!n.lue) {
     n.lue = true;
+    if(n.serveur) fetch(`${API}/notifications/${n.id}/lue`, {method:'POST', headers:{'Authorization':`Bearer ${state.token}`}}).catch(()=>{});
     const u = NOTIFS_DEMO.filter(x => !x.lue).length;
     const dot = document.getElementById('notif-dot');
     if(dot) dot.style.display = u ? '' : 'none';

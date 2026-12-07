@@ -22,6 +22,7 @@ from models.reservation import Reservation, Avis, StatutReservation as S
 from models.residence import Residence
 from models.user import User
 from routers.auth import get_current_active_user
+from services.notifications import notifier
 
 router = APIRouter()
 
@@ -117,6 +118,9 @@ def create_reservation(
     db.add(r)
     db.commit()
     db.refresh(r)
+    notifier(db, res.proprietaire_id, "nouvelle_reservation", "Nouvelle demande de réservation",
+             f"{current_user.prenom} {current_user.nom} — {res.titre}, du {data.date_debut:%d/%m/%Y} au {data.date_fin:%d/%m/%Y}",
+             action="reservation", donnees={"reservation_id": r.id, "residence_id": res.id})
     d = resa_to_dict(r)
     d["residence_titre"] = res.titre
     return d
@@ -170,6 +174,18 @@ def _changer_statut(db: Session, r: Reservation, statut: str, current_user: User
     r.statut = statut
     db.commit()
     db.refresh(r)
+    titre = res.titre if res else "votre résidence"
+    libelles = {S.confirmee: "Réservation confirmée", S.refusee: "Réservation refusée",
+                S.annulee: "Réservation annulée", S.terminee: "Séjour terminé"}
+    donnees = {"reservation_id": r.id, "residence_id": r.residence_id}
+    if acteur == "locataire":
+        notifier(db, res.proprietaire_id if res else None, "reservation_annulee", "Réservation annulée par le client",
+                 f"{titre}, du {r.date_debut:%d/%m/%Y} au {r.date_fin:%d/%m/%Y}", action="reservation", donnees=donnees)
+    else:
+        texte = f"{titre}, du {r.date_debut:%d/%m/%Y} au {r.date_fin:%d/%m/%Y}"
+        if statut == S.terminee:
+            texte += " — vous pouvez maintenant laisser un avis"
+        notifier(db, r.usager_id, f"reservation_{statut}", libelles[statut], texte, action="reservation", donnees=donnees)
     return r
 
 
@@ -251,6 +267,11 @@ def publier_avis(residence_id: int, data: AvisCreate, current_user: User, db: Se
     db.flush()
     _recalculer_note(db, residence_id)
     db.commit()
+    res = db.query(Residence).filter(Residence.id == residence_id).first()
+    if res:
+        notifier(db, res.proprietaire_id, "nouvel_avis", "Nouvel avis",
+                 f"{current_user.prenom} a noté « {res.titre} » {data.note:g}/5",
+                 action="residence", donnees={"residence_id": residence_id})
     return {"message": "Avis publié", "verifie": True, "id": avis.id}
 
 

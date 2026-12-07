@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from typing import Optional, Dict, List
 from datetime import datetime
+import logging
 
 from database import get_db
 from models.message import Message, Conversation
@@ -10,6 +11,7 @@ from models.user import User
 from routers.auth import get_current_active_user
 
 router = APIRouter()
+logger = logging.getLogger("rezi.messages")
 
 # ══ GESTIONNAIRE DE CONNEXIONS WEBSOCKET ══
 class ConnectionManager:
@@ -79,10 +81,10 @@ async def websocket_endpoint(
                 await handle_new_message(user_id, data, db)
 
             elif msg_type == "typing":
-                # Transmettre "en train d'écrire" à l'autre utilisateur
+                # Transmettre "en train d'écrire" à l'autre participant (si l'on en est un)
                 conv_id = data.get("conversation_id")
                 if conv_id:
-                    conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
+                    conv = _conversation_de(db, conv_id, user_id)
                     if conv:
                         other_id = conv.user2_id if conv.user1_id == user_id else conv.user1_id
                         await manager.send_to_user(other_id, {
@@ -95,7 +97,7 @@ async def websocket_endpoint(
             elif msg_type == "read":
                 # Marquer les messages comme lus
                 conv_id = data.get("conversation_id")
-                if conv_id:
+                if conv_id and _conversation_de(db, conv_id, user_id):
                     db.query(Message).filter(
                         Message.conversation_id == conv_id,
                         Message.sender_id != user_id,
@@ -107,24 +109,41 @@ async def websocket_endpoint(
                 await websocket.send_json({"type": "pong"})
 
     except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        # Donnée mal formée, erreur de base… : on ferme proprement au lieu de laisser une
+        # connexion « fantôme » dans le gestionnaire.
+        logger.warning("WebSocket fermé sur erreur : %s", type(e).__name__)
+        db.rollback()
+    finally:
         manager.disconnect(user_id, websocket)
-        await _notify_online_status(user_id, False, db)
+        if not manager.is_online(user_id):
+            await _notify_online_status(user_id, False, db)
+
+
+def _conversation_de(db: Session, conv_id, user_id: int):
+    """La conversation si `user_id` y participe, sinon None."""
+    try:
+        conv_id = int(conv_id)
+    except (TypeError, ValueError):
+        return None
+    conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
+    if conv and user_id in (conv.user1_id, conv.user2_id):
+        return conv
+    return None
 
 
 async def handle_new_message(sender_id: int, data: dict, db: Session):
     """Traiter un nouveau message envoyé"""
     conv_id = data.get("conversation_id")
-    contenu = data.get("contenu", "").strip()
+    contenu = str(data.get("contenu") or "").strip()[:5000]
     if not conv_id or not contenu:
         return
-
-    conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
+    # L'expéditeur doit faire partie de la conversation
+    conv = _conversation_de(db, conv_id, sender_id)
     if not conv:
         return
-
-    # Vérifier que l'expéditeur fait partie de la conversation
-    if conv.user1_id != sender_id and conv.user2_id != sender_id:
-        return
+    conv_id = conv.id
 
     # Sauvegarder le message
     msg = Message(
@@ -158,8 +177,15 @@ async def handle_new_message(sender_id: int, data: dict, db: Session):
         "lu": False,
     }
 
-    # Envoyer au destinataire (s'il est connecté)
-    await manager.send_to_user(receiver_id, payload)
+    # Envoyer au destinataire (s'il est connecté) ; sinon notification push uniquement
+    # (les messages ont leur propre compteur de non-lus : rien dans la cloche).
+    if manager.is_online(receiver_id):
+        await manager.send_to_user(receiver_id, payload)
+    else:
+        from services.notifications import notifier
+        notifier(db, receiver_id, "nouveau_message", "Nouveau message",
+                 f"{payload['sender_nom']} : {contenu[:80]}", action="message",
+                 donnees={"conversation_id": conv_id}, enregistrer=False)
     # Confirmer à l'expéditeur
     await manager.send_to_user(sender_id, {**payload, "confirmed": True})
 
@@ -259,6 +285,11 @@ def start_conversation(
     db: Session = Depends(get_db)
 ):
     """Démarrer ou récupérer une conversation avec un autre utilisateur"""
+    if other_user_id == current_user.id:
+        raise HTTPException(400, "Impossible de démarrer une conversation avec soi-même")
+    autre = db.query(User).filter(User.id == other_user_id, User.is_active.is_(True)).first()
+    if not autre:
+        raise HTTPException(404, "Utilisateur introuvable")
     # Vérifier si une conversation existe déjà
     existing = db.query(Conversation).filter(
         or_(
@@ -288,5 +319,9 @@ def start_conversation(
 
 
 @router.get("/online-users")
-def get_online_users(current_user: User = Depends(get_current_active_user)):
-    return {"online": manager.online_users()}
+def get_online_users(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Contacts en ligne (uniquement les personnes avec qui l'on a une conversation)."""
+    convs = db.query(Conversation).filter(
+        or_(Conversation.user1_id == current_user.id, Conversation.user2_id == current_user.id)).all()
+    contacts = {c.user2_id if c.user1_id == current_user.id else c.user1_id for c in convs}
+    return {"online": [u for u in manager.online_users() if u in contacts]}
