@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 from typing import Optional, List
-import os, shutil, uuid, json
+import json
 
 from database import get_db
 from models.residence import Residence

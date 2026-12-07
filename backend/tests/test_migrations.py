@@ -1,0 +1,113 @@
+"""La migration 006 amène toute base existante au schéma des modèles, sans perte de données."""
+import os
+
+import pytest
+import sqlalchemy as sa
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+
+from conftest import alembic_upgrade, creer_base, supprimer_base, _SUFFIXE
+
+FIXTURE_B = os.path.join(os.path.dirname(__file__), "fixtures", "schema_etat_b_create_all.sql")
+
+
+def ecarts(url):
+    from database import Base
+    from models import user, residence, reservation, paiement, message, verification  # noqa: F401
+    eng = sa.create_engine(url)
+    with eng.connect() as c:
+        diffs = compare_metadata(MigrationContext.configure(c), Base.metadata)
+    eng.dispose()
+    return diffs
+
+
+@pytest.fixture
+def base_jetable():
+    noms = []
+
+    def fabrique(suffixe):
+        nom = f"rezi_test_{_SUFFIXE}_{suffixe}"
+        noms.append(nom)
+        return creer_base(nom)
+
+    yield fabrique
+    for n in noms:
+        supprimer_base(n)
+
+
+def test_base_neuve_identique_aux_modeles(base_jetable):
+    url = base_jetable("neuve")
+    alembic_upgrade(url)
+    assert ecarts(url) == []
+
+
+def _donnees_etat_a(c):
+    c.execute(sa.text("INSERT INTO users (id, email, nom, prenom, hashed_password, role) VALUES "
+                      "(1,'a@x.ci','A','Aa','h','proprietaire'), (2,'b@x.ci','B','Bb','h','usager')"))
+    c.execute(sa.text("INSERT INTO residences (id, proprietaire_id, titre, prix_par_nuit) VALUES (1, 1, 'Villa', 50000)"))
+    c.execute(sa.text("INSERT INTO reservations (id, residence_id, usager_id, date_debut, date_fin, nb_personnes, prix_total, statut) "
+                      "VALUES (1, 1, 2, '2026-01-10', '2026-01-12', 2, 100000, 'confirmee')"))
+    c.execute(sa.text("INSERT INTO paiements (id, reservation_id, montant, operateur, telephone, statut, reference) "
+                      "VALUES (1, 1, 100000, 'wave', '0700000000', 'confirme', 'PCR-1')"))
+
+
+def test_etat_a_cree_par_alembic_avec_donnees(base_jetable):
+    url = base_jetable("etat_a")
+    alembic_upgrade(url, "005_avis")
+    eng = sa.create_engine(url)
+    with eng.begin() as c:
+        _donnees_etat_a(c)
+    alembic_upgrade(url)
+    assert ecarts(url) == []
+    with eng.connect() as c:
+        p = c.execute(sa.text("SELECT numero_telephone, reference_interne, montant_total, usager_id, statut FROM paiements")).one()
+        assert tuple(p) == ("0700000000", "PCR-1", 100000.0, 2, "confirme")
+        r = c.execute(sa.text("SELECT date_debut, prix_total FROM reservations")).one()
+        assert str(r[0]) == "2026-01-10 00:00:00" and r[1] == 100000.0
+        assert c.execute(sa.text("SELECT count(*) FROM users")).scalar() == 2
+    eng.dispose()
+
+
+def test_etat_b_cree_par_create_all_avec_donnees(base_jetable):
+    url = base_jetable("etat_b")
+    eng = sa.create_engine(url)
+    with eng.begin() as c:
+        c.exec_driver_sql(open(FIXTURE_B, encoding="utf-8").read())
+        c.execute(sa.text("CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY)"))
+        c.execute(sa.text("INSERT INTO alembic_version VALUES ('005_avis')"))
+        c.execute(sa.text("INSERT INTO users (id, email, nom, prenom, hashed_password, role) VALUES (1,'a@x.ci','A','Aa','h','usager')"))
+        c.execute(sa.text("INSERT INTO residences (id, proprietaire_id, titre, prix_par_nuit) VALUES (1, 1, 'Villa', 50000)"))
+        c.execute(sa.text("INSERT INTO reservations (id, residence_id, usager_id, date_debut, date_fin, prix_total) "
+                          "VALUES (1, 1, 1, '2026-01-10', '2026-01-12', 100000)"))
+        c.execute(sa.text("INSERT INTO paiements (id, reservation_id, usager_id, montant, montant_total, operateur, "
+                          "numero_telephone, reference_interne, statut) VALUES "
+                          "(1, 1, 1, 100000, 102000, 'orange_money', '0700000000', 'PCR-2', 'initie')"))
+    alembic_upgrade(url)
+    assert ecarts(url) == []
+    with eng.connect() as c:
+        p = c.execute(sa.text("SELECT operateur, statut, montant_total FROM paiements")).one()
+        assert tuple(p) == ("orange_money", "initie", 102000.0)
+    eng.dispose()
+
+
+def test_migration_rejouable_sans_effet(base_jetable):
+    """Relancer la migration 006 (après un stamp manuel en 005) ne casse rien."""
+    url = base_jetable("rejeu")
+    alembic_upgrade(url)
+    eng = sa.create_engine(url)
+    with eng.begin() as c:
+        c.execute(sa.text("UPDATE alembic_version SET version_num='005_avis'"))
+    alembic_upgrade(url)
+    assert ecarts(url) == []
+    eng.dispose()
+
+
+def test_env_alembic_importe_tous_les_modeles():
+    """Un modèle absent de alembic/env.py serait proposé à la suppression par --autogenerate."""
+    import glob
+    racine = os.path.dirname(os.path.dirname(__file__))
+    env = open(os.path.join(racine, "alembic", "env.py"), encoding="utf-8").read()
+    for f in glob.glob(os.path.join(racine, "models", "*.py")):
+        nom = os.path.basename(f)[:-3]
+        if nom != "__init__":
+            assert nom in env, f"models/{nom}.py n'est pas importé dans alembic/env.py"

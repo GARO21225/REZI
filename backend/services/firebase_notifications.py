@@ -5,9 +5,8 @@ Config      : Télécharger serviceAccountKey.json depuis Firebase Console
               → Paramètres du projet → Comptes de service → Générer une clé privée
 """
 import os
-import json
 import logging
-from typing import Optional, List
+from typing import List
 from datetime import datetime
 
 logger = logging.getLogger(__name__)

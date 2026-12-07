@@ -3,8 +3,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from typing import Optional, Dict, List
 from datetime import datetime
-from pydantic import BaseModel
-import json
 
 from database import get_db
 from models.message import Message, Conversation
@@ -61,15 +59,14 @@ async def websocket_endpoint(
     db: Session = Depends(get_db)
 ):
     # Vérifier le token
-    from jose import jwt, JWTError
-    from routers.auth import SECRET_KEY, ALGORITHM
+    from routers.auth import decoder_token
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = decoder_token(token)
         token_user_id = int(payload.get("sub"))
         if token_user_id != user_id:
             await websocket.close(code=4001)
             return
-    except (JWTError, Exception):
+    except Exception:
         await websocket.close(code=4001)
         return
 

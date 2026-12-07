@@ -2,13 +2,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from database import get_db
 from models.user import User, Favori
-from routers.auth import get_current_user
+from routers.auth import get_current_user, user_to_dict
 
 router = APIRouter()
 
 @router.get("/me")
 def get_me(current_user: User = Depends(get_current_user)):
-    return current_user
+    # Jamais l'objet ORM brut : il exposait le hash du mot de passe.
+    return user_to_dict(current_user)
 
 @router.get("/favoris")
 def get_favoris(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):

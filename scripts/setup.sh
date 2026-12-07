@@ -34,7 +34,7 @@ log "${GREEN}✅ Dossiers créés${NC}"
 # ── Clone du dépôt ──
 step "📥 Clonage du dépôt"
 if [ ! -d /opt/rezi/.git ]; then
-  git clone https://github.com/VOTRE_USERNAME/rezi.git /opt/rezi
+  git clone https://github.com/GARO21225/REZI.git /opt/rezi
 else
   cd /opt/rezi && git pull origin main
 fi
@@ -54,11 +54,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 # Backup toutes les 2 heures
 0 */2 * * * root /opt/rezi/backup/backup.sh >> /var/log/rezi/backup.log 2>&1
 
-# Backup quotidien complet à 3h du matin
-0 3 * * * root DB_NAME=rezi /opt/rezi/backup/backup.sh >> /var/log/rezi/backup_daily.log 2>&1
-
 # Vérification santé du service toutes les 5 minutes
-*/5 * * * * root curl -sf http://localhost:8000/health > /dev/null || systemctl restart rezi 2>/dev/null || true
+*/5 * * * * root curl -sf http://localhost:8081/api/paiements/operateurs > /dev/null || (cd /opt/rezi && (docker compose up -d || docker-compose up -d)) >> /var/log/rezi/sante.log 2>&1
 
 # Nettoyage logs mensuels
 0 5 1 * * root find /var/log/rezi -name "*.log" -mtime +30 -delete
@@ -83,18 +80,21 @@ log "${GREEN}✅ Logrotate configuré${NC}"
 
 # ── Variables d'environnement ──
 step "⚙️  Configuration"
-if [ ! -f /opt/rezi/backend/.env ]; then
-  cp /opt/rezi/backend/.env.example /opt/rezi/backend/.env
-  log "${YELLOW}⚠️  Editez /opt/rezi/backend/.env avec vos valeurs${NC}"
+if [ ! -f /opt/rezi/.env ]; then
+  cp /opt/rezi/.env.example /opt/rezi/.env
+  chmod 600 /opt/rezi/.env
+  log "${YELLOW}⚠️  Editez /opt/rezi/.env (SECRET_KEY, DB_PASSWORD, RESEND_API_KEY…) puis relancez ce script${NC}"
+  exit 1
 fi
 
 # ── Démarrage ──
 step "🐳 Démarrage de l'application"
 cd /opt/rezi
-docker-compose up -d
-sleep 10
+if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
+$DC up -d --build
+sleep 20
 
-if curl -sf http://localhost:8000/health > /dev/null; then
+if curl -sf http://localhost:8081/api/paiements/operateurs > /dev/null; then
   log "${GREEN}✅ REZI démarré avec succès !${NC}"
 else
   log "${YELLOW}⚠️  Backend pas encore prêt. Vérifiez : docker-compose logs backend${NC}"

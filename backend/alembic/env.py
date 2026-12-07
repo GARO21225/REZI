@@ -5,8 +5,7 @@ from alembic import context
 
 config = context.config
 
-# Lire DATABASE_URL depuis l'environnement
-config.set_main_option('sqlalchemy.url', os.getenv('DATABASE_URL', 'postgresql://postgres:password@localhost:5432/rezi'))
+
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -14,8 +13,13 @@ if config.config_file_name is not None:
 # Importer tous les modèles pour l'autogenerate
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+from config import settings
 from database import Base
-from models import user, residence, reservation, paiement
+# TOUS les modèles doivent être importés ici : un modèle oublié serait proposé
+# à la suppression par `alembic revision --autogenerate`.
+from models import user, residence, reservation, paiement, message, verification  # noqa: F401
+
+config.set_main_option('sqlalchemy.url', settings.DATABASE_URL.replace('%', '%%'))
 
 target_metadata = Base.metadata
 

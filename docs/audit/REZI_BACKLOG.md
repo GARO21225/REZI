@@ -3,6 +3,8 @@
 > Issu de l'audit du 07/12/2026 (`main` @ `c8bdb9c`). P0 = critique (sécurité, perte de données, blocage) · P1 = essentiel · P2 = important · P3 = évolution avancée.
 > 🔒 = nécessite votre autorisation explicite (production, données, action destructive ou compte externe).
 
+> **Avancement** : lot 1 (P0 dans le code : P0-01, P0-03 à P0-09) réalisé sur la branche de travail, non déployé — détail et procédure dans [REZI_LOT1_CORRECTIONS_P0.md](REZI_LOT1_CORRECTIONS_P0.md). Restent à votre charge : révocation de la clé Resend (P0-01) et vérifications sur le serveur (P0-02).
+
 ## Plan en un coup d'œil
 
 | Lot | Contenu | Prérequis | Durée indicative |

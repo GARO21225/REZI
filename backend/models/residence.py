@@ -1,11 +1,11 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text, JSON
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text, JSON, ForeignKey
 from sqlalchemy.sql import func
 from database import Base
 
 class Residence(Base):
     __tablename__ = "residences"
     id = Column(Integer, primary_key=True, index=True)
-    proprietaire_id = Column(Integer)
+    proprietaire_id = Column(Integer, ForeignKey("users.id"))
     titre = Column(String, nullable=False)
     adresse = Column(String)
     ville = Column(String)

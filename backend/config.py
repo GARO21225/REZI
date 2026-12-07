@@ -1,0 +1,152 @@
+"""
+REZI — configuration centralisée.
+
+Toutes les valeurs viennent des variables d'environnement (fichier `.env` en local,
+`.env` du serveur en production — jamais dans le dépôt). Aucun secret n'a de valeur
+par défaut : un secret absent désactive la fonction concernée au lieu d'en utiliser
+un faux.
+
+En production (`ENV=production`), `verifier_configuration()` refuse de démarrer
+l'application si un réglage rendrait le service dangereux (clé de signature des
+sessions vide ou connue, paiement simulé…).
+"""
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _bool(nom: str, defaut: bool) -> bool:
+    val = os.getenv(nom)
+    if val is None or val.strip() == "":
+        return defaut
+    return val.strip().lower() in ("1", "true", "yes", "oui", "on")
+
+
+def _liste(nom: str, defaut: str) -> list:
+    return [x.strip() for x in os.getenv(nom, defaut).split(",") if x.strip()]
+
+
+# Ancienne valeur par défaut écrite dans le code (publique) : ne doit jamais signer de jeton.
+CLES_INTERDITES = {"", "rezi-super-secret-key-changez-en-prod", "changez-moi"}
+
+
+class Settings:
+    def __init__(self):
+        self.ENV = os.getenv("ENV", "development").strip().lower()
+
+        self.DATABASE_URL = os.getenv(
+            "DATABASE_URL", "postgresql://postgres:password@localhost:5432/rezi"
+        )
+
+        # ── Sessions (JWT) ──
+        self.SECRET_KEY = os.getenv("SECRET_KEY", "")
+        self.JWT_ALGORITHM = "HS256"
+        self.ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", str(60 * 24 * 7)))
+
+        # ── Inscription / mots de passe ──
+        # Inscription sans code de vérification : réservée au développement.
+        self.ALLOW_REGISTER_WITHOUT_OTP = _bool("ALLOW_REGISTER_WITHOUT_OTP", not self.is_production)
+        self.CODE_VERIFICATION_MINUTES = int(os.getenv("CODE_VERIFICATION_MINUTES", "10"))
+        self.CODE_VERIFICATION_ESSAIS_MAX = int(os.getenv("CODE_VERIFICATION_ESSAIS_MAX", "5"))
+
+        # ── Email (Resend) ──
+        self.RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+        self.RESEND_FROM = os.getenv("RESEND_FROM", "REZI <noreply@rezi.ink>")
+        self.APP_URL = os.getenv("APP_URL", "https://rezi.ink")
+
+        # ── Fichiers ──
+        # URL publique sous laquelle /uploads est servi. Vide = URL relative (/uploads/...).
+        self.PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+        self.UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
+        self.UPLOAD_MAX_MO = int(os.getenv("UPLOAD_MAX_MO", "10"))
+
+        # ── CORS ──
+        # Le jeton circule dans l'en-tête Authorization (pas de cookie) : les requêtes
+        # « avec identifiants » ne sont jamais autorisées depuis une autre origine.
+        self.CORS_ORIGINS = _liste("CORS_ORIGINS", "*")
+
+        # ── Documentation de l'API ──
+        self.DOCS_ENABLED = _bool("DOCS_ENABLED", not self.is_production)
+
+        # ── Paiements ──
+        # disabled   : aucun paiement en ligne (défaut en production tant que rien n'est configuré)
+        # simulation : faux paiements, interdit en production
+        # live       : appels réels aux opérateurs configurés
+        self.PAYMENT_MODE = os.getenv(
+            "PAYMENT_MODE", "disabled" if self.is_production else "simulation"
+        ).strip().lower()
+        self.CALLBACK_BASE_URL = os.getenv("CALLBACK_BASE_URL", "").rstrip("/")
+        self.PAIEMENT_DEVISE = os.getenv("PAIEMENT_DEVISE", "XOF")
+
+        self.ORANGE_MONEY_URL = os.getenv("ORANGE_MONEY_URL", "https://api.orange.com/orange-money-webpay/ci/v1")
+        self.ORANGE_TOKEN_URL = os.getenv("ORANGE_TOKEN_URL", "https://api.orange.com/oauth/v3/token")
+        # En-tête « Authorization: Basic … » fourni par le portail développeur Orange.
+        self.ORANGE_AUTHORIZATION_HEADER = os.getenv("ORANGE_AUTHORIZATION_HEADER", "")
+        self.ORANGE_MERCHANT_KEY = os.getenv("ORANGE_MERCHANT_KEY", "")
+        # Devise Orange Money : « OUV » en bac à sable, « XOF » en production.
+        self.ORANGE_DEVISE = os.getenv("ORANGE_DEVISE", "XOF")
+
+        self.MTN_MOMO_URL = os.getenv("MTN_MOMO_URL", "https://sandbox.momodeveloper.mtn.com")
+        self.MTN_MOMO_SUBSCRIPTION_KEY = os.getenv("MTN_MOMO_SUBSCRIPTION_KEY", "")
+        self.MTN_MOMO_USER_ID = os.getenv("MTN_MOMO_USER_ID", "")
+        self.MTN_MOMO_API_KEY = os.getenv("MTN_MOMO_API_KEY", "")
+        self.MTN_ENV = os.getenv("MTN_ENV", "sandbox")
+
+        self.WAVE_URL = os.getenv("WAVE_URL", "https://api.wave.com/v1")
+        self.WAVE_API_KEY = os.getenv("WAVE_API_KEY", "")
+        # Secret de signature des webhooks (tableau de bord Wave Business).
+        self.WAVE_WEBHOOK_SECRET = os.getenv("WAVE_WEBHOOK_SECRET", "")
+
+        # ── Firebase ──
+        self.FIREBASE_CREDENTIALS_PATH = os.getenv("FIREBASE_CREDENTIALS_PATH", "serviceAccountKey.json")
+
+    @property
+    def is_production(self) -> bool:
+        return getattr(self, "ENV", "development") == "production"
+
+    def operateurs_configures(self) -> dict:
+        """Opérateurs dont la configuration minimale est présente (mode live)."""
+        return {
+            "orange_money": bool(self.ORANGE_AUTHORIZATION_HEADER and self.ORANGE_MERCHANT_KEY and self.CALLBACK_BASE_URL),
+            "mtn_momo": bool(self.MTN_MOMO_SUBSCRIPTION_KEY and self.MTN_MOMO_USER_ID and self.MTN_MOMO_API_KEY),
+            "wave": bool(self.WAVE_API_KEY and self.WAVE_WEBHOOK_SECRET and self.CALLBACK_BASE_URL),
+            "moov_money": False,  # aucune intégration Moov n'existe
+        }
+
+
+class ConfigurationInvalide(RuntimeError):
+    pass
+
+
+def verifier_configuration(s: "Settings") -> list:
+    """Erreurs bloquantes ; vide si la configuration est acceptable."""
+    erreurs = []
+    if s.PAYMENT_MODE not in ("disabled", "simulation", "live"):
+        erreurs.append(f"PAYMENT_MODE inconnu : {s.PAYMENT_MODE!r} (disabled | simulation | live)")
+    if s.is_production:
+        if s.SECRET_KEY in CLES_INTERDITES:
+            erreurs.append("SECRET_KEY absente, vide ou connue publiquement : définissez une valeur aléatoire (openssl rand -hex 32).")
+        if s.PAYMENT_MODE == "simulation":
+            erreurs.append("PAYMENT_MODE=simulation est interdit en production.")
+    return erreurs
+
+
+settings = Settings()
+
+
+def cle_de_signature() -> str:
+    """Clé des JWT. En développement sans clé, une clé aléatoire par processus
+    (les sessions ne survivent pas à un redémarrage, ce qui est sans gravité en local)."""
+    if settings.SECRET_KEY not in CLES_INTERDITES:
+        return settings.SECRET_KEY
+    if settings.is_production:
+        raise ConfigurationInvalide("SECRET_KEY invalide en production")
+    global _cle_dev
+    try:
+        return _cle_dev
+    except NameError:
+        import secrets
+        _cle_dev = secrets.token_hex(32)
+        return _cle_dev

@@ -1,6 +1,16 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, Boolean, JSON
+from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, Boolean, JSON, Index
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database import Base
+
+# Statuts possibles d'une réservation (chaînes stockées en base).
+class StatutReservation:
+    en_attente = "en_attente"
+    confirmee = "confirmee"
+    refusee = "refusee"
+    annulee = "annulee"
+    terminee = "terminee"
+
 
 class Reservation(Base):
     __tablename__ = "reservations"
@@ -32,3 +42,10 @@ class Avis(Base):
     verifie      = Column(Boolean, default=False)
     publie       = Column(Boolean, default=True)
     created_at   = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+
+    __table_args__ = (
+        Index("ix_avis_residence", "residence_id"),
+        Index("ix_avis_user", "user_id"),
+    )

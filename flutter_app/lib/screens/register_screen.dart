@@ -40,21 +40,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       setState(() => _otpStep = true);
     } catch (e) {
-      // Fallback : si l'API OTP est indisponible, inscription directe (comme le site web)
-      try {
-        await _api.registerDirect(
-          email: _email.text.trim(),
-          motDePasse: _password.text,
-          nom: _nom.text.trim(),
-          prenom: _prenom.text.trim(),
-          telephone: _tel.text.trim(),
-        );
-        if (!mounted) return;
-        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const MainShell()));
-        return;
-      } catch (e2) {
-        setState(() => _error = '$e2');
-      }
+      // Pas de repli vers une inscription sans vérification de l'email.
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

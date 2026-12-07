@@ -21,13 +21,27 @@ services:
     container_name: rezi_backend
     environment:
       DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/rezi
-      SECRET_KEY: ${SECRET_KEY}
+      # Obligatoire : le backend refuse de démarrer si elle est vide (openssl rand -hex 32)
+      SECRET_KEY: ${SECRET_KEY:-}
       ENV: ${ENV:-production}
-      ORANGE_MONEY_TOKEN: ${ORANGE_MONEY_TOKEN:-}
-      MTN_MOMO_SUBSCRIPTION_KEY: ${MTN_MOMO_SUBSCRIPTION_KEY:-}
-      WAVE_API_KEY: ${WAVE_API_KEY:-}
-      CALLBACK_BASE_URL: ${CALLBACK_BASE_URL:-http://204.168.229.74:8081}
       APP_URL: ${APP_URL:-http://204.168.229.74:8081}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://204.168.229.74:8081}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-REZI <noreply@rezi.ink>}
+      # Paiements : disabled tant qu'aucun compte marchand n'est configuré (voir .env.example)
+      PAYMENT_MODE: ${PAYMENT_MODE:-disabled}
+      CALLBACK_BASE_URL: ${CALLBACK_BASE_URL:-}
+      ORANGE_AUTHORIZATION_HEADER: ${ORANGE_AUTHORIZATION_HEADER:-}
+      ORANGE_MERCHANT_KEY: ${ORANGE_MERCHANT_KEY:-}
+      ORANGE_DEVISE: ${ORANGE_DEVISE:-XOF}
+      MTN_MOMO_URL: ${MTN_MOMO_URL:-https://sandbox.momodeveloper.mtn.com}
+      MTN_MOMO_SUBSCRIPTION_KEY: ${MTN_MOMO_SUBSCRIPTION_KEY:-}
+      MTN_MOMO_USER_ID: ${MTN_MOMO_USER_ID:-}
+      MTN_MOMO_API_KEY: ${MTN_MOMO_API_KEY:-}
+      MTN_ENV: ${MTN_ENV:-sandbox}
+      WAVE_API_KEY: ${WAVE_API_KEY:-}
+      WAVE_WEBHOOK_SECRET: ${WAVE_WEBHOOK_SECRET:-}
       PORT: 8000
     volumes:
       - uploads:/app/uploads
@@ -55,7 +69,10 @@ services:
     ports:
       - "8081:80"
     volumes:
-      - ./:/usr/share/nginx/html:ro
+      # Seulement les fichiers publics du site historique (jamais la racine du dépôt)
+      - ./index.html:/usr/share/nginx/legacy/index.html:ro
+      - ./manifest.json:/usr/share/nginx/legacy/manifest.json:ro
+      - ./sw.js:/usr/share/nginx/legacy/sw.js:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend

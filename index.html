@@ -3141,19 +3141,32 @@ body.rayon-mode #map * { cursor: crosshair !important; }
     <!-- ══ FORM MOT DE PASSE OUBLIÉ ══ -->
     <div id="form-forgot" style="display:none">
       <h2>Mot de passe oublié 🔑</h2>
-      <p class="modal-sub">Entrez votre email — nous vous enverrons un lien de réinitialisation.</p>
+      <p class="modal-sub">Entrez votre email — nous vous enverrons un code. Votre mot de passe actuel reste valable tant que le code n'est pas utilisé.</p>
       <div id="forgot-error"></div>
       <div id="forgot-success" style="display:none;background:rgba(62,207,142,.1);border:1.5px solid var(--success);
         border-radius:9px;padding:12px;font-size:12px;color:var(--success);text-align:center;margin-bottom:12px">
-        ✅ Email envoyé ! Vérifiez votre boîte mail.
+        ✅ Si un compte existe pour cet email, un code vient d'y être envoyé.
       </div>
       <div class="form-group">
         <label>Email</label>
         <input type="email" id="forgot-email" placeholder="votre@email.com"/>
       </div>
-      <button class="btn btn-primary" style="width:100%;padding:12px" onclick="demanderReset()">
-        Envoyer le lien
+      <button class="btn btn-primary" id="forgot-btn-code" style="width:100%;padding:12px" onclick="demanderReset()">
+        Recevoir un code
       </button>
+      <div id="forgot-etape2" style="display:none;margin-top:12px">
+        <div class="form-group">
+          <label>Code reçu par email</label>
+          <input type="text" id="forgot-code" inputmode="numeric" maxlength="6" placeholder="123456"/>
+        </div>
+        <div class="form-group">
+          <label>Nouveau mot de passe</label>
+          <input type="password" id="forgot-nouveau" placeholder="6 caractères minimum" autocomplete="new-password"/>
+        </div>
+        <button class="btn btn-primary" style="width:100%;padding:12px" onclick="validerReset()">
+          Changer mon mot de passe
+        </button>
+      </div>
       <div style="text-align:center;margin-top:10px">
         <button onclick="closeModal('modal-auth');setTimeout(()=>openModal('modal-change-pwd'),200)" 
           style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700">
@@ -3341,6 +3354,32 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 </div>
 
 <script>
+// ══ SÉCURITÉ : neutralisation des données avant tout affichage (anti-XSS) ══
+// Les textes saisis par les utilisateurs (titres, avis, messages…) et ceux des services
+// cartographiques sont insérés dans le HTML à de nombreux endroits (innerHTML, attributs
+// onclick). Pour ne dépendre d'aucun oubli, toute donnée reçue en JSON est nettoyée UNE fois,
+// à l'entrée : < > & deviennent des entités, et les caractères capables de fermer une chaîne
+// JavaScript ou un attribut (' " ` \) sont remplacés par des équivalents typographiques.
+const _ENT={'&':'&amp;','<':'&lt;','>':'&gt;'};
+const _TYPO={"'":'\u2019','"':'\u201D','`':'\u2018','\\':'\u2216'};
+function _nettoyerTexte(t){
+  // Toujours échapper & : une entité saisie par l'utilisateur (&#39;) serait décodée dans un attribut onclick.
+  return t.replace(/[&<>]/g,c=>_ENT[c]).replace(/['"`\\]/g,c=>_TYPO[c]);
+}
+function nettoyerDonnees(v){
+  if(typeof v==='string') return _nettoyerTexte(v);
+  if(Array.isArray(v)) return v.map(nettoyerDonnees);
+  if(v && typeof v==='object'){const o={};for(const k of Object.keys(v)) o[k]=nettoyerDonnees(v[k]);return o;}
+  return v;
+}
+// Échappement explicite (idempotent : n'échappe pas deux fois une donnée déjà nettoyée).
+function esc(t){
+  return String(t??'').replace(/&(?!(amp|lt|gt|quot);)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+(function(){
+  const _json=Response.prototype.json;
+  Response.prototype.json=async function(){ return nettoyerDonnees(await _json.call(this)); };
+})();
 // ══════════════════════════════════════════════════════
 // DONNÉES DÉMO — chargées IMMÉDIATEMENT sans réseau
 // ══════════════════════════════════════════════════════
@@ -3583,7 +3622,7 @@ const API = (window.location.hostname === 'localhost' || window.location.hostnam
   : '/api';
 let state = {
   token:localStorage.getItem('token'),
-  user:JSON.parse(localStorage.getItem('user')||'null'),
+  user:nettoyerDonnees(JSON.parse(localStorage.getItem('user')||'null')),
   residences:[],   // Vide au démarrage — rempli par loadResidences()
   filtered:[],
   markers:{},
@@ -3757,7 +3796,7 @@ async function searchPOI(query){
   const q=query.trim();
   if(!q||q.length<2){dropdown.style.display='none';return;}
   dropdown.style.display='';
-  dropdown.innerHTML=`<div class="poi-dropdown-inner"><div class="poi-loading"><div class="spinner" style="width:14px;height:14px;display:inline-block;margin-right:8px"></div>Recherche "${q}"...</div></div>`;
+  dropdown.innerHTML=`<div class="poi-dropdown-inner"><div class="poi-loading"><div class="spinner" style="width:14px;height:14px;display:inline-block;margin-right:8px"></div>Recherche "${esc(q)}"...</div></div>`;
   const results=[];
   const amenityTag=detecterTypeAmenity?detecterTypeAmenity(q):null;
 
@@ -3819,7 +3858,7 @@ async function searchPOI(query){
     CI_LIEUX.filter(p=>p.name.toLowerCase().includes(qLow)||(p.alt&&p.alt.some(a=>a.toLowerCase().includes(qLow)))).slice(0,8).forEach(p=>results.push({source:'local',name:p.name,display_name:p.desc||`${p.name}, Côte d'Ivoire`,lat:String(p.lat),lon:String(p.lon),type:p.type,category:'place'}));
   }
 
-  if(results.length===0){dropdown.innerHTML=`<div class="poi-dropdown-inner"><div class="poi-none">🔍 Aucun résultat pour "${q}"</div></div>`;return;}
+  if(results.length===0){dropdown.innerHTML=`<div class="poi-dropdown-inner"><div class="poi-none">🔍 Aucun résultat pour "${esc(q)}"</div></div>`;return;}
   poiResults=results;poiDropdownIdx=-1;renderPoiDropdown(results,q);
 }
 
@@ -6233,6 +6272,7 @@ function ouvrirSupport() {
 
 // ══ MOT DE PASSE OUBLIÉ ══
 async function demanderReset() {
+  // Étape 1 : un code est envoyé ; le mot de passe ne change pas encore.
   const email = document.getElementById('forgot-email')?.value?.trim();
   const errEl = document.getElementById('forgot-error');
   const succEl = document.getElementById('forgot-success');
@@ -6241,7 +6281,7 @@ async function demanderReset() {
     if(errEl) errEl.innerHTML = '<div class="alert alert-error">Email requis.</div>';
     return;
   }
-  showLoader('Envoi en cours...', 'Nous préparons votre email de réinitialisation');
+  showLoader('Envoi en cours...', 'Nous préparons votre code de réinitialisation');
   try {
     const resp = await fetch(`${API}/auth/forgot-password`, {
       method: 'POST',
@@ -6250,15 +6290,45 @@ async function demanderReset() {
       signal: AbortSignal.timeout(15000)
     });
     hideLoader();
-    // Même si l'email n'existe pas, on affiche le succès (sécurité)
+    if(!resp.ok) throw new Error('Service indisponible, réessayez.');
     if(succEl) succEl.style.display = 'block';
-    if(errEl) errEl.innerHTML = '';
-    // Sauvegarder le flag pour détecter connexion après reset
-    localStorage.setItem('rezi_pwd_reset_' + email, '1');
+    document.getElementById('forgot-etape2').style.display = 'block';
+    document.getElementById('forgot-btn-code').textContent = 'Renvoyer un code';
   } catch(e) {
     hideLoader();
-    if(succEl) succEl.style.display = 'block';
-    localStorage.setItem('rezi_pwd_reset_' + email, '1');
+    if(errEl) errEl.innerHTML = `<div class="alert alert-error">${esc(e.message || 'Erreur réseau, réessayez.')}</div>`;
+  }
+}
+
+async function validerReset() {
+  // Étape 2 : code + nouveau mot de passe.
+  const email = document.getElementById('forgot-email')?.value?.trim();
+  const code = document.getElementById('forgot-code')?.value?.trim();
+  const nouveau = document.getElementById('forgot-nouveau')?.value || '';
+  const errEl = document.getElementById('forgot-error');
+  if(errEl) errEl.innerHTML = '';
+  if(!code || nouveau.length < 6) {
+    if(errEl) errEl.innerHTML = '<div class="alert alert-error">Code et nouveau mot de passe (6 caractères minimum) requis.</div>';
+    return;
+  }
+  showLoader('Modification...', 'Vérification du code');
+  try {
+    const resp = await fetch(`${API}/auth/reset-password`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email, code, nouveau_mot_de_passe: nouveau}),
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await resp.json().catch(() => ({}));
+    hideLoader();
+    if(!resp.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Code invalide');
+    showToast('success', '🔑 Mot de passe modifié. Connectez-vous.');
+    document.getElementById('forgot-etape2').style.display = 'none';
+    document.getElementById('forgot-success').style.display = 'none';
+    setTab('tab-login');
+  } catch(e) {
+    hideLoader();
+    if(errEl) errEl.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
   }
 }
 
@@ -7296,12 +7366,8 @@ async function register(){
 
   }catch(e){
     hideLoader();
-    // Fallback — si API OTP pas dispo, créer directement
-    if(e.message.includes('fetch') || e.message.includes('network') || e.message.includes('timeout')) {
-      await registerDirect();
-    } else {
-      errEl.innerHTML=`<div class="alert alert-error">${e.message||'Erreur réseau, réessayez.'}</div>`;
-    }
+    // Pas de repli vers une inscription sans vérification de l'email.
+    errEl.innerHTML=`<div class="alert alert-error">${esc(e.message||'Erreur réseau, réessayez.')}</div>`;
   }
 }
 
@@ -7422,31 +7488,6 @@ function fermerFormulaireOTP() {
   const formOTP = document.getElementById('form-otp');
   if(formOTP) formOTP.style.display = 'none';
   otpState = { email:'', prenom:'', enAttente: false };
-}
-
-// Fallback inscription directe (si API OTP indisponible)
-async function registerDirect() {
-  const errEl=document.getElementById('register-error');
-  const email=document.getElementById('reg-email').value?.trim();
-  const prenom=document.getElementById('reg-prenom').value?.trim();
-  const nom=document.getElementById('reg-nom').value?.trim();
-  const password=document.getElementById('reg-password')?.value||'';
-  showLoader('Création du compte', 'Connexion au serveur...');
-  try{
-    const form=new FormData();
-    form.append('email',email); form.append('mot_de_passe',password);
-    form.append('nom',nom); form.append('prenom',prenom); form.append('role','usager');
-    form.append('telephone',document.getElementById('reg-tel')?.value||'');
-    const resp=await fetch(`${API}/auth/register`,{method:'POST',body:form,signal:AbortSignal.timeout(10000)});
-    const data=await resp.json();
-    hideLoader();
-    if(!resp.ok)throw new Error(data.detail||'Erreur inscription');
-    onAuthSuccess(data); closeModal('modal-auth');
-    showToast('success',`Bienvenue ${prenom} ! 🎉`);
-  }catch(e){
-    hideLoader();
-    if(errEl) errEl.innerHTML=`<div class="alert alert-error">${e.message||'Erreur réseau.'}</div>`;
-  }
 }
 
 function onAuthSuccess(data){
@@ -7572,7 +7613,7 @@ function updateFilterBadge(ville,commune,quartier){
 function lancerRecherche(){
   filterResidences();
   const q=document.getElementById('search-input').value.trim();
-  showToast('success',`🔍 ${state.filtered.length} résultat(s)${q?' pour "'+q+'"':''}`);
+  showToast('success',`🔍 ${state.filtered.length} résultat(s)${q?' pour "'+esc(q)+'"':''}`);
 }
 
 function resetTousFiltres(){
@@ -8058,9 +8099,26 @@ async function makeReservation(residenceId,prixNuit){
 // ══ PAIEMENT ══
 let paiementState={reservationId:null,prixNuit:null,nbNuits:0,montant:0,operateur:null,paiementId:null,pollingInterval:null};
 const OPERATEURS=[{id:'orange_money',nom:'Orange Money',logo:'🟠',frais:'2%',css:'op-orange'},{id:'mtn_momo',nom:'MTN MoMo',logo:'🟡',frais:'1.5%',css:'op-mtn'},{id:'wave',nom:'Wave',logo:'🔵',frais:'1%',css:'op-wave'},{id:'moov_money',nom:'Moov Money',logo:'💙',frais:'2%',css:'op-moov'}];
-function ouvrirPaiement(id,prix,nuits){if(!state.user){openModal('modal-auth');return;}paiementState={reservationId:id,prixNuit:prix,nbNuits:nuits||1,montant:prix*(nuits||1),operateur:null,paiementId:null,pollingInterval:null};afficherEtapChoix();openModal('modal-paiement');}
+async function ouvrirPaiement(id,prix,nuits){
+  if(!state.user){openModal('modal-auth');return;}
+  paiementState={reservationId:id,prixNuit:prix,nbNuits:nuits||1,montant:prix*(nuits||1),operateur:null,paiementId:null,pollingInterval:null,disponibles:[]};
+  openModal('modal-paiement');
+  const el=document.getElementById('paiement-content');
+  el.innerHTML=`<div class="pay-step status-anim"><div class="status-icon">⏳</div><div class="status-title">Chargement…</div></div>`;
+  try{
+    const resp=await fetch(`${API}/paiements/operateurs`,{signal:AbortSignal.timeout(10000)});
+    const data=await resp.json();
+    paiementState.disponibles=(data.operateurs||[]).filter(o=>o.disponible).map(o=>o.id);
+  }catch(e){paiementState.disponibles=[];}
+  if(!paiementState.disponibles.length){
+    // Aucun faux paiement : on dit simplement que le paiement en ligne n'est pas ouvert.
+    el.innerHTML=`<div class="pay-step" style="text-align:center"><div class="status-icon">ℹ️</div><div class="status-title">Paiement en ligne indisponible</div><div class="status-msg">Le paiement Mobile Money n'est pas encore ouvert sur REZI.<br/>Votre réservation est enregistrée : le propriétaire vous contactera pour le règlement.</div><button onclick="closePaiement()" class="btn btn-primary" style="width:100%;margin-top:14px">Compris</button></div>`;
+    return;
+  }
+  afficherEtapChoix();
+}
 function closePaiement(){clearInterval(paiementState.pollingInterval);closeModal('modal-paiement');}
-function afficherEtapChoix(){const frais=Math.round(paiementState.montant*.015);document.getElementById('paiement-content').innerHTML=`<div class="pay-step"><h2 style="font-family:'Playfair Display',serif;font-size:22px;margin-bottom:4px">Payer avec</h2><p style="color:var(--text-muted);font-size:13px;margin-bottom:14px">Mobile Money — Côte d'Ivoire</p><div class="pay-recap"><div class="pay-recap-row"><span>Séjour (${paiementState.nbNuits} nuit${paiementState.nbNuits>1?'s':''})</span><span>${formatPrice(paiementState.montant)}</span></div><div class="pay-recap-row"><span>Frais (~)</span><span>~${formatPrice(frais)}</span></div><div class="pay-recap-row total"><span>Total estimé</span><span>${formatPrice(paiementState.montant+frais)}</span></div></div><p style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Opérateur</p><div class="operateur-grid">${OPERATEURS.map(op=>`<div class="op-card ${op.css}" id="op-${op.id}" onclick="selectionnerOperateur('${op.id}')"><div class="op-logo">${op.logo}</div><div class="op-name">${op.nom}</div><div class="op-fee">Frais : ${op.frais}</div></div>`).join('')}</div><div id="phone-section" style="display:none"><div class="form-group"><label>Numéro de téléphone</label><div class="phone-wrap"><div class="indicatif" id="indicatif-display">+225</div><input type="tel" id="pay-phone" placeholder="07 00 00 00 00" style="flex:1;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:10px;font-size:13px;outline:none" onkeyup="if(event.key==='Enter')confirmerPaiement()"/></div><p class="form-hint" id="pay-instruction"></p></div><button class="btn btn-primary" style="width:100%;padding:12px" onclick="confirmerPaiement()"><i class="fas fa-lock" style="margin-right:7px"></i>Payer maintenant</button></div></div>`;}
+function afficherEtapChoix(){const frais=Math.round(paiementState.montant*.015);document.getElementById('paiement-content').innerHTML=`<div class="pay-step"><h2 style="font-family:'Playfair Display',serif;font-size:22px;margin-bottom:4px">Payer avec</h2><p style="color:var(--text-muted);font-size:13px;margin-bottom:14px">Mobile Money — Côte d'Ivoire</p><div class="pay-recap"><div class="pay-recap-row"><span>Séjour (${paiementState.nbNuits} nuit${paiementState.nbNuits>1?'s':''})</span><span>${formatPrice(paiementState.montant)}</span></div><div class="pay-recap-row"><span>Frais (~)</span><span>~${formatPrice(frais)}</span></div><div class="pay-recap-row total"><span>Total estimé</span><span>${formatPrice(paiementState.montant+frais)}</span></div></div><p style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Opérateur</p><div class="operateur-grid">${OPERATEURS.filter(op=>paiementState.disponibles.includes(op.id)).map(op=>`<div class="op-card ${op.css}" id="op-${op.id}" onclick="selectionnerOperateur('${op.id}')"><div class="op-logo">${op.logo}</div><div class="op-name">${op.nom}</div><div class="op-fee">Frais : ${op.frais}</div></div>`).join('')}</div><div id="phone-section" style="display:none"><div class="form-group"><label>Numéro de téléphone</label><div class="phone-wrap"><div class="indicatif" id="indicatif-display">+225</div><input type="tel" id="pay-phone" placeholder="07 00 00 00 00" style="flex:1;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:10px;font-size:13px;outline:none" onkeyup="if(event.key==='Enter')confirmerPaiement()"/></div><p class="form-hint" id="pay-instruction"></p></div><button class="btn btn-primary" style="width:100%;padding:12px" onclick="confirmerPaiement()"><i class="fas fa-lock" style="margin-right:7px"></i>Payer maintenant</button></div></div>`;}
 function selectionnerOperateur(opId){paiementState.operateur=opId;document.querySelectorAll('.op-card').forEach(c=>c.classList.remove('selected'));document.getElementById(`op-${opId}`)?.classList.add('selected');const op=OPERATEURS.find(o=>o.id===opId);const frais=Math.round(paiementState.montant*(parseFloat(op.frais)/100));const section=document.getElementById('phone-section');section.style.display='';document.getElementById('indicatif-display').textContent='+225';document.getElementById('pay-instruction').textContent=`Frais ${op.nom} : ${formatPrice(frais)} — Total : ${formatPrice(paiementState.montant+frais)}`;document.getElementById('pay-phone').focus();}
 async function confirmerPaiement(){
   if(!paiementState.operateur){showToast('error','Choisissez un opérateur');return;}
@@ -8070,7 +8128,7 @@ async function confirmerPaiement(){
   const el=document.getElementById('paiement-content');
   el.innerHTML=`<div class="pay-step status-anim"><div class="status-icon">⏳</div><div class="status-title">Traitement...</div><div class="progress-bar"><div class="progress-fill"></div></div></div>`;
 
-  if(state.apiConnected){
+  {
     try{
       const resp=await fetch(`${API}/paiements/initier`,{
         method:'POST',
@@ -8082,15 +8140,12 @@ async function confirmerPaiement(){
         })
       });
       const data=await resp.json();
-      if(!resp.ok)throw new Error(data.detail||'Erreur paiement');
-      paiementState.paiementId=data.id;
+      if(!resp.ok)throw new Error(typeof data.detail==='string'?data.detail:'Erreur paiement');
+      paiementState.paiementId=data.paiement_id||data.id;
       afficherAttenteValidation(data);
     }catch(e){
-      el.innerHTML=`<div class="pay-step"><div class="fail-circle">✗</div><div class="status-title" style="text-align:center">Erreur</div><div class="status-msg" style="text-align:center">${e.message}</div><button onclick="afficherEtapChoix()" class="btn btn-outline" style="width:100%;margin-top:14px">Réessayer</button></div>`;
+      el.innerHTML=`<div class="pay-step"><div class="fail-circle">✗</div><div class="status-title" style="text-align:center">Erreur</div><div class="status-msg" style="text-align:center">${esc(e.message)}</div><button onclick="afficherEtapChoix()" class="btn btn-outline" style="width:100%;margin-top:14px">Réessayer</button></div>`;
     }
-  }else{
-    // Mode démo
-    setTimeout(()=>afficherAttenteValidation(null),1000);
   }
 }
 
@@ -8101,17 +8156,18 @@ function afficherAttenteValidation(data){
       <div class="status-icon">${op?.logo||'📱'}</div>
       <div class="status-title">Validez sur votre téléphone</div>
       <div class="status-msg">Un message vous a été envoyé sur votre téléphone ${op?.nom}.<br/>Composez votre code PIN pour confirmer.</div>
-      ${data?.reference_interne?`<div class="status-ref">Réf : ${data.reference_interne}</div>`:''}
+      ${data?.simule?`<div class="status-ref" style="color:var(--danger)">⚠️ Paiement de TEST (simulation, aucun argent réel)</div>`:''}
+      ${data?.payment_url||data?.wave_launch_url?`<a href="${esc(data.payment_url||data.wave_launch_url)}" target="_blank" rel="noopener" class="btn btn-primary" style="width:100%;margin-top:10px;display:block;text-align:center">Ouvrir la page de paiement</a>`:''}
+      ${data?.reference_interne?`<div class="status-ref">Réf : ${esc(data.reference_interne)}</div>`:''}
       <div style="margin-top:20px"><div class="progress-bar"><div class="progress-fill" style="animation:progressAnim 90s linear forwards"></div></div><p style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:6px">Expiration dans 90 secondes...</p></div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
-        ${state.apiConnected?`<button onclick="verifierPaiement()" class="btn btn-outline" style="width:100%;font-size:12px">🔄 Vérifier le statut</button>`:''}
-        <button onclick="simulerConfirmation()" class="btn btn-primary" style="width:100%;font-size:12px">✓ Simuler confirmation (démo)</button>
+        <button onclick="verifierPaiement()" class="btn btn-outline" style="width:100%;font-size:12px">🔄 Vérifier le statut</button>
         <button onclick="closePaiement()" class="btn btn-outline" style="width:100%;font-size:11px;color:var(--text-muted)">Annuler</button>
       </div>
     </div>`;
 
   // Polling automatique si API connectée
-  if(state.apiConnected&&data?.id){
+  if(data&&(data.paiement_id||data.id)){
     paiementState.pollingInterval=setInterval(()=>verifierPaiement(),6000);
   }
 }
@@ -8125,23 +8181,25 @@ async function verifierPaiement(){
     const data=await resp.json();
     if(data.statut==='confirme'){
       clearInterval(paiementState.pollingInterval);
-      simulerConfirmation(data.reference_interne);
+      afficherPaiementConfirme(data.reference_interne);
     }else if(data.statut==='echoue'||data.statut==='annule'){
       clearInterval(paiementState.pollingInterval);
-      document.getElementById('paiement-content').innerHTML=`<div class="pay-step"><div class="fail-circle">✗</div><div class="status-title" style="text-align:center">Paiement refusé</div><div class="status-msg" style="text-align:center">${data.message_statut||'Transaction refusée par l\'opérateur.'}</div><button onclick="afficherEtapChoix()" class="btn btn-primary" style="width:100%;margin-top:14px">Réessayer</button></div>`;
+      document.getElementById('paiement-content').innerHTML=`<div class="pay-step"><div class="fail-circle">✗</div><div class="status-title" style="text-align:center">Paiement refusé</div><div class="status-msg" style="text-align:center">${esc(data.message_statut||'Transaction refusée par l\'opérateur.')}</div><button onclick="afficherEtapChoix()" class="btn btn-primary" style="width:100%;margin-top:14px">Réessayer</button></div>`;
     }
   }catch(e){console.warn('Polling erreur:',e);}
 }
-function simulerConfirmation(ref){
-  const refNum=ref||'RZI-'+Date.now().toString(36).toUpperCase();
+// Affiché UNIQUEMENT quand le serveur a confirmé le paiement (jamais de confirmation côté navigateur).
+function afficherPaiementConfirme(ref){
+  paiementState.reference=ref||'';
+  const refNum=esc(ref||'');
   document.getElementById('paiement-content').innerHTML=`
     <div class="pay-step" style="text-align:center">
       <div class="check-circle">✓</div>
       <div class="status-title" style="font-family:'Playfair Display',serif;font-size:22px;margin-bottom:8px">Paiement confirmé !</div>
-      <div class="status-msg">Votre réservation est <strong style="color:var(--success)">confirmée</strong>.<br/>Un SMS de confirmation vous a été envoyé.</div>
+      <div class="status-msg">Votre réservation est <strong style="color:var(--success)">confirmée</strong>.</div>
       <div class="status-ref">${refNum}</div>
       <button class="btn btn-success" style="width:100%;padding:12px;margin-top:20px" onclick="closePaiement();ouvrirDashboard('historique')">📋 Voir mes réservations</button>
-      <button class="btn-whatsapp" style="margin-top:8px" onclick="closePaiement();afficherFacture(paiementState.reservationId,{ref:refNum,nbNuits:paiementState.nbNuits})">
+      <button class="btn-whatsapp" style="margin-top:8px" onclick="closePaiement();afficherFacture(paiementState.reservationId,{ref:paiementState.reference,nbNuits:paiementState.nbNuits})">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/></svg>
         📄 Facture + WhatsApp
       </button>
@@ -9412,7 +9470,7 @@ function connectWS() {
 
   ws.onmessage = (event) => {
     try {
-      const data = JSON.parse(event.data);
+      const data = nettoyerDonnees(JSON.parse(event.data));
       handleWsMessage(data);
     } catch(e) { console.warn('WS parse error:', e); }
   };

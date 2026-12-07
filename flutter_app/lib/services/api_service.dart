@@ -134,42 +134,28 @@ class ApiService {
     return token;
   }
 
-  /// Inscription directe sans OTP (fallback si l'API OTP est indisponible,
-  /// comme dans le site web — voir index.html registerDirect()).
-  Future<String> registerDirect({
-    required String email,
-    required String motDePasse,
-    required String nom,
-    required String prenom,
-    String telephone = '',
-  }) async {
-    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/auth/register'))
-      ..fields['email'] = email
-      ..fields['mot_de_passe'] = motDePasse
-      ..fields['nom'] = nom
-      ..fields['prenom'] = prenom
-      ..fields['role'] = 'usager'
-      ..fields['telephone'] = telephone;
-    final streamed = await req.send();
-    final res = await http.Response.fromStream(streamed);
-    if (res.statusCode != 200) {
-      final data = jsonDecode(res.body);
-      throw Exception(data['detail'] ?? 'Erreur lors de l\'inscription');
-    }
-    final data = jsonDecode(res.body);
-    final token = data['access_token'] as String;
-    await _storage.write(key: 'jwt_token', value: token);
-    return token;
-  }
-
   // ── Mot de passe ──
+  /// Étape 1 : envoie un code par email (le mot de passe actuel ne change pas).
   Future<void> motDePasseOublie(String email) async {
     final res = await http.post(
       Uri.parse('$baseUrl/auth/forgot-password'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email}),
     );
-    if (res.statusCode != 200) throw Exception('Erreur lors de l\'envoi du lien de réinitialisation');
+    if (res.statusCode != 200) throw Exception('Erreur lors de l\'envoi du code de réinitialisation');
+  }
+
+  /// Étape 2 : code reçu + nouveau mot de passe.
+  Future<void> reinitialiserMotDePasse(String email, String code, String nouveau) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/reset-password'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email, 'code': code, 'nouveau_mot_de_passe': nouveau}),
+    );
+    if (res.statusCode != 200) {
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      throw Exception(data['detail'] is String ? data['detail'] : 'Code invalide');
+    }
   }
 
   Future<void> changerMotDePasse(String ancien, String nouveau) async {
@@ -368,7 +354,7 @@ class ApiService {
     final res = await http.post(
       Uri.parse('$baseUrl/notifications/token'),
       headers: _headers(await _token),
-      body: jsonEncode({'token': deviceToken}),
+      body: jsonEncode({'fcm_token': deviceToken}),
     );
     if (res.statusCode >= 400) throw Exception('Erreur enregistrement token notification');
   }

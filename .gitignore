@@ -2,3 +2,8 @@
 *.backup
 __pycache__/
 *.pyc
+# secrets et données
+serviceAccountKey.json
+*.dump
+backups/
+backend/uploads/
