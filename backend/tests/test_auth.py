@@ -79,7 +79,9 @@ def test_mot_de_passe_oublie_meme_reponse_compte_inconnu(client, emails):
 
 def test_changement_mot_de_passe_json_et_formulaire(client):
     _, h = creer_utilisateur(mdp="motdepasse")
-    assert client.post("/api/auth/change-password", headers=h, json={"ancien_mot_de_passe": "motdepasse", "nouveau_mot_de_passe": "deuxieme"}).status_code == 200
+    r = client.post("/api/auth/change-password", headers=h, json={"ancien_mot_de_passe": "motdepasse", "nouveau_mot_de_passe": "deuxieme"})
+    assert r.status_code == 200
+    h = {"Authorization": "Bearer " + r.json()["access_token"]}  # nouveau jeton (l'ancien est révoqué)
     assert client.post("/api/auth/change-password", headers=h, data={"ancien_mot_de_passe": "deuxieme", "nouveau_mot_de_passe": "troisieme"}).status_code == 200
 
 

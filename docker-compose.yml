@@ -27,6 +27,8 @@ services:
       APP_URL: ${APP_URL:-http://204.168.229.74:8081}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://204.168.229.74:8081}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      # Le port 8000 n'est pas publié : seul nginx joint le backend et pose X-Real-IP
+      TRUST_PROXY_HEADERS: "true"
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM: ${RESEND_FROM:-}
       # Paiements : disabled tant qu'aucun compte marchand n'est configuré (voir .env.example)

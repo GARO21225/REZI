@@ -18,6 +18,9 @@ class User(Base):
     documents_verified = Column(Boolean, default=False)
     fcm_token = Column(String)
     fcm_platform = Column(String, default="web")
+    # Incrémenté à chaque changement / réinitialisation du mot de passe ou « déconnecter
+    # tous mes appareils » : les jetons portant une version plus ancienne sont refusés.
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

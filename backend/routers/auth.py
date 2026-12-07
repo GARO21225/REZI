@@ -18,6 +18,7 @@ from config import settings, cle_de_signature
 from database import get_db
 from models.user import User
 from models.verification import CodeVerification
+from services.limitation import limiter, noter, oublier
 
 logger = logging.getLogger("rezi.auth")
 
@@ -87,6 +88,31 @@ def decoder_token(token: str) -> dict:
     return jwt.decode(token, cle_de_signature(), algorithms=[ALGORITHM])
 
 
+def jeton_pour(user) -> str:
+    """Jeton de session. `ver` = version des sessions du compte : l'incrémenter révoque
+    tous les jetons déjà émis (changement de mot de passe, « déconnecter partout »)."""
+    return create_token({"sub": str(user.id), "role": user.role, "ver": user.token_version or 0})
+
+
+def reponse_connexion(user) -> dict:
+    return {"access_token": jeton_pour(user), "token_type": "bearer", "user": user_to_dict(user)}
+
+
+def utilisateur_depuis_jeton(token: str, db: Session):
+    """Utilisateur actif correspondant au jeton, ou None (jeton invalide, expiré ou révoqué)."""
+    try:
+        payload = decoder_token(token)
+        user_id = int(payload.get("sub"))
+    except (JWTError, TypeError, ValueError):
+        return None
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        return None
+    if int(payload.get("ver", 0)) != (user.token_version or 0):
+        return None
+    return user
+
+
 def user_to_dict(user):
     """Seule représentation d'un utilisateur renvoyée par l'API (jamais le hash du mot de passe,
     le jeton FCM ni les URL des pièces justificatives)."""
@@ -100,17 +126,9 @@ def user_to_dict(user):
 
 
 async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    exc = HTTPException(status_code=401, detail="Token invalide ou expiré", headers={"WWW-Authenticate": "Bearer"})
-    try:
-        payload = decoder_token(token)
-        user_id = payload.get("sub")
-        if not user_id:
-            raise exc
-    except JWTError:
-        raise exc
-    user = db.query(User).filter(User.id == int(user_id)).first()
-    if not user or not user.is_active:
-        raise exc
+    user = utilisateur_depuis_jeton(token, db)
+    if not user:
+        raise HTTPException(status_code=401, detail="Token invalide ou expiré", headers={"WWW-Authenticate": "Bearer"})
     return user
 
 
@@ -193,6 +211,7 @@ def _verifier_mot_de_passe(mdp: str):
 # ── ÉTAPE 1 : Demander OTP ──
 @router.post("/register/request-otp")
 async def request_otp(
+    request: Request,
     email: str = Form(...), mot_de_passe: str = Form(...),
     nom: str = Form(...), prenom: str = Form(...),
     telephone: Optional[str] = Form(None),
@@ -201,6 +220,8 @@ async def request_otp(
 ):
     from services.email_service import envoyer_otp
     email = email.lower().strip()
+    limiter(db, request, "otp", email)
+    noter(db, "otp", request, email)
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(400, "Un compte existe déjà avec cet email")
     _verifier_mot_de_passe(mot_de_passe)
@@ -219,12 +240,15 @@ async def request_otp(
 # ── ÉTAPE 2 : Vérifier OTP et créer compte ──
 @router.post("/register/verify-otp")
 async def verify_otp(
+    request: Request,
     email: str = Form(...),
     code: str = Form(...),
     db: Session = Depends(get_db)
 ):
     from services.email_service import envoyer_bienvenue
     email = email.lower().strip()
+    limiter(db, request, "code", email)
+    noter(db, "code", request, email)
     enreg = _consommer_code(db, email, OBJET_INSCRIPTION, code)
     data = enreg.donnees or {}
     if db.query(User).filter(User.email == email).first():
@@ -241,9 +265,7 @@ async def verify_otp(
     db.refresh(user)
 
     await envoyer_bienvenue(email, data["prenom"])
-
-    token = create_token({"sub": str(user.id), "role": user.role})
-    return {"access_token": token, "token_type": "bearer", "user": user_to_dict(user)}
+    return reponse_connexion(user)
 
 
 # ── Inscription directe sans code : développement uniquement ──
@@ -270,19 +292,21 @@ async def register(
     db.add(user)
     db.commit()
     db.refresh(user)
-    token = create_token({"sub": str(user.id), "role": user.role})
-    return {"access_token": token, "token_type": "bearer", "user": user_to_dict(user)}
+    return reponse_connexion(user)
 
 
 @router.post("/login")
-async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == form_data.username.lower().strip()).first()
+async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    email = form_data.username.lower().strip()
+    limiter(db, request, "login", email)
+    user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
+        noter(db, "login", request, email)
         raise HTTPException(401, "Email ou mot de passe incorrect", headers={"WWW-Authenticate": "Bearer"})
     if not user.is_active:
         raise HTTPException(403, "Compte désactivé")
-    token = create_token({"sub": str(user.id), "role": user.role})
-    return {"access_token": token, "token_type": "bearer", "user": user_to_dict(user)}
+    oublier(db, "login", email)
+    return reponse_connexion(user)
 
 
 # ── Connexion / inscription automatique via Google ou Apple ──
@@ -332,9 +356,7 @@ async def social_login(id_token: str = Form(...), db: Session = Depends(get_db))
         db.refresh(user)
     if not user.is_active:
         raise HTTPException(403, "Compte désactivé")
-
-    token = create_token({"sub": str(user.id), "role": user.role})
-    return {"access_token": token, "token_type": "bearer", "user": user_to_dict(user)}
+    return reponse_connexion(user)
 
 
 @router.get("/me")
@@ -373,10 +395,12 @@ MESSAGE_REINITIALISATION = "Si un compte existe pour cet email, un code de réin
 
 
 @router.post("/forgot-password")
-async def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
+async def forgot_password(data: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
     """Étape 1 : envoie un code. Le mot de passe actuel n'est PAS modifié."""
     from services.email_service import envoyer_code_reinitialisation
     email = data.email.lower().strip()
+    limiter(db, request, "reset", email)
+    noter(db, "reset", request, email)
     user = db.query(User).filter(User.email == email).first()
     if user and user.is_active:
         code = _creer_code(db, email, OBJET_REINITIALISATION)
@@ -387,9 +411,11 @@ async def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get
 
 
 @router.post("/reset-password")
-async def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
-    """Étape 2 : code + nouveau mot de passe."""
+async def reset_password(data: ResetPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    """Étape 2 : code + nouveau mot de passe. Toutes les sessions ouvertes sont fermées."""
     email = data.email.lower().strip()
+    limiter(db, request, "code", email)
+    noter(db, "code", request, email)
     _verifier_mot_de_passe(data.nouveau_mot_de_passe)
     _consommer_code(db, email, OBJET_REINITIALISATION, data.code)
     user = db.query(User).filter(User.email == email).first()
@@ -397,6 +423,7 @@ async def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_d
         db.commit()
         raise HTTPException(400, "Aucune demande en cours pour cet email. Recommencez.")
     user.hashed_password = hash_password(data.nouveau_mot_de_passe)
+    user.token_version = (user.token_version or 0) + 1
     db.commit()
     return {"message": "Mot de passe modifié. Vous pouvez vous connecter."}
 
@@ -417,5 +444,16 @@ async def change_password(
         raise HTTPException(400, "Ancien mot de passe incorrect")
     _verifier_mot_de_passe(nouveau)
     current_user.hashed_password = hash_password(nouveau)
+    # Les autres appareils sont déconnectés ; celui-ci reçoit un nouveau jeton.
+    current_user.token_version = (current_user.token_version or 0) + 1
     db.commit()
-    return {"message": "Mot de passe modifié avec succès"}
+    db.refresh(current_user)
+    return {"message": "Mot de passe modifié avec succès", **reponse_connexion(current_user)}
+
+
+@router.post("/logout-all")
+async def deconnecter_partout(current_user=Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Ferme toutes les sessions du compte (tous les appareils, y compris celui-ci)."""
+    current_user.token_version = (current_user.token_version or 0) + 1
+    db.commit()
+    return {"message": "Toutes les sessions ont été fermées"}

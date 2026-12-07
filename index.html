@@ -6958,6 +6958,8 @@ async function changerMotDePasse() {
     const data = await resp.json();
     hideLoader();
     if(!resp.ok) throw new Error(data.detail || 'Erreur');
+    // Le serveur ferme les autres sessions et renvoie un nouveau jeton pour cet appareil.
+    if(data.access_token){ state.token = data.access_token; localStorage.setItem('token', state.token); }
     // Vider les champs
     ['old-pwd','new-pwd','confirm-pwd'].forEach(id => {
       const el = document.getElementById(id);
@@ -7069,6 +7071,7 @@ async function confirmerChangementMdpTemp() {
     const data = await resp.json();
     hideLoader();
     if(!resp.ok) throw new Error(data.detail || 'Erreur');
+    if(data.access_token) state.token = data.access_token;
 
     // Finaliser la connexion
     localStorage.setItem('token', state.token);

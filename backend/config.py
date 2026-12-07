@@ -64,6 +64,11 @@ class Settings:
         self.UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
         self.UPLOAD_MAX_MO = int(os.getenv("UPLOAD_MAX_MO", "10"))
 
+        # ── Proxy ──
+        # True quand le backend n'est joignable QUE par nginx (cas du docker-compose) :
+        # l'adresse IP du client est alors lue dans l'en-tête X-Real-IP posé par nginx.
+        self.TRUST_PROXY_HEADERS = _bool("TRUST_PROXY_HEADERS", False)
+
         # ── CORS ──
         # Le jeton circule dans l'en-tête Authorization (pas de cookie) : les requêtes
         # « avec identifiants » ne sont jamais autorisées depuis une autre origine.

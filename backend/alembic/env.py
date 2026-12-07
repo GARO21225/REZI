@@ -17,7 +17,7 @@ from config import settings
 from database import Base
 # TOUS les modèles doivent être importés ici : un modèle oublié serait proposé
 # à la suppression par `alembic revision --autogenerate`.
-from models import user, residence, reservation, paiement, message, verification  # noqa: F401
+from models import user, residence, reservation, paiement, message, verification, securite  # noqa: F401
 
 config.set_main_option('sqlalchemy.url', settings.DATABASE_URL.replace('%', '%%'))
 

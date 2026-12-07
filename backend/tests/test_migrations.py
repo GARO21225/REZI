@@ -13,7 +13,7 @@ FIXTURE_B = os.path.join(os.path.dirname(__file__), "fixtures", "schema_etat_b_c
 
 def ecarts(url):
     from database import Base
-    from models import user, residence, reservation, paiement, message, verification  # noqa: F401
+    from models import user, residence, reservation, paiement, message, verification, securite  # noqa: F401
     eng = sa.create_engine(url)
     with eng.connect() as c:
         diffs = compare_metadata(MigrationContext.configure(c), Base.metadata)

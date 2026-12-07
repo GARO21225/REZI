@@ -165,6 +165,11 @@ class ApiService {
       body: jsonEncode({'ancien_mot_de_passe': ancien, 'nouveau_mot_de_passe': nouveau}),
     );
     if (res.statusCode != 200) throw Exception('Erreur lors du changement de mot de passe');
+    // Le serveur ferme les autres sessions et renvoie un nouveau jeton pour cet appareil.
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (data['access_token'] is String) {
+      await _storage.write(key: 'jwt_token', value: data['access_token'] as String);
+    }
   }
 
   // ── Espace propriétaire ──

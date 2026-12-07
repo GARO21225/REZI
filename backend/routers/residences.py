@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, Request
 from sqlalchemy.orm import Session
 from typing import Optional, List
 import json
@@ -7,6 +7,7 @@ from database import get_db
 from models.residence import Residence
 from models.user import User
 from routers.auth import get_current_active_user, save_file
+from services.limitation import limiter, noter
 
 router = APIRouter()
 
@@ -76,6 +77,7 @@ def get_residence(residence_id: int, lat: Optional[float] = None, lng: Optional[
 
 @router.post("/")
 async def create_residence(
+    request: Request,
     titre: str = Form(...),
     description: Optional[str] = Form(None),
     adresse: str = Form(...),
@@ -94,6 +96,8 @@ async def create_residence(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
+    limiter(db, request, "residence", f"user-{current_user.id}")
+    noter(db, "residence", None, f"user-{current_user.id}")
     # Passer automatiquement en propriétaire si usager
     if current_user.role == "usager":
         current_user.role = "proprietaire"

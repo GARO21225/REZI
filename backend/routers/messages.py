@@ -59,14 +59,9 @@ async def websocket_endpoint(
     db: Session = Depends(get_db)
 ):
     # Vérifier le token
-    from routers.auth import decoder_token
-    try:
-        payload = decoder_token(token)
-        token_user_id = int(payload.get("sub"))
-        if token_user_id != user_id:
-            await websocket.close(code=4001)
-            return
-    except Exception:
+    from routers.auth import utilisateur_depuis_jeton
+    utilisateur = utilisateur_depuis_jeton(token, db)
+    if not utilisateur or utilisateur.id != user_id:
         await websocket.close(code=4001)
         return
 
