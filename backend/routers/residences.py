@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, Request
+from geoalchemy2 import Geography
+from sqlalchemy import cast, func
 from sqlalchemy.orm import Session
 from typing import Optional, List
 import json
@@ -77,16 +79,50 @@ def list_residences(
             Residence.description.ilike(s)
         )
     if lat is not None and lng is not None and rayon_km:
-        # Filtre par rayon (en attendant PostGIS, backlog P2-02) : calcul sur les biens du cadre.
-        delta = rayon_km / 111.0 + 0.01
-        q = q.filter(Residence.latitude.between(lat - delta, lat + delta))
-        avec_distance = [(distance_km(lat, lng, r.latitude, r.longitude), r) for r in q.all()]
-        avec_distance = sorted((d, r.id, r) for d, r in avec_distance if d is not None and d <= rayon_km)
-        residences = [r for _, _, r in avec_distance]
-        residences = residences[offset:offset + limit]
+        # Recherche par rayon avec PostGIS (index spatial GiST, distances géodésiques en mètres)
+        point = _point(lat, lng)
+        q = q.filter(func.ST_DWithin(Residence.geom, point, min(rayon_km, 500) * 1000))\
+             .order_by(func.ST_Distance(Residence.geom, point), Residence.id)
+        residences = q.offset(offset).limit(limit).all()
     else:
         residences = q.order_by(Residence.id.desc()).offset(offset).limit(limit).all()
     return [res_to_dict(r, lat, lng) for r in residences]
+
+def _point(lat: float, lng: float):
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        raise HTTPException(400, "Coordonnées GPS invalides")
+    return cast(func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326), Geography)
+
+
+@router.get("/geojson")
+def residences_geojson(
+    bbox: Optional[str] = Query(None, description="minLng,minLat,maxLng,maxLat"),
+    limit: int = Query(1000, le=5000),
+    db: Session = Depends(get_db),
+):
+    """Résidences publiées au format GeoJSON (cartes, SIG, export)."""
+    q = db.query(Residence).filter(Residence.archived_at.is_(None), Residence.geom.isnot(None))
+    if bbox:
+        try:
+            x1, y1, x2, y2 = [float(v) for v in bbox.split(",")]
+        except ValueError:
+            raise HTTPException(400, "bbox attendu : minLng,minLat,maxLng,maxLat")
+        enveloppe = cast(func.ST_MakeEnvelope(x1, y1, x2, y2, 4326), Geography)
+        q = q.filter(func.ST_Intersects(Residence.geom, enveloppe))
+    entites = []
+    for r in q.order_by(Residence.id).limit(limit).all():
+        entites.append({
+            "type": "Feature",
+            "id": r.id,
+            "geometry": {"type": "Point", "coordinates": [r.longitude, r.latitude]},
+            "properties": {
+                "id": r.id, "titre": r.titre, "type_logement": r.type_logement, "ville": r.ville,
+                "prix_par_nuit": r.prix_par_nuit, "disponible": r.disponible,
+                "note_moyenne": r.note_moyenne or 0, "photo_facade_url": r.photo_facade_url,
+            },
+        })
+    return {"type": "FeatureCollection", "features": entites}
+
 
 @router.get("/{residence_id}")
 def get_residence(residence_id: int, lat: Optional[float] = None, lng: Optional[float] = None, db: Session = Depends(get_db)):

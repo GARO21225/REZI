@@ -15,8 +15,9 @@ def ecarts(url):
     from database import Base
     from models import user, residence, reservation, paiement, message, verification, securite, notification  # noqa: F401
     eng = sa.create_engine(url)
+    from geoalchemy2.alembic_helpers import include_object
     with eng.connect() as c:
-        diffs = compare_metadata(MigrationContext.configure(c), Base.metadata)
+        diffs = compare_metadata(MigrationContext.configure(c, opts={"include_object": include_object}), Base.metadata)
     eng.dispose()
     return diffs
 

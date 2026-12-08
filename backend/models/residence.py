@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text, JSON, ForeignKey
+from geoalchemy2 import Geography
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text, JSON, ForeignKey, Index, FetchedValue
 from sqlalchemy.sql import func
 from database import Base
 
@@ -28,5 +29,11 @@ class Residence(Base):
     nb_avis = Column(Integer, default=0)
     # Retirée de la recherche (historique conservé) au lieu d'être supprimée
     archived_at = Column(DateTime(timezone=True))
+    # Position PostGIS, calculée en base depuis latitude/longitude (déclencheur, migration 010) :
+    # jamais écrite par l'application.
+    geom = Column(Geography("POINT", srid=4326, spatial_index=False),
+                  server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+    __table_args__ = (Index("idx_residences_geom", "geom", postgresql_using="gist"),)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

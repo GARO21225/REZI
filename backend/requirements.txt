@@ -12,3 +12,4 @@ firebase-admin==6.5.0
 # bcrypt 5 refuse les mots de passe de plus de 72 octets : rester en 4.x tant que
 # hash_password tronque (voir routers/auth.py)
 bcrypt==4.3.0
+GeoAlchemy2==0.21.0

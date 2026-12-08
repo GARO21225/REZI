@@ -179,3 +179,33 @@ def test_liste_des_comptes_reservee_aux_admins(client):
     assert client.get("/api/users/", headers=h).status_code == 403
     comptes = client.get("/api/users/?recherche=u@", headers=admin).json()
     assert [c["email"] for c in comptes] == ["u@rezi.ci"] and "hashed_password" not in comptes[0]
+
+
+def test_postgis_rayon_tri_et_geojson(client):
+    _, h = creer_utilisateur(email="p@rezi.ci")
+
+    def publier(titre, lat, lng):
+        r = client.post("/api/residences/", headers=h, data=dict(titre=titre, adresse="a", latitude=str(lat), longitude=str(lng),
+                        type_logement="studio", prix_par_nuit="1000"),
+                        files={"photo_facade": ("x.png", b"\x89PNG\r\n\x1a\n" + b"\0" * 10, "image/png")})
+        assert r.status_code == 200, r.text
+        return r.json()["id"]
+    plateau = publier("Plateau", 5.3197, -4.0167)
+    cocody = publier("Cocody", 5.3600, -3.9800)
+    publier("Bouaké", 7.6900, -5.0300)
+    # depuis le Plateau : Plateau (0 km) puis Cocody (~6 km) ; Bouaké (~300 km) exclue
+    r = client.get("/api/residences/?lat=5.3197&lng=-4.0167&rayon_km=10").json()
+    assert [x["id"] for x in r] == [plateau, cocody] and 5 < r[1]["distance_km"] < 7
+    assert [x["titre"] for x in client.get("/api/residences/?lat=5.3197&lng=-4.0167&rayon_km=1").json()] == ["Plateau"]
+    # la position suit une modification des coordonnées (déclencheur)
+    from database import SessionLocal
+    from models.residence import Residence
+    db = SessionLocal()
+    db.query(Residence).filter(Residence.id == cocody).update({"latitude": 7.69, "longitude": -5.03})
+    db.commit()
+    db.close()
+    assert [x["titre"] for x in client.get("/api/residences/?lat=5.3197&lng=-4.0167&rayon_km=10").json()] == ["Plateau"]
+    geo = client.get("/api/residences/geojson?bbox=-4.1,5.2,-3.9,5.5").json()
+    assert geo["type"] == "FeatureCollection" and [f["properties"]["titre"] for f in geo["features"]] == ["Plateau"]
+    assert geo["features"][0]["geometry"] == {"type": "Point", "coordinates": [-4.0167, 5.3197]}
+    assert client.get("/api/residences/geojson?bbox=abc").status_code == 400
