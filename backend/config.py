@@ -109,6 +109,10 @@ class Settings:
         # Secret de signature des webhooks (tableau de bord Wave Business).
         self.WAVE_WEBHOOK_SECRET = os.getenv("WAVE_WEBHOOK_SECRET", "")
 
+        # ── Tâches périodiques (rappels de loyers impayés, relances CRM) ──
+        self.PLANIFICATEUR_ACTIF = os.getenv("PLANIFICATEUR_ACTIF", "false" if self.ENV == "test" else "true").lower() == "true"
+        self.PLANIFICATEUR_INTERVALLE = max(60, int(os.getenv("PLANIFICATEUR_INTERVALLE", "900")))
+
         # ── Visioconférence (Jitsi Meet ; serveur auto-hébergé possible) ──
         self.JITSI_URL = os.getenv("JITSI_URL", "https://meet.jit.si")
 

@@ -5,7 +5,7 @@
 
 ## Avant de déployer (en plus des lots 1 et 2)
 
-- **Migrations 010 à 018** : toutes additives et rejouables. La 010 active l'extension **PostGIS** (fournie par l'image `postgis/postgis` du projet). La 011 convertit les montants en `NUMERIC` (sans perte). La 013 crée un **bien** pour chaque résidence existante. La 018 reprend les conversations existantes dans la nouvelle table des participants.
+- **Migrations 010 à 019** : toutes additives et rejouables. La 010 active l'extension **PostGIS** (fournie par l'image `postgis/postgis` du projet). La 011 convertit les montants en `NUMERIC` (sans perte). La 013 crée un **bien** pour chaque résidence existante. La 018 reprend les conversations existantes dans la nouvelle table des participants. La 019 crée les tables de la gestion locative.
 - **Nouveau service `web`** dans `docker-compose.yml` (application React servie sous `/pro/`). La première construction télécharge les dépendances npm.
 - **Tuiles de carte** : par défaut, celles d'OpenStreetMap (usage modéré, attribution affichée). Pour la production, il faut définir `VITE_TUILES_URL` vers un serveur de tuiles auto-hébergé ou un fournisseur.
 - **Visioconférence** : `JITSI_URL` vaut par défaut `https://meet.jit.si` (service public). Un serveur Jitsi auto-hébergé est recommandé pour la confidentialité des échanges.
@@ -34,6 +34,8 @@
 | **transactions** | Offres et contre-offres ; dossier (TX-AAAA-NNNNNN) avec participants (acheteur, vendeur, agence, notaire, géomètre, expert, banque, observateur). Déroulé configurable, par défaut les **13 étapes** du cahier des charges, chaque étape validée **uniquement par le rôle responsable** avec ses documents requis. Documents privés visibles selon le rôle, tâches, discussion, historique. REZI coordonne sans se substituer aux professionnels |
 | **patrimoine** (jumeau numérique) | Équipements par bâtiment, niveau ou lot (position dans le modèle 3D fourni), interventions de maintenance et leur suivi, vue « jumeau » avec indicateurs et coûts |
 | **sig** | Zones et points d'intérêt importés avec leur source. Import GeoJSON / KML (XML durci contre les fichiers piégés), export GeoJSON / KML. Environnement d'un bien : zones, alertes inondation, points d'intérêt proches. Distances |
+| **location** (gestion locative) | Bail établi par le propriétaire du bien ou l'agence sous mandat (un seul bail en cours par bien), locataire rattaché à son compte REZI s'il en a un. Échéance mensuelle loyer + charges, premier et dernier mois **au prorata**, jamais de mois futur. Encaissements **reçus** (espèces, virement, Mobile Money, chèque) imputés du plus ancien au plus récent ; ni trop-perçu ni paiement daté dans le futur ; rien n'est supprimé. **Quittance** numérotée (QT-AAAA-NNNNNN) imprimable, seulement pour une échéance soldée. Résiliation sans effacer les échéances émises. Tableau de bord : attendu, encaissé, impayés, taux de recouvrement |
+| **tâches planifiées** (`services/planificateur.py`) | Lancées par l'API toutes les 15 min (pas de crontab) : rappel au locataire et alerte au gestionnaire pour chaque échéance en retard, rappel à l'agent pour chaque relance CRM échue — **une seule fois** par élément (daté en base), un seul processus à la fois (verrou PostgreSQL) |
 | **messagerie v2** | Groupes, participants et administrateurs, pièces jointes privées, recherche, lecture par participant, messages système, lien de visioconférence Jitsi. Conversations existantes reprises |
 
 ## Interfaces

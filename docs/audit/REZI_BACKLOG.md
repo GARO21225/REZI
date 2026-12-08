@@ -177,7 +177,7 @@ Statuts commerciaux d'un bien : `brouillon, disponible_vente, disponible_locatio
 | 3 | CRM | Lead → qualification → visite → offre → client, tableau de bord à partir des données réelles |
 | 4 | Transactions collaboratives | Dossier, participants (acheteur, vendeur, agence, notaire, géomètre, expert, banque), droits par rôle, étapes configurables, documents, messagerie liée, journal |
 | 5 | Messagerie v2 | Groupes, pièces jointes, messages système, recherche ; visio Jitsi (Apache-2.0) en option |
-| 6 | Gestion locative | Baux, échéancier, quittances, relances |
+| 6 | Gestion locative | Baux, échéancier, quittances, relances — ✅ lot 3 (`modules/location`, `services/planificateur.py`) |
 | 7 | GIS avancé | Parcelles, zones, import/export GeoJSON/KML, analyses de proximité |
 | 8 | REZI Luxury 360 | Pages premium, visites 360° (Pannellum ou Marzipano), modèles GLB (Three.js) fournis par des prestataires (aucune 3D générée à partir de photos présentée comme métrique) |
 | 9 | Digital Twin | Bâtiment → niveaux → unités → équipements → interventions, relié aux données réelles |

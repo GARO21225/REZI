@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
@@ -8,6 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from config import settings, verifier_configuration, ConfigurationInvalide
 from routers import auth, residences, users, reservations, paiements, messages, notifications, admin, devises
+from services import planificateur
 
 import journalisation
 journalisation.configurer(settings.LOG_JSON)
@@ -20,7 +22,15 @@ _erreurs = verifier_configuration(settings)
 if _erreurs:
     raise ConfigurationInvalide("Configuration refusée :\n- " + "\n- ".join(_erreurs))
 
+@asynccontextmanager
+async def cycle_de_vie(_app):
+    planificateur.demarrer()
+    yield
+    await planificateur.arreter()
+
+
 app = FastAPI(
+    lifespan=cycle_de_vie,
     title="REZI API",
     description="API de réservation géolocalisée — Côte d'Ivoire",
     version="1.1.0",
@@ -78,6 +88,7 @@ from modules.biens.routes import router as biens_router  # noqa: E402
 from modules.crm.routes import router as crm_router  # noqa: E402
 from modules.transactions.routes import router as transactions_router  # noqa: E402
 from modules.patrimoine.routes import router as patrimoine_router  # noqa: E402
+from modules.location.routes import router as location_router  # noqa: E402
 from modules.sig.routes import router as sig_router  # noqa: E402
 
 app.include_router(organisations_router, prefix="/api/organisations", tags=["Organisations"])
@@ -85,6 +96,7 @@ app.include_router(biens_router, prefix="/api/biens", tags=["Biens"])
 app.include_router(crm_router, prefix="/api/crm", tags=["CRM"])
 app.include_router(transactions_router, prefix="/api/transactions", tags=["Transactions"])
 app.include_router(patrimoine_router, prefix="/api/patrimoine", tags=["Jumeau numérique"])
+app.include_router(location_router, prefix="/api/location", tags=["Gestion locative"])
 app.include_router(sig_router, prefix="/api/sig", tags=["SIG"])
 
 

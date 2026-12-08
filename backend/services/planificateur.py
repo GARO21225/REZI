@@ -1,0 +1,136 @@
+"""
+Tâches périodiques, exécutées par l'API elle-même (pas de crontab à poser sur le serveur).
+
+Toutes les PLANIFICATEUR_INTERVALLE secondes (défaut 15 min) :
+  - loyers : une échéance impayée après sa date limite déclenche UN rappel au locataire (s'il a
+    un compte) et UNE alerte au gestionnaire du bail ;
+  - CRM : une relance arrivée à échéance et non faite déclenche UN rappel à l'agent concerné.
+Chaque rappel est daté en base : jamais deux fois le même, même après un redémarrage.
+Un verrou PostgreSQL (pg_try_advisory_lock) garantit qu'un seul processus exécute le passage
+si l'API tourne un jour avec plusieurs processus. Une tâche en échec est journalisée, sans
+arrêter les autres ni la boucle.
+"""
+import asyncio
+import logging
+from datetime import date, datetime, timezone
+
+import anyio.to_thread
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from config import settings
+from database import SessionLocal
+
+logger = logging.getLogger("rezi.planificateur")
+VERROU = 7_202_612   # identifiant arbitraire du verrou consultatif PostgreSQL
+_tache = None
+
+
+def rappels_loyers(db: Session, aujourd_hui: date = None) -> int:
+    from modules.location import echeancier as ech
+    from modules.location.models import Bail, Echeance
+    from services.notifications import notifier
+
+    aujourd_hui = aujourd_hui or date.today()
+    for b in db.query(Bail).filter(Bail.statut == "actif").all():
+        ech.generer(db, b, aujourd_hui)
+    db.commit()
+    retards = db.query(Echeance).filter(Echeance.date_limite < aujourd_hui, Echeance.retard_signale_le.is_(None),
+                                        Echeance.quittance_numero.is_(None)).all()
+    n = 0
+    for e in retards:
+        if ech.reste(e) <= 0:
+            continue
+        b = db.query(Bail).filter(Bail.id == e.bail_id).first()
+        e.retard_signale_le = datetime.now(timezone.utc)
+        db.commit()   # daté AVANT l'envoi : un plantage ne produit pas de doublon au passage suivant
+        montant = ech.reste(e)
+        texte = f"{b.reference} — {e.periode:%m/%Y} : reste {int(montant) if montant == int(montant) else montant} {b.devise}"
+        if b.locataire_user_id:
+            notifier(db, b.locataire_user_id, "location", "Loyer en retard", texte, action="location",
+                     donnees={"bail_id": b.id, "echeance_id": e.id})
+        for uid in _gestionnaires(db, b):
+            if uid != b.locataire_user_id:
+                notifier(db, uid, "location", "Impayé de loyer", f"{b.locataire_nom} · {texte}", action="location",
+                         donnees={"bail_id": b.id, "echeance_id": e.id})
+        n += 1
+    return n
+
+
+def _gestionnaires(db: Session, bail) -> set:
+    from modules.organisations.models import MembreOrganisation
+    ids = {x for x in (bail.bailleur_user_id, bail.cree_par) if x}
+    if bail.organisation_id:
+        ids |= {m.user_id for m in db.query(MembreOrganisation).filter(
+            MembreOrganisation.organisation_id == bail.organisation_id, MembreOrganisation.actif.is_(True),
+            MembreOrganisation.role.in_(("responsable", "administrateur"))).all()}
+    return ids
+
+
+def rappels_relances(db: Session, maintenant: datetime = None) -> int:
+    from modules.crm.models import Relance, Client
+    from services.notifications import notifier
+
+    maintenant = maintenant or datetime.now(timezone.utc)
+    dues = db.query(Relance).filter(Relance.faite.is_(False), Relance.echeance <= maintenant,
+                                    Relance.rappel_envoye_le.is_(None), Relance.agent_id.isnot(None)).all()
+    for r in dues:
+        r.rappel_envoye_le = maintenant
+        db.commit()
+        c = db.query(Client).filter(Client.id == r.client_id).first() if r.client_id else None
+        qui = (" — " + (" ".join(x for x in (c.prenom, c.nom) if x) or c.raison_sociale or "")) if c else ""
+        notifier(db, r.agent_id, "rendez_vous", "Relance à faire", f"{r.titre}{qui}", action="crm",
+                 donnees={"relance_id": r.id, "organisation_id": r.organisation_id})
+    return len(dues)
+
+
+TACHES = (("loyers en retard", rappels_loyers), ("relances CRM", rappels_relances))
+
+
+def executer_une_fois() -> dict:
+    """Un passage complet ; renvoie le nombre de rappels par tâche (None : passage fait ailleurs)."""
+    db = SessionLocal()
+    resultats = {}
+    try:
+        if not db.execute(text("SELECT pg_try_advisory_lock(:v)"), {"v": VERROU}).scalar():
+            return {}
+        try:
+            for nom, tache in TACHES:
+                try:
+                    resultats[nom] = tache(db)
+                except Exception:
+                    db.rollback()
+                    logger.exception("Planificateur : échec de la tâche « %s »", nom)
+                    resultats[nom] = None
+        finally:
+            db.execute(text("SELECT pg_advisory_unlock(:v)"), {"v": VERROU})
+            db.commit()
+    finally:
+        db.close()
+    if any(resultats.values()):
+        logger.info("Planificateur : %s", resultats)
+    return resultats
+
+
+async def _boucle():
+    await asyncio.sleep(30)   # laisse l'API démarrer
+    while True:
+        try:
+            await anyio.to_thread.run_sync(executer_une_fois)
+        except Exception:
+            logger.exception("Planificateur : passage interrompu")
+        await asyncio.sleep(settings.PLANIFICATEUR_INTERVALLE)
+
+
+def demarrer():
+    global _tache
+    if settings.PLANIFICATEUR_ACTIF and _tache is None:
+        _tache = asyncio.get_running_loop().create_task(_boucle())
+        logger.info("Planificateur démarré (toutes les %s s)", settings.PLANIFICATEUR_INTERVALLE)
+
+
+async def arreter():
+    global _tache
+    if _tache:
+        _tache.cancel()
+        _tache = None

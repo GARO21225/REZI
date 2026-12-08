@@ -24,6 +24,7 @@ from modules.crm import models as _m_crm  # noqa: F401,E402
 from modules.transactions import models as _m_tx  # noqa: F401,E402
 from modules.patrimoine import models as _m_pat  # noqa: F401,E402
 from modules.sig import models as _m_sig  # noqa: F401,E402
+from modules.location import models as _m_loc  # noqa: F401,E402
 
 config.set_main_option('sqlalchemy.url', settings.DATABASE_URL.replace('%', '%%'))
 

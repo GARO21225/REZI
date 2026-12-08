@@ -30,6 +30,12 @@ backend/
     sig/               couches de zones et de points d'intérêt (données importées avec leur source),
                        import GeoJSON / KML (XML durci), export GeoJSON / KML, environnement d'un
                        bien (zones, alertes inondation, points d'intérêt proches), distances
+    location/          gestion locative : baux (BL-AAAA-NNNNNN), échéancier mensuel (prorata du premier
+                       et du dernier mois, jamais de mois futur), encaissements reçus imputés du plus
+                       ancien au plus récent, quittances numérotées (QT-…) pour les échéances soldées,
+                       tableau de bord (attendu, encaissé, impayés, recouvrement)
+  services/planificateur.py  tâches périodiques lancées par l'API (rappels de loyers en retard,
+                       relances CRM échues) : une seule fois par élément, verrou PostgreSQL
   alembic/versions/  migrations (seule façon de modifier le schéma ; toutes additives)
   tests/             pytest sur PostgreSQL/PostGIS réel
 ```
