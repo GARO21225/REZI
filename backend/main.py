@@ -1,4 +1,3 @@
-import logging
 import os
 
 import uvicorn
@@ -10,7 +9,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from config import settings, verifier_configuration, ConfigurationInvalide
 from routers import auth, residences, users, reservations, paiements, messages, notifications, admin, devises
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+import journalisation
+journalisation.configurer(settings.LOG_JSON)
 
 # Le schéma de la base est géré UNIQUEMENT par Alembic (`alembic upgrade head`, lancé au
 # démarrage du conteneur). `Base.metadata.create_all` n'est plus appelé : il masquait les
@@ -52,6 +52,7 @@ class EnTetesFichiers(BaseHTTPMiddleware):
 
 
 app.add_middleware(EnTetesFichiers)
+app.add_middleware(journalisation.JournalRequetes)
 
 # Fichiers téléversés (photos publiques des annonces)
 os.makedirs(os.path.join(settings.UPLOAD_DIR, "photos"), exist_ok=True)
@@ -77,7 +78,30 @@ def root():
 
 @app.get("/health")
 def health():
+    """Vivacité : le processus répond."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    """Disponibilité : base joignable et schéma à jour (dernière migration appliquée)."""
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import text
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from database import engine
+    try:
+        with engine.connect() as c:
+            version = c.execute(text("SELECT version_num FROM alembic_version")).scalar()
+    except Exception as e:
+        return JSONResponse({"status": "indisponible", "base": f"erreur ({type(e).__name__})"}, status_code=503)
+    base = os.path.dirname(os.path.abspath(__file__))
+    cfg = Config(os.path.join(base, "alembic.ini"))
+    cfg.set_main_option("script_location", os.path.join(base, "alembic"))
+    attendue = ScriptDirectory.from_config(cfg).get_current_head()
+    if version != attendue:
+        return JSONResponse({"status": "indisponible", "migration": version, "attendue": attendue}, status_code=503)
+    return {"status": "ok", "migration": version}
 
 
 if __name__ == "__main__":

@@ -64,6 +64,9 @@ class Settings:
         self.UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
         self.UPLOAD_MAX_MO = int(os.getenv("UPLOAD_MAX_MO", "10"))
 
+        # ── Journaux ──
+        self.LOG_JSON = _bool("LOG_JSON", self.is_production)
+
         # ── Proxy ──
         # True quand le backend n'est joignable QUE par nginx (cas du docker-compose) :
         # l'adresse IP du client est alors lue dans l'en-tête X-Real-IP posé par nginx.
