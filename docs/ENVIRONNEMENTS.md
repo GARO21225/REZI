@@ -11,6 +11,10 @@
 - `GET /health` : le processus répond (vivacité).
 - `GET /ready` : base joignable **et** dernière migration appliquée — utilisé par le `healthcheck` Docker du backend (`docker compose ps` affiche `healthy`).
 
+## nginx (port 8081)
+
+Les conteneurs sont retrouvés par le DNS interne de Docker à chaque requête (`resolver 127.0.0.11`) : reconstruire `backend`, `web` ou `flutter_app` ne demande plus de redémarrer `frontend` (avant : erreur 502 jusqu'au redémarrage de nginx). Après une modification de `nginx.conf` : `docker compose restart frontend`.
+
 ## Tâches de fond (Celery + Valkey)
 
 - Conteneur `taches` (même image que le backend) : `celery worker -B`, rappels toutes les `PLANIFICATEUR_INTERVALLE` secondes (900 par défaut).
