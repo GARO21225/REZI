@@ -122,3 +122,23 @@ def test_env_alembic_importe_tous_les_modeles():
         nom = os.path.basename(f)[:-3]
         if nom != "__init__":
             assert nom in env, f"models/{nom}.py n'est pas importé dans alembic/env.py"
+
+
+def test_etat_production_006_residences_updated_at(base_jetable):
+    """État réel du VPS (décembre 2026) : migration « 006_residences_updated_at » appliquée hors dépôt,
+    colonne residences.updated_at déjà créée (sans fuseau horaire). La mise à jour doit passer."""
+    url = base_jetable("prod_006")
+    alembic_upgrade(url, "005_avis")
+    eng = sa.create_engine(url)
+    with eng.begin() as c:
+        _donnees_etat_a(c)
+        c.execute(sa.text("ALTER TABLE residences ADD COLUMN updated_at TIMESTAMP WITHOUT TIME ZONE"))
+        c.execute(sa.text("UPDATE residences SET updated_at = '2026-09-01 10:00:00'"))
+        c.execute(sa.text("UPDATE alembic_version SET version_num = '006_residences_updated_at'"))
+    alembic_upgrade(url)
+    assert ecarts(url) == []
+    with eng.connect() as c:
+        assert c.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == "019_gestion_locative"
+        assert c.execute(sa.text("SELECT count(*) FROM residences WHERE updated_at IS NOT NULL")).scalar() == 1
+        assert c.execute(sa.text("SELECT count(*) FROM users")).scalar() == 2
+    eng.dispose()

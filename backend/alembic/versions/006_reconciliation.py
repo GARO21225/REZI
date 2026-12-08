@@ -27,7 +27,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "006_reconciliation"
-down_revision = "005_avis"
+down_revision = "006_residences_updated_at"   # migration du serveur, voir ce fichier
 branch_labels = None
 depends_on = None
 
@@ -151,6 +151,12 @@ def upgrade():
 
     # ── residences ──
     _ajouter("residences", "updated_at", "TIMESTAMP WITH TIME ZONE")
+    # La migration « 006_residences_updated_at » écrite sur le serveur a pu créer la colonne SANS
+    # fuseau horaire : conversion sans perte (heures enregistrées lues comme UTC).
+    if _scalaire("SELECT data_type FROM information_schema.columns WHERE table_schema='public' "
+                 "AND table_name='residences' AND column_name='updated_at'") == "timestamp without time zone":
+        op.execute("ALTER TABLE residences ALTER COLUMN updated_at TYPE TIMESTAMP WITH TIME ZONE "
+                   "USING updated_at AT TIME ZONE 'UTC'")
     _creer_index("ix_residences_id", "residences", ["id"])
     _fk_si_possible("residences", "proprietaire_id", "users", "residences_proprietaire_id_fkey")
 
