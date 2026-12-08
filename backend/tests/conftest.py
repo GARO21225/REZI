@@ -107,9 +107,12 @@ def emails(monkeypatch):
 
 @pytest.fixture
 def client():
+    """Client de test ouvert en contexte : requêtes et WebSocket partagent UNE boucle d'événements,
+    comme sur le vrai serveur (sinon deux WebSocket ne peuvent pas s'envoyer de messages)."""
     from fastapi.testclient import TestClient
     import main
-    return TestClient(main.app)
+    with TestClient(main.app) as c:
+        yield c
 
 
 @pytest.fixture

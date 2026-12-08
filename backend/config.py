@@ -109,6 +109,9 @@ class Settings:
         # Secret de signature des webhooks (tableau de bord Wave Business).
         self.WAVE_WEBHOOK_SECRET = os.getenv("WAVE_WEBHOOK_SECRET", "")
 
+        # ── Visioconférence (Jitsi Meet ; serveur auto-hébergé possible) ──
+        self.JITSI_URL = os.getenv("JITSI_URL", "https://meet.jit.si")
+
         # ── Firebase ──
         self.FIREBASE_CREDENTIALS_PATH = os.getenv("FIREBASE_CREDENTIALS_PATH", "serviceAccountKey.json")
 
