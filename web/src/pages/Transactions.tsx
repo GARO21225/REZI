@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, dateFr, montant } from "../lib/api";
 import { useApi } from "../lib/useApi";
 import type { Dossier } from "../lib/types";
-import { Badge, Bouton, Carte, Etat, classeSaisie } from "../components/ui";
+import { Badge, Bouton, Carte, classeCarteLien, Etat, classeSaisie } from "../components/ui";
 
 interface Resume { id: number; reference: string; statut: string; progression_pct: number; mes_roles: string[] }
 
@@ -15,7 +15,7 @@ export function ListeTransactions() {
       <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0}>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {donnees?.map((t) => (
-            <Link key={t.id} to={`/transactions/${t.id}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md">
+            <Link key={t.id} to={`/transactions/${t.id}`} className={`${classeCarteLien} p-4`}>
               <div className="flex items-center justify-between"><span className="font-semibold">{t.reference}</span><Badge ton={t.statut === "finalisee" ? "vert" : t.statut === "annulee" ? "rouge" : "indigo"}>{t.statut}</Badge></div>
               <div className="mt-3 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-indigo-500" style={{ width: `${t.progression_pct}%` }} /></div>
               <p className="mt-2 text-sm text-slate-500">{t.progression_pct} % · mon rôle : {t.mes_roles.join(", ")}</p>

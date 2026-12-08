@@ -4,7 +4,7 @@ import { api, montant } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useApi } from "../lib/useApi";
 import { LIBELLES_MODE, LIBELLES_STATUT, prixPrincipal, type Bien } from "../lib/types";
-import { Badge, Bouton, Carte, Champ, Etat, classeSaisie } from "../components/ui";
+import { Badge, Bouton, Carte, classeCarteLien, Champ, Etat, classeSaisie, classesBouton } from "../components/ui";
 import type { Scene } from "../components/Visite360";
 
 const Visite360 = lazy(() => import("../components/Visite360"));
@@ -18,15 +18,15 @@ export function ListeBiens() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Biens</h1>
-        <div className="flex gap-2">
-          <input aria-label="Rechercher" placeholder="Titre, description, référence…" className={`${classeSaisie} w-64`} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Link to="/biens/nouveau"><Bouton>+ Nouveau bien</Bouton></Link>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <input aria-label="Rechercher" placeholder="Titre, description, référence…" className={`${classeSaisie} min-w-0 flex-1 sm:w-64`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Link to="/biens/nouveau" className={classesBouton()}>+ Nouveau bien</Link>
         </div>
       </div>
       <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0}>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {donnees?.map((b) => (
-            <Link key={b.id} to={`/biens/${b.id}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
+            <Link key={b.id} to={`/biens/${b.id}`} className={`${classeCarteLien} group overflow-hidden`}>
               <div className="aspect-[16/10] bg-slate-100">
                 {b.medias[0] && <img src={b.medias.find((m) => m.type === "photo")?.url ?? ""} alt="" loading="lazy" className="h-full w-full object-cover" />}
               </div>

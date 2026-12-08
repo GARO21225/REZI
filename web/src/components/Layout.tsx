@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 
 const ENTREES = [
@@ -14,8 +14,9 @@ const ENTREES = [
 
 export function Layout() {
   const { utilisateur, organisations, organisation, choisirOrganisation, deconnecter } = useAuth();
+  const { pathname } = useLocation();
   const lien = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`;
+    `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium outline-none transition-[background-color,color] duration-150 focus-visible:ring-2 focus-visible:ring-indigo-400 ${isActive ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`;
   return (
     <div className="flex min-h-screen">
       {/* Bureau et tablette : barre latérale (repliée en icônes sur tablette en portrait) */}
@@ -40,7 +41,7 @@ export function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur md:px-8">
-          <span className="font-semibold md:hidden">REZI Pro</span>
+          <span className="shrink-0 whitespace-nowrap font-semibold md:hidden">REZI Pro</span>
           {organisations.length > 0 ? (
             <select aria-label="Organisation" value={organisation?.id} onChange={(e) => choisirOrganisation(Number(e.target.value))}
               className="max-w-[60vw] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm">
@@ -53,7 +54,8 @@ export function Layout() {
           </div>
         </header>
         <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
-          <Outlet />
+          {/* clé = adresse : la page qui arrive apparaît en fondu (180 ms) */}
+          <div key={pathname} className="rezi-page"><Outlet /></div>
         </main>
       </div>
 

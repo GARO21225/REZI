@@ -4,7 +4,7 @@ import { api, dateFr, montant, ouvrirDocument } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useApi } from "../lib/useApi";
 import type { Bien } from "../lib/types";
-import { Badge, Bouton, Carte, Champ, Etat, Indicateur, classeSaisie } from "../components/ui";
+import { Badge, Bouton, Carte, classeCarteLien, Champ, Etat, Indicateur, classeSaisie } from "../components/ui";
 
 interface BailResume {
   id: number; reference: string; bien_id: number; bien_titre?: string; locataire_nom: string; loyer_mensuel: number;
@@ -60,7 +60,7 @@ export function Locations() {
       <Etat chargement={liste.chargement} erreur={liste.erreur} vide={liste.donnees?.length === 0}>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {liste.donnees?.map((b) => (
-            <Link key={b.id} to={`/locations/${b.id}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md">
+            <Link key={b.id} to={`/locations/${b.id}`} className={`${classeCarteLien} p-4`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold">{b.bien_titre ?? `Bien ${b.bien_id}`}</span>
                 <Badge ton={b.statut === "actif" ? "indigo" : "gris"}>{b.statut}</Badge>

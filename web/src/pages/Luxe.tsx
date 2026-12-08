@@ -1,4 +1,7 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+// Police de titrage de la vitrine (OFL-1.1), chargée seulement avec cette page
+import "@fontsource/cormorant-garamond/latin-400.css";
+import "@fontsource/cormorant-garamond/latin-500.css";
 import { useParams } from "react-router-dom";
 import { api, montant } from "../lib/api";
 import { useApi } from "../lib/useApi";
@@ -18,6 +21,12 @@ export function Luxe() {
   const { donnees: b, erreur } = useApi<Bien>(`/biens/${id}`);
   const env = useApi<Env>(b?.latitude != null ? `/sig/biens/${id}/environnement?rayon_m=2000` : null);
   const [photo, setPhoto] = useState<string | null>(null);
+  useEffect(() => {   // Échap ferme la photo agrandie
+    if (!photo) return;
+    const f = (e: KeyboardEvent) => e.key === "Escape" && setPhoto(null);
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [photo]);
   if (erreur) return <div className="grid min-h-screen place-items-center bg-nuit-900 text-or-400">Ce bien n'est pas disponible.</div>;
   if (!b) return <div className="min-h-screen bg-nuit-900" />;
   const photos = b.medias.filter((m) => m.type === "photo");
@@ -38,7 +47,7 @@ export function Luxe() {
           <p className="mb-3 text-xs uppercase tracking-[0.4em] text-or-400">REZI Luxury 360 · {b.reference}</p>
           <h1 className="font-serif text-4xl leading-tight text-white md:text-6xl">{b.titre}</h1>
           <p className="mt-3 text-stone-300">{[b.quartier, b.commune, b.ville].filter(Boolean).join(" · ")}</p>
-          <p className="mt-6 font-serif text-3xl text-or-400">{montant(prixPrincipal(b), b.devise)}<span className="ml-2 text-base text-stone-400">{LIBELLES_MODE[b.mode]}</span></p>
+          <p className="mt-6 font-serif text-3xl text-or-400 [font-variant-numeric:lining-nums_tabular-nums]">{montant(prixPrincipal(b), b.devise)}<span className="ml-2 text-base text-stone-400">{LIBELLES_MODE[b.mode]}</span></p>
         </div>
       </header>
 
@@ -46,7 +55,7 @@ export function Luxe() {
         <section className="grid grid-cols-2 gap-6 border-y border-white/10 py-8 text-center md:grid-cols-4">
           {[["Surface", b.surface_batie_m2 && `${b.surface_batie_m2} m²`], ["Terrain", b.surface_terrain_m2 && `${b.surface_terrain_m2} m²`],
             ["Chambres", b.nb_chambres], ["Salles d'eau", b.nb_salles_eau]].map(([l, v]) => (
-            <div key={String(l)}><p className="font-serif text-3xl text-white">{v ?? "—"}</p><p className="mt-1 text-xs uppercase tracking-widest text-stone-400">{l}</p></div>
+            <div key={String(l)}><p className="font-serif text-3xl text-white [font-variant-numeric:lining-nums]">{v ?? "—"}</p><p className="mt-1 text-xs uppercase tracking-widest text-stone-400">{l}</p></div>
           ))}
         </section>
 
@@ -62,7 +71,7 @@ export function Luxe() {
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                     {photos.filter((p) => (p.piece || "") === piece).map((p) => (
                       <button key={p.id} onClick={() => setPhoto(p.url)} className="group relative overflow-hidden" aria-label={`Agrandir ${p.piece ?? "la photo"}`}>
-                        <img src={p.url} alt={p.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-105" />
+                        <img src={p.url} alt={p.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
                       </button>
                     ))}
                   </div>
@@ -117,8 +126,11 @@ export function Luxe() {
       </main>
 
       {photo && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setPhoto(null)}>
+        <div role="dialog" aria-modal="true" aria-label="Photo agrandie" className="rezi-dialogue fixed inset-0 z-50 grid place-items-center bg-black/90 p-4"
+          onClick={() => setPhoto(null)}>
           <img src={photo} alt="" className="max-h-full max-w-full object-contain" />
+          <button autoFocus onClick={() => setPhoto(null)} aria-label="Fermer"
+            className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full border border-white/20 text-xl text-white transition-[background-color,scale] duration-150 ease-[var(--ease-out)] hover:bg-white/10 active:scale-95">✕</button>
         </div>
       )}
     </div>
@@ -151,7 +163,7 @@ function Contact({ bien }: { bien: Bien }) {
         <textarea className={champ} rows={3} placeholder="Message" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} />
         <label className="flex items-start gap-3 text-sm text-stone-400"><input type="checkbox" required checked={f.accord} onChange={(e) => setF({ ...f, accord: e.target.checked })} className="mt-1" />J'accepte d'être recontacté(e) au sujet de ce bien.</label>
         {etat && <p role="status" className="text-or-400">{etat}</p>}
-        <button type="submit" className="w-full border border-or-500 py-4 text-sm uppercase tracking-[0.3em] text-or-400 transition hover:bg-or-500 hover:text-nuit-900">Demander une visite</button>
+        <button type="submit" className="w-full border border-or-500 py-4 text-sm uppercase tracking-[0.3em] text-or-400 transition-[background-color,color,scale] duration-200 ease-[var(--ease-out)] active:scale-[0.99] hover:bg-or-500 hover:text-nuit-900">Demander une visite</button>
       </form>
     </section>
   );
