@@ -9,6 +9,7 @@ const ENTREES = [
   { to: "/locations", libelle: "Gestion locative", court: "Loyers", icone: "⌸" },
   { to: "/carte", libelle: "Carte", court: "Carte", icone: "⌖" },
   { to: "/patrimoine", libelle: "Patrimoine", court: "Parc", icone: "▦" },
+  { to: "/agence", libelle: "Agence et membres", court: "Agence", icone: "⚙", mobile: false },
 ];
 
 export function Layout() {
@@ -46,7 +47,10 @@ export function Layout() {
               {organisations.map((o) => <option key={o.id} value={o.id}>{o.nom}</option>)}
             </select>
           ) : <span className="text-sm text-slate-500">Aucune organisation</span>}
-          <button onClick={deconnecter} className="text-sm text-slate-500 hover:text-slate-900 md:hidden">Quitter</button>
+          <div className="flex items-center gap-3 md:hidden">
+            {organisations.length > 0 && <NavLink to="/agence" aria-label="Agence et membres" className="text-lg text-slate-600">⚙</NavLink>}
+            <button onClick={deconnecter} className="text-sm text-slate-500 hover:text-slate-900">Quitter</button>
+          </div>
         </header>
         <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
           <Outlet />
@@ -55,7 +59,7 @@ export function Layout() {
 
       {/* Mobile : barre d'onglets en bas */}
       <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-7 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navigation">
-        {ENTREES.map((e) => (
+        {ENTREES.filter((e) => e.mobile !== false).map((e) => (
           <NavLink key={e.to} to={e.to} end={e.to === "/"}
             className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[10px] ${isActive ? "text-indigo-600" : "text-slate-500"}`}>
             <span aria-hidden className="text-lg leading-none">{e.icone}</span>{e.court}

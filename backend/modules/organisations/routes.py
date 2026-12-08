@@ -2,6 +2,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -145,3 +146,56 @@ def retirer_membre(org_id: int, membre_id: int, request: Request, user: User = D
 
 
 __all__ = ["router", "GESTION"]
+
+
+class SuppressionIn(BaseModel):
+    confirmation: str = Field(..., description="Nom exact de l'organisation, pour éviter une suppression par erreur")
+
+
+def _donnees_rattachees(db: Session, org_id: int) -> dict:
+    """Nombre de lignes de chaque table qui référencent l'organisation (hors liste des membres)."""
+    from database import Base
+    comptes = {}
+    for table in Base.metadata.sorted_tables:
+        if table.name == MembreOrganisation.__tablename__:
+            continue
+        for col in table.columns:
+            if any(fk.column.table.name == Organisation.__tablename__ for fk in col.foreign_keys):
+                n = db.execute(select(func.count()).select_from(table).where(col == org_id)).scalar()
+                if n:
+                    comptes[table.name] = comptes.get(table.name, 0) + n
+    return comptes
+
+
+@router.delete("/{org_id}")
+def supprimer(org_id: int, data: SuppressionIn, request: Request, user: User = Depends(get_current_active_user),
+              db: Session = Depends(get_db)):
+    """Supprime l'organisation (responsable ou admin REZI), après saisie de son nom.
+
+    - Sans aucune donnée rattachée (biens, clients, dossiers, baux, couches…) : effacée, avec ses membres.
+    - Avec des données : FERMÉE (désactivée), jamais effacée — biens, clients, dossiers et baux restent en
+      base pour l'historique et les autres parties (acheteurs, locataires) ; elle disparaît des listes et
+      plus personne n'y accède. Un admin REZI peut la rouvrir.
+    """
+    org = db.query(Organisation).filter(Organisation.id == org_id).first()
+    if not org or not org.actif:
+        raise HTTPException(404, "Organisation introuvable")
+    role = role_dans(db, user, org_id)
+    if role not in ("responsable", "plateforme"):
+        raise HTTPException(403, "Seul un responsable de l'organisation peut la supprimer")
+    if data.confirmation.strip() != org.nom.strip():
+        raise HTTPException(400, "Pour confirmer, saisissez exactement le nom de l'organisation")
+    rattachees = _donnees_rattachees(db, org_id)
+    nom = org.nom
+    if rattachees:
+        org.actif = False
+        db.commit()
+        journaliser(db, user, "organisation.fermee", "organisation", org_id, {"nom": nom, "donnees": rattachees}, request)
+        return {"supprimee": False, "fermee": True, "donnees_conservees": rattachees,
+                "message": "L'organisation a des données (biens, clients, dossiers…) : elle est fermée et n'apparaît "
+                           "plus, ses données sont conservées."}
+    db.query(MembreOrganisation).filter(MembreOrganisation.organisation_id == org_id).delete()
+    db.delete(org)
+    db.commit()
+    journaliser(db, user, "organisation.supprimee", "organisation", org_id, {"nom": nom}, request)
+    return {"supprimee": True, "fermee": False, "message": "Organisation supprimée."}

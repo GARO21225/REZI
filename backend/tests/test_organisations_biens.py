@@ -158,3 +158,32 @@ def test_migration_cree_un_bien_par_residence_existante():
         eng.dispose()
     finally:
         supprimer_base(nom)
+
+
+def test_suppression_d_une_organisation(client):
+    from conftest import creer_utilisateur
+    _, resp = creer_utilisateur(email="resp@agence.ci")
+    _, agent = creer_utilisateur(email="agent2@agence.ci")
+    vide = client.post("/api/organisations/", headers=resp, json={"nom": "Agence Test", "type": "agence"}).json()["id"]
+    client.post(f"/api/organisations/{vide}/membres", headers=resp, json={"email": "agent2@agence.ci", "role": "agent"})
+    # un agent ne supprime pas ; le nom doit être saisi exactement
+    assert client.request("DELETE", f"/api/organisations/{vide}", headers=agent, json={"confirmation": "Agence Test"}).status_code == 403
+    assert client.request("DELETE", f"/api/organisations/{vide}", headers=resp, json={"confirmation": "agence"}).status_code == 400
+    # sans données : effacée, avec ses membres
+    r = client.request("DELETE", f"/api/organisations/{vide}", headers=resp, json={"confirmation": "Agence Test"}).json()
+    assert r["supprimee"] is True
+    assert client.get("/api/organisations/", headers=agent).json() == []
+    assert client.get(f"/api/organisations/{vide}", headers=resp).status_code == 404
+
+    # avec un bien : fermée, jamais effacée ; le bien reste
+    org = client.post("/api/organisations/", headers=resp, json={"nom": "Agence Pleine", "type": "agence"}).json()["id"]
+    bien = client.post("/api/biens/", headers=resp, json={"organisation_id": org, "titre": "Villa", "type_bien": "villa",
+                                                          "mode": "vente", "prix_vente": "100000000"}).json()["id"]
+    r = client.request("DELETE", f"/api/organisations/{org}", headers=resp, json={"confirmation": "Agence Pleine"}).json()
+    assert r["supprimee"] is False and r["fermee"] is True and r["donnees_conservees"] == {"biens": 1}
+    assert client.get("/api/organisations/", headers=resp).json() == []
+    from database import SessionLocal
+    from modules.biens.models import Bien
+    db = SessionLocal()
+    assert db.query(Bien).filter(Bien.id == bien).count() == 1
+    db.close()

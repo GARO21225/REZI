@@ -103,13 +103,15 @@ export function DetailBien() {
     setMessage(null);
     try { await f(); setMessage(ok); recharger(); } catch (e) { setMessage((e as Error).message); }
   };
-  const envoyerPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fichier = e.target.files?.[0];
-    if (!fichier || !b) return;
-    const corps = new FormData();
-    corps.append("type", "photo");
-    corps.append("fichier", fichier);
-    agir(() => api(`/biens/${b.id}/medias`, { method: "POST", body: corps }), "Photo ajoutée");
+  const basculerLuxe = () => {
+    if (!b) return;
+    const champs = ["titre", "description", "type_bien", "categorie", "mode", "organisation_id", "prix_vente", "loyer_mensuel",
+      "prix_nuit", "devise", "surface_terrain_m2", "surface_batie_m2", "nb_pieces", "nb_chambres", "nb_salles_eau", "equipements",
+      "adresse", "ville", "commune", "quartier", "latitude", "longitude", "parcelle_id", "batiment_id", "lot_id", "video_url",
+      "visite_360_url", "modele_3d_url"] as const;
+    const corps: Record<string, unknown> = Object.fromEntries(champs.map((k) => [k, (b as unknown as Record<string, unknown>)[k] ?? null]));
+    corps.luxe = !b.luxe;
+    agir(() => api(`/biens/${b.id}`, { method: "PUT", json: corps }), b.luxe ? "Vitrine Luxury 360 désactivée" : "Vitrine Luxury 360 activée");
   };
   return (
     <Etat chargement={chargement} erreur={erreur}>
@@ -129,22 +131,27 @@ export function DetailBien() {
                   {Object.entries(LIBELLES_STATUT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               )}
-              {b.luxe && <Link to={`/luxe/${b.id}`} className="rounded-xl bg-nuit-900 px-3 py-2 text-sm text-or-400">Vitrine Luxury 360 ↗</Link>}
+              {b.peut_modifier && (
+                <label className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm">
+                  <input type="checkbox" checked={b.luxe} onChange={basculerLuxe} /> Vitrine Luxury 360
+                </label>
+              )}
+              {b.luxe && <Link to={`/luxe/${b.id}`} className="rounded-xl bg-nuit-900 px-3 py-2 text-sm text-or-400">Voir la vitrine 360 ↗</Link>}
             </div>
           </div>
           {message && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <Carte titre="Médias" className="lg:col-span-2" action={b.peut_modifier && (
-              <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
-                + Photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={envoyerPhoto} />
-              </label>)}>
+            <Carte titre="Médias" className="lg:col-span-2">
               {b.medias.length === 0 ? <p className="text-sm text-slate-500">Aucun média.</p> : (
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                   {b.medias.map((m) => m.type === "photo"
                     ? <img key={m.id} src={m.url} alt={m.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
-                    : <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer" className="grid aspect-[4/3] place-items-center rounded-xl bg-slate-100 text-sm">{m.type.replace("_", " ")}</a>)}
+                    : <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer" className="grid aspect-[4/3] place-items-center rounded-xl bg-slate-100 p-2 text-center text-sm">
+                        {LIBELLES_MEDIA[m.type] ?? m.type}{m.titre ? <span className="block text-xs text-slate-500">{m.titre}</span> : null}
+                      </a>)}
                 </div>
               )}
+              {b.peut_modifier && <AjoutMedia bienId={b.id} onAjout={(ok) => { setMessage(ok); recharger(); }} onErreur={setMessage} />}
             </Carte>
             <Carte titre="Caractéristiques">
               <dl className="grid grid-cols-2 gap-y-2 text-sm">
@@ -160,5 +167,69 @@ export function DetailBien() {
         </div>
       )}
     </Etat>
+  );
+}
+
+const LIBELLES_MEDIA: Record<string, string> = {
+  photo: "Photo", visite_360: "Visite 360°", modele_3d: "Maquette 3D", video: "Vidéo", plan: "Plan",
+};
+const AIDE_MEDIA: Record<string, { accept: string; aide: string; url: boolean }> = {
+  photo: { accept: "image/jpeg,image/png,image/webp", aide: "Photo JPEG, PNG ou WebP.", url: false },
+  visite_360: { accept: "image/jpeg,image/png,image/webp", aide: "Photo panoramique 360° (équirectangulaire, format 2:1, prise avec un appareil 360 ou le mode panorama 360 du téléphone), ou lien https d'une visite déjà hébergée (Matterport, Kuula…).", url: true },
+  modele_3d: { accept: ".glb", aide: "Maquette 3D au format .glb (fournie par un architecte ou un prestataire de relevé 3D), ou lien https vers un fichier .glb.", url: true },
+  video: { accept: "", aide: "Lien https de la vidéo (YouTube, Vimeo…).", url: true },
+  plan: { accept: "image/jpeg,image/png,application/pdf", aide: "Plan en image ou PDF.", url: false },
+};
+
+function AjoutMedia({ bienId, onAjout, onErreur }: { bienId: number; onAjout: (m: string) => void; onErreur: (m: string) => void }) {
+  const [type, setType] = useState("photo");
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [url, setUrl] = useState("");
+  const [titre, setTitre] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const info = AIDE_MEDIA[type];
+  const envoyer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const corps = new FormData();
+    corps.append("type", type);
+    if (titre.trim()) corps.append("titre", titre.trim());
+    if (fichier) corps.append("fichier", fichier);
+    else if (url.trim()) corps.append("url", url.trim());
+    else { onErreur(info.accept ? "Choisissez un fichier ou indiquez un lien https." : "Indiquez un lien https."); return; }
+    setEnvoi(true);
+    try {
+      await api(`/biens/${bienId}/medias`, { method: "POST", body: corps });
+      onAjout(`${LIBELLES_MEDIA[type]} ajoutée`);
+      setFichier(null); setUrl(""); setTitre("");
+      (e.target as HTMLFormElement).reset();
+    } catch (err) { onErreur((err as Error).message); }
+    finally { setEnvoi(false); }
+  };
+  return (
+    <form onSubmit={envoyer} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+      <p className="text-sm font-medium">Ajouter un média</p>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type de média">
+        {Object.entries(LIBELLES_MEDIA).map(([k, v]) => (
+          <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => { setType(k); setFichier(null); setUrl(""); }}
+            className={`min-h-11 rounded-xl border px-3 text-sm ${type === k ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-300"}`}>{v}</button>
+        ))}
+      </div>
+      <p className="text-xs text-slate-500">{info.aide}</p>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {info.accept && (
+          <Champ libelle="Fichier">
+            <input type="file" accept={info.accept} capture={type === "photo" ? "environment" : undefined} className={classeSaisie}
+              onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
+          </Champ>
+        )}
+        {info.url && (
+          <Champ libelle={info.accept ? "… ou lien https" : "Lien https"}>
+            <input type="url" placeholder="https://" className={classeSaisie} value={url} disabled={!!fichier} onChange={(e) => setUrl(e.target.value)} />
+          </Champ>
+        )}
+        <Champ libelle="Titre (facultatif)"><input className={classeSaisie} value={titre} onChange={(e) => setTitre(e.target.value)} /></Champ>
+      </div>
+      <Bouton type="submit" disabled={envoi}>{envoi ? "Envoi…" : `Ajouter ${LIBELLES_MEDIA[type].toLowerCase()}`}</Bouton>
+    </form>
   );
 }
