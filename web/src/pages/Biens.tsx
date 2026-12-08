@@ -175,7 +175,7 @@ const LIBELLES_MEDIA: Record<string, string> = {
 };
 const AIDE_MEDIA: Record<string, { accept: string; aide: string; url: boolean }> = {
   photo: { accept: "image/jpeg,image/png,image/webp", aide: "Photo JPEG, PNG ou WebP.", url: false },
-  visite_360: { accept: "image/jpeg,image/png,image/webp", aide: "Photo panoramique 360° (équirectangulaire, format 2:1, prise avec un appareil 360 ou le mode panorama 360 du téléphone), ou lien https d'une visite déjà hébergée (Matterport, Kuula…).", url: true },
+  visite_360: { accept: "image/jpeg,image/png,image/webp", aide: "Photo 360° (caméra 360° ou mode « Photo Sphere », format 2:1 : immersion complète) ou panorama pris au téléphone (affiché sur l'angle qu'il couvre). Ou lien https d'une visite déjà hébergée (Matterport, Kuula…).", url: true },
   modele_3d: { accept: ".glb", aide: "Maquette 3D au format .glb (fournie par un architecte ou un prestataire de relevé 3D), ou lien https vers un fichier .glb.", url: true },
   video: { accept: "", aide: "Lien https de la vidéo (YouTube, Vimeo…).", url: true },
   plan: { accept: "image/jpeg,image/png,application/pdf", aide: "Plan en image ou PDF.", url: false },
