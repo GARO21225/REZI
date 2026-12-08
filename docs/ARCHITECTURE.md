@@ -1,0 +1,53 @@
+# REZI — Architecture
+
+**Monolithe modulaire** : une seule application FastAPI, une seule base PostgreSQL/PostGIS,
+des modules indépendants fonctionnellement (pas de microservices).
+
+```
+backend/
+  main.py            point d'entrée : configuration, middlewares, routeurs
+  config.py          configuration (variables d'environnement uniquement)
+  journalisation.py  journaux JSON + identifiant de requête
+  models/ routers/   socle historique (comptes, résidences, réservations, paiements, messagerie…)
+  services/          services transverses : limitation, audit, notifications, devises, stockage…
+  modules/           domaines métier (nouveaux) — chacun : models.py, routes.py, services.py
+    commun.py          types partagés (Montant)
+    organisations/     agences, promoteurs, notaires, banques… ; membres et rôles (responsable,
+                       administrateur, agent, lecteur) ; contrôle d'accès `acces.exiger()`
+    biens/             biens (Property), médias, documents privés, mandats ;
+                       structure physique : parcelles → bâtiments → niveaux → lots
+  alembic/versions/  migrations (seule façon de modifier le schéma ; toutes additives)
+  tests/             pytest sur PostgreSQL/PostGIS réel
+```
+
+## Règles
+
+- Un module n'écrit pas dans les tables d'un autre module ; il passe par ses services.
+- Toute route d'un nouveau module a des schémas Pydantic d'entrée et de sortie (`response_model`).
+- Montants : `NUMERIC` en base, `Decimal` en Python, `modules.commun.Montant` dans l'API (nombre JSON).
+- Fichiers : `services/stockage` — photos publiques (`/uploads/photos`) ou fichiers privés
+  (`uploads/prive`, servis uniquement par une route qui vérifie les droits).
+- Actions sensibles : `services.audit.journaliser()`.
+- Notifications : `services.notifications.notifier()`.
+
+## Modèle de données principal
+
+```
+User ─┬─ MembreOrganisation ── Organisation
+      │
+      ├─ Bien (reference RZ-AAAA-NNNNNN, mode vente / location / saisonnier, statut commercial)
+      │    ├─ MediaBien (photo, vidéo, plan, visite 360°, modèle 3D)
+      │    ├─ DocumentBien (privé : titre foncier, ACD, plans…)
+      │    ├─ Mandat (agence, exclusif / simple / gestion)
+      │    └─ Parcelle / Batiment / Lot (structure physique, géométries PostGIS)
+      │
+      └─ Residence (ancien modèle, location courte durée) ── Bien (1 pour 1, transition)
+           └─ Reservation ── Paiement, Avis
+```
+
+## Transition Résidence → Bien
+
+1. Migration 013 : chaque résidence existante reçoit un bien (`biens.residence_id`), photos copiées.
+2. Une résidence publiée par l'ancienne API crée aussitôt son bien ; archivée ou supprimée, son bien suit.
+3. Les réservations courte durée restent sur `residence_id` ; les nouvelles fonctions (CRM, transactions)
+   utilisent `bien_id`.

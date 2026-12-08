@@ -199,6 +199,9 @@ def create_residence(
         note_moyenne=0.0, nb_avis=0
     )
     db.add(r); db.commit(); db.refresh(r)
+    # Transition vers le modèle « bien » : chaque résidence a son bien (même annonce)
+    from modules.biens.services import bien_depuis_residence
+    bien_depuis_residence(db, r)
     result = res_to_dict(r)
     result['user_role'] = current_user.role  # Retourner le nouveau rôle
     return result
@@ -250,11 +253,25 @@ def delete_residence(residence_id: int, current_user: User = Depends(get_current
         # Réservations / avis liés : on archive (retirée de la recherche) au lieu d'effacer l'historique.
         r.archived_at = datetime.now(timezone.utc)
         r.disponible = False
+        from modules.biens.models import Bien
+        db.query(Bien).filter(Bien.residence_id == r.id).update(
+            {"archived_at": r.archived_at, "statut": "indisponible"}, synchronize_session=False)
         db.commit()
         journaliser(db, current_user, "residence.archivee", "residence", r.id, {"titre": r.titre})
         return {"message": "Résidence retirée de la recherche (historique conservé)", "archive": True}
     from models.user import Favori
+    from modules.biens.models import Bien, MediaBien, DocumentBien, Mandat
     db.query(Favori).filter(Favori.residence_id == r.id).delete(synchronize_session=False)
+    bien = db.query(Bien).filter(Bien.residence_id == r.id).first()
+    if bien:
+        if db.query(DocumentBien).filter(DocumentBien.bien_id == bien.id).first() or \
+                db.query(Mandat).filter(Mandat.bien_id == bien.id).first():
+            # Le bien a un dossier (documents, mandat) : il est conservé, détaché et archivé.
+            bien.residence_id, bien.archived_at = None, datetime.now(timezone.utc)
+        else:
+            db.query(MediaBien).filter(MediaBien.bien_id == bien.id).delete(synchronize_session=False)
+            db.delete(bien)
+        db.flush()
     rid, titre = r.id, r.titre
     db.delete(r)
     db.commit()

@@ -18,6 +18,8 @@ from database import Base
 # TOUS les modèles doivent être importés ici : un modèle oublié serait proposé
 # à la suppression par `alembic revision --autogenerate`.
 from models import user, residence, reservation, paiement, message, verification, securite, notification, devise, audit  # noqa: F401
+from modules.organisations import models as _m_org  # noqa: F401,E402
+from modules.biens import models as _m_biens  # noqa: F401,E402
 
 config.set_main_option('sqlalchemy.url', settings.DATABASE_URL.replace('%', '%%'))
 

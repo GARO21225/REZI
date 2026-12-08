@@ -13,3 +13,4 @@ firebase-admin==6.5.0
 # hash_password tronque (voir routers/auth.py)
 bcrypt==4.3.0
 GeoAlchemy2==0.21.0
+email-validator==2.4.0

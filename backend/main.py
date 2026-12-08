@@ -55,9 +55,11 @@ app.add_middleware(EnTetesFichiers)
 app.add_middleware(journalisation.JournalRequetes)
 
 # Fichiers téléversés (photos publiques des annonces)
+# Seul le dossier des photos est public. uploads/prive (documents des biens, des transactions)
+# n'est servi que par les routes qui vérifient les droits ; uploads/documents n'est plus exposé.
 os.makedirs(os.path.join(settings.UPLOAD_DIR, "photos"), exist_ok=True)
-os.makedirs(os.path.join(settings.UPLOAD_DIR, "documents"), exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+os.makedirs(os.path.join(settings.UPLOAD_DIR, "prive"), exist_ok=True)
+app.mount("/uploads/photos", StaticFiles(directory=os.path.join(settings.UPLOAD_DIR, "photos")), name="photos")
 
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentification"])
 app.include_router(users.router, prefix="/api/users", tags=["Utilisateurs"])
@@ -69,6 +71,13 @@ app.include_router(messages.router, prefix="/api/messages", tags=["Messagerie"])
 app.include_router(notifications.router, prefix="/api/notifications", tags=["Notifications Push"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Administration"])
 app.include_router(devises.router, prefix="/api/devises", tags=["Devises"])
+
+# ── Modules métier (monolithe modulaire, voir docs/ARCHITECTURE.md) ──
+from modules.organisations.routes import router as organisations_router  # noqa: E402
+from modules.biens.routes import router as biens_router  # noqa: E402
+
+app.include_router(organisations_router, prefix="/api/organisations", tags=["Organisations"])
+app.include_router(biens_router, prefix="/api/biens", tags=["Biens"])
 
 
 @app.get("/")

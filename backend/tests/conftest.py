@@ -76,15 +76,18 @@ def base_application():
     supprimer_base(BASE_APP)
 
 
-TABLES = ["journal_audit", "taux_change", "notifications", "demandes_proprietaire", "tentatives_acces", "codes_verification", "messages", "conversations", "paiements", "avis", "favoris",
-          "reservations", "residences", "users"]
+# Tables applicatives (toutes, sauf la version Alembic et les tables internes de PostGIS)
 
 
 @pytest.fixture(autouse=True)
 def base_vide(base_application):
     from database import engine
     with engine.begin() as c:
-        c.execute(sa.text("TRUNCATE " + ", ".join(TABLES) + " RESTART IDENTITY CASCADE"))
+        tables = [t for (t,) in c.execute(sa.text(
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+            "AND tablename NOT IN ('alembic_version', 'spatial_ref_sys')"))]
+        tables = [t for t in tables if t != "taux_change"] + ["taux_change"]
+        c.execute(sa.text("TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE"))
     yield
 
 
