@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/pro_models.dart';
 import '../services/api_service.dart';
 import '../theme/rezi_theme.dart';
+import 'photos_bien_screen.dart';
 
 /// Espace des agents sur le terrain : agenda des visites avec compte rendu,
 /// prospects (saisie rapide, note d'appel, qualification). Le reste du CRM
@@ -73,7 +74,7 @@ class _EspaceProScreenState extends State<EspaceProScreen> {
     }
     final org = _org!;
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: orgs.length == 1
@@ -86,11 +87,12 @@ class _EspaceProScreenState extends State<EspaceProScreen> {
                     onChanged: (id) => setState(() => _org = orgs.firstWhere((o) => o.id == id)),
                   ),
                 ),
-          bottom: const TabBar(tabs: [Tab(text: 'Agenda'), Tab(text: 'Prospects')]),
+          bottom: const TabBar(tabs: [Tab(text: 'Agenda'), Tab(text: 'Prospects'), Tab(text: 'Biens')]),
         ),
         body: TabBarView(children: [
           _Agenda(key: ValueKey('agenda-${org.id}'), org: org),
           _Prospects(key: ValueKey('prospects-${org.id}'), org: org),
+          BiensProListe(key: ValueKey('biens-${org.id}'), org: org),
         ]),
       ),
     );

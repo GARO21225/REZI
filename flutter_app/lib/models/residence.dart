@@ -1,3 +1,4 @@
+import '../services/api_service.dart' show urlAbsolue;
 class Residence {
   final String id;
   final String titre;
@@ -33,7 +34,7 @@ class Residence {
       prix: (json['prix'] ?? json['price'] ?? 0).toDouble(),
       latitude: (json['latitude'] ?? json['lat'] ?? 0).toDouble(),
       longitude: (json['longitude'] ?? json['lng'] ?? 0).toDouble(),
-      photos: (json['photos'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      photos: (json['photos'] as List?)?.map((e) => urlAbsolue(e.toString())).toList() ?? [],
       disponible: json['disponible'] ?? true,
       note: json['note'] != null ? (json['note'] as num).toDouble() : null,
       adresse: json['adresse'],

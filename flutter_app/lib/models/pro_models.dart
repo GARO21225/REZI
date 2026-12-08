@@ -292,3 +292,40 @@ const libellesStatutsDossier = {
   'annulee': 'Annulée',
   'suspendue': 'Suspendue',
 };
+
+/// GET /api/biens/?mes_biens=true — biens que je gère (avec leurs médias).
+class BienPro {
+  final int id;
+  final String reference;
+  final String titre;
+  final String statut;
+  final String mode;
+  final String? ville;
+  final bool peutModifier;
+  final List<String> photos;
+
+  BienPro({
+    required this.id,
+    required this.reference,
+    required this.titre,
+    required this.statut,
+    required this.mode,
+    this.ville,
+    required this.peutModifier,
+    required this.photos,
+  });
+
+  factory BienPro.fromJson(Map<String, dynamic> j, String Function(String) adresse) => BienPro(
+        id: _int(j['id'])!,
+        reference: j['reference'] ?? '',
+        titre: j['titre'] ?? '',
+        statut: j['statut'] ?? '',
+        mode: j['mode'] ?? '',
+        ville: j['ville'],
+        peutModifier: j['peut_modifier'] == true,
+        photos: ((j['medias'] as List?) ?? const [])
+            .where((m) => m['type'] == 'photo')
+            .map((m) => adresse((m['url'] ?? '').toString()))
+            .toList(),
+      );
+}

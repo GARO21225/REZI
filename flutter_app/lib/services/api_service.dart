@@ -6,6 +6,23 @@ import '../models/residence.dart';
 import '../models/extra_models.dart';
 import '../models/pro_models.dart';
 
+/// Adresse complète d'un fichier servi par l'API (« /uploads/photos/x.jpg » →
+/// « http://serveur:8081/uploads/photos/x.jpg »). Indispensable dans l'app installée
+/// (Android / iOS), qui n'a pas d'origine de page pour résoudre un chemin relatif.
+String urlAbsolue(String url) {
+  if (url.isEmpty || url.startsWith('http://') || url.startsWith('https://')) return url;
+  final base = Uri.tryParse(ApiService.baseUrl);
+  if (base == null || !base.hasScheme) return url; // API sur la même origine (Flutter web)
+  final chemin = Uri.parse(url.startsWith('/') ? url : '/$url');
+  return Uri(
+          scheme: base.scheme,
+          host: base.host,
+          port: base.hasPort ? base.port : null,
+          path: chemin.path,
+          query: chemin.hasQuery ? chemin.query : null)
+      .toString();
+}
+
 /// Client HTTP vers le backend FastAPI existant (docker-compose: rezi_backend).
 /// En prod (Hetzner), l'API tourne derrière le même nginx que le site, port 8081.
 /// Ajuste [baseUrl] selon l'environnement (--dart-define=API_BASE_URL=...).
@@ -294,7 +311,9 @@ class ApiService {
     if (res.statusCode != 200 && res.statusCode != 201) {
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       final detail = data['detail'];
-      throw Exception(detail is String ? detail : (detail is List && detail.isNotEmpty ? detail.first['msg'] : 'Réservation refusée'));
+      throw Exception(detail is String
+          ? detail
+          : (detail is List && detail.isNotEmpty ? detail.first['msg'] : 'Réservation refusée'));
     }
     return Reservation.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
   }
@@ -343,7 +362,8 @@ class ApiService {
     final res = await http.post(
       Uri.parse('$baseUrl/paiements/initier'),
       headers: _headers(await _token),
-      body: jsonEncode({'reservation_id': int.parse(reservationId), 'operateur': operateur, 'numero_telephone': numero}),
+      body:
+          jsonEncode({'reservation_id': int.parse(reservationId), 'operateur': operateur, 'numero_telephone': numero}),
     );
     final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (res.statusCode != 200) {
@@ -395,16 +415,19 @@ class ApiService {
     if (res.statusCode != 200) return [];
     final data = jsonDecode(utf8.decode(res.bodyBytes));
     final features = (data['features'] as List?) ?? [];
-    return features.map((f) {
-      final props = f['properties'] as Map<String, dynamic>;
-      final coords = (f['geometry']['coordinates'] as List);
-      return {
-        'nom': props['name'] ?? props['street'] ?? '',
-        'ville': props['city'] ?? '',
-        'longitude': coords[0],
-        'latitude': coords[1],
-      };
-    }).toList().cast<Map<String, dynamic>>();
+    return features
+        .map((f) {
+          final props = f['properties'] as Map<String, dynamic>;
+          final coords = (f['geometry']['coordinates'] as List);
+          return {
+            'nom': props['name'] ?? props['street'] ?? '',
+            'ville': props['city'] ?? '',
+            'longitude': coords[0],
+            'latitude': coords[1],
+          };
+        })
+        .toList()
+        .cast<Map<String, dynamic>>();
   }
 
   // ── Notifications push ──
@@ -439,7 +462,8 @@ class ApiService {
       try {
         final d = jsonDecode(texte)['detail'];
         if (d is String) message = d;
-        if (d is List && d.isNotEmpty) message = (d.first['msg'] ?? message).toString().replaceFirst('Value error, ', '');
+        if (d is List && d.isNotEmpty)
+          message = (d.first['msg'] ?? message).toString().replaceFirst('Value error, ', '');
       } catch (_) {}
       throw Exception(message);
     }
@@ -458,11 +482,22 @@ class ApiService {
           .toList();
 
   /// Prospect saisi sur le terrain : crée la fiche client puis le prospect.
-  Future<Prospect> nouveauProspect(int orgId, {required String nom, String? prenom, String? telephone,
-      String? email, String? source, String? message, bool consentement = false}) async {
+  Future<Prospect> nouveauProspect(int orgId,
+      {required String nom,
+      String? prenom,
+      String? telephone,
+      String? email,
+      String? source,
+      String? message,
+      bool consentement = false}) async {
     final client = await _json('POST', '/crm/$orgId/clients', corps: {
-      'types': ['prospect'], 'nom': nom, 'prenom': prenom, 'telephone': telephone, 'email': email,
-      'source': source, 'consentement_contact': consentement,
+      'types': ['prospect'],
+      'nom': nom,
+      'prenom': prenom,
+      'telephone': telephone,
+      'email': email,
+      'source': source,
+      'consentement_contact': consentement,
     });
     return Prospect.fromJson(await _json('POST', '/crm/$orgId/leads',
         corps: {'client_id': client['id'], 'source': source, 'message': message}));
@@ -488,13 +523,42 @@ class ApiService {
       _json('POST', '/crm/$orgId/rendez-vous/$rdvId/compte-rendu',
           corps: {'statut': statut, 'compte_rendu': texte, 'interet_client': interet});
 
+  Future<List<BienPro>> biensGeres(int orgId) async => ((await _json(
+        'GET',
+        '/biens/',
+        query: {'mes_biens': 'true', 'organisation_id': '$orgId', 'limit': '200'},
+      )) as List)
+          .map((e) => BienPro.fromJson(e as Map<String, dynamic>, urlAbsolue))
+          .toList();
+
+  Future<BienPro> bienPro(int id) async =>
+      BienPro.fromJson((await _json('GET', '/biens/$id')) as Map<String, dynamic>, urlAbsolue);
+
+  /// Photo prise sur le terrain, envoyée telle quelle (octets : fonctionne aussi sur Flutter web).
+  Future<void> ajouterPhotoBien(int bienId, Uint8List octets, String nomFichier, {String? piece}) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/biens/$bienId/medias'))
+      ..headers.addAll({if (await _token != null) 'Authorization': 'Bearer ${await _token}'})
+      ..fields['type'] = 'photo';
+    if (piece != null) req.fields['piece'] = piece;
+    req.files.add(http.MultipartFile.fromBytes('fichier', octets, filename: nomFichier));
+    final res = await http.Response.fromStream(await req.send());
+    if (res.statusCode >= 400) {
+      String message = 'Envoi impossible (${res.statusCode})';
+      try {
+        final d = jsonDecode(utf8.decode(res.bodyBytes))['detail'];
+        if (d is String) message = d;
+      } catch (_) {}
+      throw Exception(message);
+    }
+  }
+
   Future<List<DossierResume>> mesDossiers() async =>
       ((await _json('GET', '/transactions/')) as List).map((e) => DossierResume.fromJson(e)).toList();
 
   Future<Dossier> dossier(int id) async => Dossier.fromJson(await _json('GET', '/transactions/$id'));
 
-  Future<Dossier> validerEtape(int id, String code, {String? commentaire}) async =>
-      Dossier.fromJson(await _json('POST', '/transactions/$id/etapes/$code/valider', corps: {'commentaire': commentaire}));
+  Future<Dossier> validerEtape(int id, String code, {String? commentaire}) async => Dossier.fromJson(
+      await _json('POST', '/transactions/$id/etapes/$code/valider', corps: {'commentaire': commentaire}));
 
   Future<List<MessageDossier>> messagesDossier(int id) async =>
       ((await _json('GET', '/transactions/$id/messages')) as List).map((e) => MessageDossier.fromJson(e)).toList();
@@ -508,4 +572,3 @@ class ApiService {
     return Uri.parse('${isSecure ? 'wss' : 'ws'}://$host/api/messages/ws/$userId?token=$token');
   }
 }
-
