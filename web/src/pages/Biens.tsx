@@ -1,3 +1,4 @@
+import { ArrowUpRight, LocateFixed, MoveRight, X } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, montant } from "../lib/api";
@@ -6,11 +7,12 @@ import { useApi } from "../lib/useApi";
 import { useEnvoi } from "../lib/useEnvoi";
 import { LIBELLES_MODE, LIBELLES_STATUT, prixPrincipal, type Bien } from "../lib/types";
 import { Badge, Bouton, Carte, classeCarteLien, Champ, Etat, classeSaisie, classesBouton } from "../components/ui";
+import { useDialogue } from "../components/Dialogue";
 import type { Scene } from "../components/Visite360";
 
 const Visite360 = lazy(() => import("../components/Visite360"));
 
-const tonStatut = (s: string) => (["disponible", "sous_mandat"].includes(s) ? "vert" : s === "brouillon" ? "gris" : ["vendu", "loue"].includes(s) ? "indigo" : "ambre");
+const tonStatut = (s: string) => (["disponible", "sous_mandat"].includes(s) ? "vert" : s === "brouillon" ? "gris" : ["vendu", "loue"].includes(s) ? "encre" : "ambre");
 
 export function ListeBiens() {
   const [q, setQ] = useState("");
@@ -25,19 +27,19 @@ export function ListeBiens() {
         </div>
       </div>
       <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0}>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="rezi-cascade grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {donnees?.map((b) => (
             <Link key={b.id} to={`/biens/${b.id}`} className={`${classeCarteLien} group overflow-hidden`}>
-              <div className="aspect-[16/10] bg-slate-100">
+              <div className="aspect-[16/10] bg-stone-100">
                 {b.medias[0] && <img src={b.medias.find((m) => m.type === "photo")?.url ?? ""} alt="" loading="lazy" className="h-full w-full object-cover" />}
               </div>
               <div className="space-y-2 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-500">{b.reference}</span>
+                  <span className="text-xs font-medium text-stone-500">{b.reference}</span>
                   <Badge ton={tonStatut(b.statut)}>{LIBELLES_STATUT[b.statut] ?? b.statut}</Badge>
                 </div>
-                <p className="line-clamp-1 font-semibold group-hover:text-indigo-700">{b.titre}</p>
-                <p className="text-sm text-slate-500">{LIBELLES_MODE[b.mode]} · {[b.quartier, b.ville].filter(Boolean).join(", ") || "—"}</p>
+                <p className="line-clamp-1 font-semibold group-hover:text-ambre-700">{b.titre}</p>
+                <p className="text-sm text-stone-500">{LIBELLES_MODE[b.mode]} · {[b.quartier, b.ville].filter(Boolean).join(", ") || "—"}</p>
                 <p className="font-semibold tabular-nums">{montant(prixPrincipal(b), b.devise)}{b.mode === "location" ? " / mois" : b.mode === "location_saisonniere" ? " / nuit" : ""}</p>
               </div>
             </Link>
@@ -89,7 +91,7 @@ export function NouveauBien() {
         <Champ libelle="Latitude"><input className={classeSaisie} inputMode="decimal" value={f.latitude} onChange={maj("latitude")} /></Champ>
         <Champ libelle="Longitude"><input className={classeSaisie} inputMode="decimal" value={f.longitude} onChange={maj("longitude")} /></Champ>
         <div className="md:col-span-2 flex flex-wrap items-center gap-4">
-          <Bouton type="button" variante="secondaire" onClick={geolocaliser}>⌖ Ma position actuelle (sur le terrain)</Bouton>
+          <Bouton type="button" variante="secondaire" onClick={geolocaliser}><LocateFixed size={16} aria-hidden /> Ma position actuelle (sur le terrain)</Bouton>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.luxe} onChange={maj("luxe")} /> Vitrine REZI Luxury 360</label>
         </div>
         <div className="md:col-span-2"><Champ libelle="Description"><textarea className={classeSaisie} rows={5} value={f.description} onChange={maj("description")} /></Champ></div>
@@ -103,6 +105,7 @@ export function NouveauBien() {
 export function DetailBien() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { confirmer } = useDialogue();
   const { donnees: b, erreur, chargement, recharger } = useApi<Bien>(`/biens/${id}`);
   const [message, setMessage] = useState<string | null>(null);
   const agir = async (f: () => Promise<unknown>, ok: string) => {
@@ -125,9 +128,9 @@ export function DetailBien() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-sm text-slate-500">{b.reference} · {LIBELLES_MODE[b.mode]} · {b.type_bien}</p>
+              <p className="text-sm text-stone-500">{b.reference} · {LIBELLES_MODE[b.mode]} · {b.type_bien}</p>
               <h1 className="text-2xl font-semibold">{b.titre}</h1>
-              <p className="mt-1 text-xl font-semibold tabular-nums text-indigo-700">{montant(prixPrincipal(b), b.devise)}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums text-ambre-700">{montant(prixPrincipal(b), b.devise)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge ton={tonStatut(b.statut)}>{LIBELLES_STATUT[b.statut]}</Badge>
@@ -138,36 +141,36 @@ export function DetailBien() {
                 </select>
               )}
               {b.peut_modifier && (
-                <label className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm">
+                <label className="flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 px-3 text-sm">
                   <input type="checkbox" checked={b.luxe} onChange={basculerLuxe} /> Vitrine Luxury 360
                 </label>
               )}
-              {b.luxe && <Link to={`/luxe/${b.id}`} className="rounded-xl bg-nuit-900 px-3 py-2 text-sm text-or-400">Voir la vitrine 360 ↗</Link>}
+              {b.luxe && <Link to={`/luxe/${b.id}`} className="rounded-xl bg-nuit-900 px-3 py-2 text-sm text-or-400"><span className="inline-flex items-center gap-1.5">Voir la vitrine 360 <ArrowUpRight size={15} aria-hidden /></span></Link>}
               {b.peut_modifier && (
                 <Bouton variante="secondaire" onClick={async () => {
-                  if (!confirm(`Retirer « ${b.titre} » ? Il n'apparaîtra plus dans les listes (rien n'est effacé : il reste dans l'historique).`)) return;
+                  if (!(await confirmer({ titre: "Retirer ce bien ?", danger: true, bouton: "Retirer", message: <>« {b.titre} » n'apparaîtra plus dans les listes. Rien n'est effacé : il reste dans l'historique.</> }))) return;
                   try { await api(`/biens/${b.id}`, { method: "DELETE" }); navigate("/biens"); } catch (e) { setMessage((e as Error).message); }
                 }}>Retirer ce bien</Bouton>
               )}
             </div>
           </div>
-          {message && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}
+          {message && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{message}</p>}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Carte titre="Médias" className="lg:col-span-2">
-              {b.medias.length === 0 ? <p className="text-sm text-slate-500">Aucun média.</p> : (
+              {b.medias.length === 0 ? <p className="text-sm text-stone-500">Aucun média.</p> : (
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                   {b.medias.map((m) => (
                     <div key={m.id} className="relative">
                       {m.type === "photo"
                         ? <img src={m.url} alt={m.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
-                        : <a href={m.url} target="_blank" rel="noopener noreferrer" className="grid aspect-[4/3] place-items-center rounded-xl bg-slate-100 p-2 text-center text-sm">
-                            {LIBELLES_MEDIA[m.type] ?? m.type}{m.titre ? <span className="block text-xs text-slate-500">{m.titre}</span> : null}
+                        : <a href={m.url} target="_blank" rel="noopener noreferrer" className="grid aspect-[4/3] place-items-center rounded-xl bg-stone-100 p-2 text-center text-sm">
+                            {LIBELLES_MEDIA[m.type] ?? m.type}{m.titre ? <span className="block text-xs text-stone-500">{m.titre}</span> : null}
                           </a>}
-                      {m.piece && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/75 px-2 py-0.5 text-xs text-white">{m.piece}</span>}
+                      {m.piece && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-stone-900/75 px-2 py-0.5 text-xs text-white">{m.piece}</span>}
                       {b.peut_modifier && (
                         <button aria-label={`Retirer ${LIBELLES_MEDIA[m.type] ?? "ce média"}${m.piece ? ` (${m.piece})` : ""}`}
                           className="absolute right-1.5 top-1.5 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-rose-700 shadow"
-                          onClick={() => confirm("Retirer ce média ?") && agir(() => api(`/biens/${b.id}/medias/${m.id}`, { method: "DELETE" }), "Média retiré")}>✕</button>
+                          onClick={async () => (await confirmer({ titre: "Retirer ce média ?", danger: true, bouton: "Retirer" })) && agir(() => api(`/biens/${b.id}/medias/${m.id}`, { method: "DELETE" }), "Média retiré")}><X size={16} aria-hidden /></button>
                       )}
                     </div>
                   ))}
@@ -182,13 +185,13 @@ export function DetailBien() {
             )}
             <Carte titre="Caractéristiques">
               <dl className="grid grid-cols-2 gap-y-2 text-sm">
-                <dt className="text-slate-500">Chambres</dt><dd>{b.nb_chambres ?? "—"}</dd>
-                <dt className="text-slate-500">Pièces</dt><dd>{b.nb_pieces ?? "—"}</dd>
-                <dt className="text-slate-500">Surface bâtie</dt><dd>{b.surface_batie_m2 ? `${b.surface_batie_m2} m²` : "—"}</dd>
-                <dt className="text-slate-500">Terrain</dt><dd>{b.surface_terrain_m2 ? `${b.surface_terrain_m2} m²` : "—"}</dd>
-                <dt className="text-slate-500">Localisation</dt><dd>{[b.quartier, b.commune, b.ville].filter(Boolean).join(", ") || "—"}</dd>
+                <dt className="text-stone-500">Chambres</dt><dd>{b.nb_chambres ?? "—"}</dd>
+                <dt className="text-stone-500">Pièces</dt><dd>{b.nb_pieces ?? "—"}</dd>
+                <dt className="text-stone-500">Surface bâtie</dt><dd>{b.surface_batie_m2 ? `${b.surface_batie_m2} m²` : "—"}</dd>
+                <dt className="text-stone-500">Terrain</dt><dd>{b.surface_terrain_m2 ? `${b.surface_terrain_m2} m²` : "—"}</dd>
+                <dt className="text-stone-500">Localisation</dt><dd>{[b.quartier, b.commune, b.ville].filter(Boolean).join(", ") || "—"}</dd>
               </dl>
-              {b.description && <p className="mt-4 whitespace-pre-line text-sm text-slate-700">{b.description}</p>}
+              {b.description && <p className="mt-4 whitespace-pre-line text-sm text-stone-700">{b.description}</p>}
             </Carte>
           </div>
         </div>
@@ -236,15 +239,15 @@ function AjoutMedia({ bienId, pieces, onAjout, onErreur }: { bienId: number; pie
     finally { setEnvoi(false); }
   };
   return (
-    <form onSubmit={envoyer} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+    <form onSubmit={envoyer} className="mt-4 space-y-3 border-t border-stone-100 pt-4">
       <p className="text-sm font-medium">Ajouter un média</p>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type de média">
         {Object.entries(LIBELLES_MEDIA).map(([k, v]) => (
           <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => { setType(k); setFichier(null); setUrl(""); }}
-            className={`min-h-11 rounded-xl border px-3 text-sm ${type === k ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-300"}`}>{v}</button>
+            className={`min-h-11 rounded-xl border px-3 text-sm ${type === k ? "border-ambre-500 bg-ambre-50 text-ambre-700" : "border-stone-300"}`}>{v}</button>
         ))}
       </div>
-      <p className="text-xs text-slate-500">{info.aide}</p>
+      <p className="text-xs text-stone-500">{info.aide}</p>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {info.accept && (
           <Champ libelle="Fichier">
@@ -289,7 +292,7 @@ function EditeurPassages({ bienId, scenes, onMaj, onErreur }: {
   };
   return (
     <Carte titre="Visite à plusieurs pièces : passages" className="lg:col-span-3">
-      <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-slate-600">
+      <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-stone-600">
         <li>Choisissez la pièce affichée avec les boutons sous la visite.</li>
         <li>Choisissez la pièce de destination ci-dessous.</li>
         <li>Cliquez dans l'image à l'endroit du passage (porte, couloir) : une flèche y est placée.</li>
@@ -301,7 +304,7 @@ function EditeurPassages({ bienId, scenes, onMaj, onErreur }: {
             {scenes.filter((s) => s.id !== scene.id).map((s) => <option key={s.id} value={s.id}>{nom(s.id)}</option>)}
           </select>
         </Champ>
-        {cible !== "" && <p className="pb-2 text-sm font-medium text-indigo-700">Cliquez maintenant dans l'image.</p>}
+        {cible !== "" && <p className="pb-2 text-sm font-medium text-ambre-700">Cliquez maintenant dans l'image.</p>}
       </div>
       <div className={cible !== "" ? "cursor-crosshair" : ""}>
         <Suspense fallback={<p className="text-sm">Chargement…</p>}>
@@ -311,10 +314,10 @@ function EditeurPassages({ bienId, scenes, onMaj, onErreur }: {
       {(scene.liens ?? []).length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2">
           {(scene.liens ?? []).map((l, i) => (
-            <li key={i} className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-sm">
-              → {l.texte || nom(l.vers)}
+            <li key={i} className="flex items-center gap-1 rounded-full bg-stone-100 py-1 pl-3 pr-1 text-sm">
+              <MoveRight size={14} aria-hidden /> {l.texte || nom(l.vers)}
               <button aria-label={`Retirer le passage vers ${l.texte || nom(l.vers)}`} className="grid h-8 w-8 place-items-center rounded-full text-rose-700 hover:bg-white"
-                onClick={() => enregistrer((scene.liens ?? []).filter((_, j) => j !== i), "Passage retiré")}>✕</button>
+                onClick={() => enregistrer((scene.liens ?? []).filter((_, j) => j !== i), "Passage retiré")}><X size={15} aria-hidden /></button>
             </li>
           ))}
         </ul>

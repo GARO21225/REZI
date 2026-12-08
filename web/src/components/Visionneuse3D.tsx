@@ -45,7 +45,7 @@ export default function Visionneuse3D({ url, fond = "#f1f5f9" }: { url: string; 
 
   return (
     <div className="relative h-full min-h-72 w-full overflow-hidden rounded-2xl" ref={conteneur}>
-      {etat !== "pret" && <p className="absolute inset-0 grid place-items-center text-sm text-slate-500">{etat === "erreur" ? "Modèle 3D indisponible" : "Chargement du modèle 3D…"}</p>}
+      {etat !== "pret" && <p className="absolute inset-0 grid place-items-center text-sm text-stone-500">{etat === "erreur" ? "Modèle 3D indisponible" : "Chargement du modèle 3D…"}</p>}
     </div>
   );
 }

@@ -9,7 +9,7 @@ export function PageCarte() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Carte</h1>
-        <p className="text-sm text-slate-500">Biens publiés et couches de zones importées (avec leur source).</p>
+        <p className="text-sm text-stone-500">Biens publiés et couches de zones importées (avec leur source).</p>
       </div>
       <Etat erreur={biens.erreur}>
         <CarteBiens biens={biens.donnees ?? undefined} zones={zones.donnees ?? undefined} />

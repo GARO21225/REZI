@@ -57,5 +57,5 @@ export default function CarteBiens({ biens, zones, centre = [-4.0083, 5.36], zoo
     if (m?.isStyleLoaded()) maj(); else m?.once("load", maj);
   }, [biens, zones]);
 
-  return <div ref={el} style={{ height: hauteur }} className="w-full overflow-hidden rounded-2xl border border-slate-200" />;
+  return <div ref={el} style={{ height: hauteur }} className="w-full overflow-hidden rounded-2xl border border-stone-200" />;
 }

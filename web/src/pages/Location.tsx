@@ -6,6 +6,7 @@ import { useApi } from "../lib/useApi";
 import { useEnvoi } from "../lib/useEnvoi";
 import type { Bien } from "../lib/types";
 import { Badge, Bouton, Carte, classeCarteLien, Champ, Etat, Indicateur, classeSaisie } from "../components/ui";
+import { useDialogue } from "../components/Dialogue";
 
 interface BailResume {
   id: number; reference: string; bien_id: number; bien_titre?: string; locataire_nom: string; loyer_mensuel: number;
@@ -59,14 +60,14 @@ export function Locations() {
       {tdb.donnees?.avertissement && <p className="text-sm text-amber-700">{tdb.donnees.avertissement}</p>}
       {creation && <NouveauBail organisationId={organisation?.id} onCree={() => { setCreation(false); liste.recharger(); tdb.recharger(); }} />}
       <Etat chargement={liste.chargement} erreur={liste.erreur} vide={liste.donnees?.length === 0}>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="rezi-cascade grid grid-cols-1 gap-3 md:grid-cols-2">
           {liste.donnees?.map((b) => (
             <Link key={b.id} to={`/locations/${b.id}`} className={`${classeCarteLien} p-4`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold">{b.bien_titre ?? `Bien ${b.bien_id}`}</span>
-                <Badge ton={b.statut === "actif" ? "indigo" : "gris"}>{b.statut}</Badge>
+                <Badge ton={b.statut === "actif" ? "encre" : "gris"}>{b.statut}</Badge>
               </div>
-              <p className="mt-1 text-sm text-slate-500">{b.reference} · {b.locataire_nom}</p>
+              <p className="mt-1 text-sm text-stone-500">{b.reference} · {b.locataire_nom}</p>
               <p className="mt-2 text-sm tabular-nums">{montant(b.loyer_mensuel + b.charges_mensuelles, b.devise)} / mois</p>
               {b.impaye > 0 && (
                 <p className="mt-1 text-sm font-medium text-rose-700">
@@ -161,11 +162,14 @@ export function DetailBail() {
       recharger();
     } catch (err) { setMessage({ ok: false, texte: (err as Error).message }); } });
   };
+  const { saisir } = useDialogue();
   const resilier = async () => {
-    const date_fin = prompt("Date de fin du bail (AAAA-MM-JJ) :");
-    if (!date_fin) return;
-    const motif = prompt("Motif de la résiliation :");
-    if (!motif) return;
+    const v = await saisir({ titre: "Résilier le bail", danger: true, bouton: "Résilier",
+      message: "Les échéances déjà émises restent dues ; aucune nouvelle échéance après la date de fin.",
+      champs: [{ nom: "date_fin", libelle: "Date de fin", type: "date", requis: true },
+               { nom: "motif", libelle: "Motif", type: "textarea", requis: true }] });
+    if (!v) return;
+    const { date_fin, motif } = v;
     try { await api(`/location/baux/${id}/resilier`, { method: "POST", json: { date_fin, motif } }); recharger(); }
     catch (err) { setMessage({ ok: false, texte: (err as Error).message }); }
   };
@@ -177,12 +181,12 @@ export function DetailBail() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-sm text-slate-500">{b.reference} · {b.bien?.reference}</p>
+              <p className="text-sm text-stone-500">{b.reference} · {b.bien?.reference}</p>
               <h1 className="text-2xl font-semibold">{b.bien?.titre}</h1>
-              <p className="text-sm text-slate-500">{[b.bien?.adresse, b.bien?.ville].filter(Boolean).join(", ")}</p>
+              <p className="text-sm text-stone-500">{[b.bien?.adresse, b.bien?.ville].filter(Boolean).join(", ")}</p>
             </div>
             <div className="text-right">
-              <Badge ton={b.statut === "actif" ? "indigo" : "gris"}>{b.statut}</Badge>
+              <Badge ton={b.statut === "actif" ? "encre" : "gris"}>{b.statut}</Badge>
               {b.je_gere && b.statut === "actif" && <div className="mt-2"><Bouton variante="danger" onClick={resilier}>Résilier</Bouton></div>}
             </div>
           </div>
@@ -195,34 +199,34 @@ export function DetailBail() {
           </div>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <Carte titre="Échéancier" className="lg:col-span-2">
-              <ul className="divide-y divide-slate-100 sm:hidden">
+              <ul className="divide-y divide-stone-100 sm:hidden">
                 {b.echeances.map((e) => (
                   <li key={e.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                     <div className="min-w-0">
                       <p className="font-medium capitalize">{mois(e.periode)}{e.debut.slice(8) !== "01" ? " (prorata)" : ""}</p>
-                      <p className="text-slate-500 tabular-nums">
+                      <p className="text-stone-500 tabular-nums">
                         {montant(e.montant_du, b.devise)}{e.reste > 0 && e.montant_paye > 0 ? ` · reste ${montant(e.reste, b.devise)}` : ""} · avant le {dateFr(e.date_limite)}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <Badge ton={TON_ECHEANCE[e.statut as keyof typeof TON_ECHEANCE] ?? "gris"}>{LIBELLE_ECHEANCE[e.statut] ?? e.statut}</Badge>
-                      {e.quittance_numero && <button className="min-h-11 px-1 text-indigo-700 underline" onClick={() => quittance(e)}>Quittance</button>}
+                      {e.quittance_numero && <button className="min-h-11 px-1 text-ambre-700 underline" onClick={() => quittance(e)}>Quittance</button>}
                     </div>
                   </li>
                 ))}
               </ul>
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full text-sm">
-                  <thead><tr className="text-left text-slate-500"><th className="py-2">Période</th><th>Limite</th><th className="text-right">Dû</th><th className="text-right">Payé</th><th>Statut</th><th /></tr></thead>
+                  <thead><tr className="text-left text-stone-500"><th className="py-2">Période</th><th>Limite</th><th className="text-right">Dû</th><th className="text-right">Payé</th><th>Statut</th><th /></tr></thead>
                   <tbody>
                     {b.echeances.map((e) => (
-                      <tr key={e.id} className="border-t border-slate-100">
+                      <tr key={e.id} className="border-t border-stone-100">
                         <td className="py-2 capitalize">{mois(e.periode)}{e.debut.slice(8) !== "01" ? " (prorata)" : ""}</td>
                         <td>{dateFr(e.date_limite)}</td>
                         <td className="text-right tabular-nums">{montant(e.montant_du, b.devise)}</td>
                         <td className="text-right tabular-nums">{montant(e.montant_paye, b.devise)}</td>
                         <td><Badge ton={TON_ECHEANCE[e.statut as keyof typeof TON_ECHEANCE] ?? "gris"}>{LIBELLE_ECHEANCE[e.statut] ?? e.statut}</Badge></td>
-                        <td className="text-right">{e.quittance_numero && <button className="text-indigo-700 underline" onClick={() => quittance(e)}>Quittance</button>}</td>
+                        <td className="text-right">{e.quittance_numero && <button className="text-ambre-700 underline" onClick={() => quittance(e)}>Quittance</button>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -242,19 +246,19 @@ export function DetailBail() {
                     </Champ>
                     <Champ libelle="Référence (n° de transaction, de chèque…)"><input className={classeSaisie} value={p.reference} onChange={(e) => setP({ ...p, reference: e.target.value })} /></Champ>
                     <Bouton type="submit" disabled={paiement.envoi}>{paiement.envoi ? "Enregistrement…" : "Enregistrer"}</Bouton>
-                    <p className="text-xs text-slate-500">Imputé aux échéances les plus anciennes. Une échéance soldée reçoit sa quittance.</p>
+                    <p className="text-xs text-stone-500">Imputé aux échéances les plus anciennes. Une échéance soldée reçoit sa quittance.</p>
                   </form>
                 </Carte>
               )}
               <Carte titre="Bail">
                 <dl className="space-y-1 text-sm">
-                  <div><dt className="inline text-slate-500">Bailleur : </dt><dd className="inline">{b.bailleur_nom}</dd></div>
-                  <div><dt className="inline text-slate-500">Locataire : </dt><dd className="inline">{b.locataire_nom}{b.locataire_telephone ? ` · ${b.locataire_telephone}` : ""}</dd></div>
-                  <div><dt className="inline text-slate-500">Début : </dt><dd className="inline">{dateFr(b.date_debut)}</dd></div>
-                  <div><dt className="inline text-slate-500">Fin : </dt><dd className="inline">{b.date_fin ? dateFr(b.date_fin) : "indéterminée"}</dd></div>
-                  <div><dt className="inline text-slate-500">Paiement avant le : </dt><dd className="inline">{b.jour_echeance} du mois</dd></div>
-                  {b.depot_garantie != null && <div><dt className="inline text-slate-500">Dépôt de garantie : </dt><dd className="inline">{montant(b.depot_garantie, b.devise)}</dd></div>}
-                  {b.motif_resiliation && <div><dt className="inline text-slate-500">Résiliation : </dt><dd className="inline">{b.motif_resiliation}</dd></div>}
+                  <div><dt className="inline text-stone-500">Bailleur : </dt><dd className="inline">{b.bailleur_nom}</dd></div>
+                  <div><dt className="inline text-stone-500">Locataire : </dt><dd className="inline">{b.locataire_nom}{b.locataire_telephone ? ` · ${b.locataire_telephone}` : ""}</dd></div>
+                  <div><dt className="inline text-stone-500">Début : </dt><dd className="inline">{dateFr(b.date_debut)}</dd></div>
+                  <div><dt className="inline text-stone-500">Fin : </dt><dd className="inline">{b.date_fin ? dateFr(b.date_fin) : "indéterminée"}</dd></div>
+                  <div><dt className="inline text-stone-500">Paiement avant le : </dt><dd className="inline">{b.jour_echeance} du mois</dd></div>
+                  {b.depot_garantie != null && <div><dt className="inline text-stone-500">Dépôt de garantie : </dt><dd className="inline">{montant(b.depot_garantie, b.devise)}</dd></div>}
+                  {b.motif_resiliation && <div><dt className="inline text-stone-500">Résiliation : </dt><dd className="inline">{b.motif_resiliation}</dd></div>}
                 </dl>
               </Carte>
             </div>

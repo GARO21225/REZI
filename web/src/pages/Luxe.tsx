@@ -1,3 +1,4 @@
+import { ArrowUpRight, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 // Police de titrage de la vitrine (OFL-1.1), chargée seulement avec cette page
 import "@fontsource/cormorant-garamond/latin-400.css";
@@ -101,7 +102,7 @@ export function Luxe() {
         {plans.length > 0 && (
           <section>
             <h2 className="mb-6 font-serif text-3xl text-white">Plans</h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{plans.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-white/10 p-6 hover:border-or-400">{p.titre ?? "Plan"} ↗</a>)}</div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{plans.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-white/10 p-6 hover:border-or-400">{p.titre ?? "Plan"} <ArrowUpRight size={14} className="inline" aria-hidden /></a>)}</div>
           </section>
         )}
 
@@ -130,7 +131,7 @@ export function Luxe() {
           onClick={() => setPhoto(null)}>
           <img src={photo} alt="" className="max-h-full max-w-full object-contain" />
           <button autoFocus onClick={() => setPhoto(null)} aria-label="Fermer"
-            className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full border border-white/20 text-xl text-white transition-[background-color,scale] duration-150 ease-[var(--ease-out)] hover:bg-white/10 active:scale-95">✕</button>
+            className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full border border-white/20 text-white transition-[background-color,scale] duration-150 ease-[var(--ease-out)] hover:bg-white/10 active:scale-95"><X size={20} aria-hidden /></button>
         </div>
       )}
     </div>

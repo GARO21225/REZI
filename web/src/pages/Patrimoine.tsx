@@ -26,7 +26,7 @@ export function Patrimoine() {
         <Champ libelle="N° du bâtiment"><input className={`${classeSaisie} w-32`} inputMode="numeric" value={id}
           onChange={(e) => { setId(e.target.value); localStorage.setItem("rezi_batiment", e.target.value); }} /></Champ>
       </div>
-      {!id ? <p className="text-sm text-slate-500">Indiquez le numéro d'un bâtiment que vous gérez.</p> : (
+      {!id ? <p className="text-sm text-stone-500">Indiquez le numéro d'un bâtiment que vous gérez.</p> : (
         <Etat chargement={chargement} erreur={erreur}>
           {j && (
             <>
@@ -39,11 +39,11 @@ export function Patrimoine() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <Carte titre={`Modèle 3D — ${j.nom}`}>
                   {j.modele_3d_url ? <div className="h-96"><Suspense fallback={<p className="text-sm">Chargement…</p>}><Visionneuse3D url={j.modele_3d_url} /></Suspense></div>
-                    : <p className="text-sm text-slate-500">Aucun modèle 3D fourni pour ce bâtiment (format GLB/glTF, issu d'un relevé ou d'une maquette).</p>}
+                    : <p className="text-sm text-stone-500">Aucun modèle 3D fourni pour ce bâtiment (format GLB/glTF, issu d'un relevé ou d'une maquette).</p>}
                 </Carte>
                 <Carte titre="Interventions en cours">
-                  {j.interventions_en_cours.length === 0 ? <p className="text-sm text-slate-500">Aucune.</p> :
-                    <ul className="divide-y divide-slate-100 text-sm">{j.interventions_en_cours.map((i) => (
+                  {j.interventions_en_cours.length === 0 ? <p className="text-sm text-stone-500">Aucune.</p> :
+                    <ul className="divide-y divide-stone-100 text-sm">{j.interventions_en_cours.map((i) => (
                       <li key={i.id} className="flex justify-between py-2"><span>{i.titre}</span><span className="flex gap-1"><Badge ton={i.priorite === "urgente" ? "rouge" : "ambre"}>{i.priorite}</Badge><Badge>{i.statut}</Badge></span></li>))}</ul>}
                 </Carte>
               </div>
@@ -54,7 +54,7 @@ export function Patrimoine() {
                     const nom = type === "lot" ? `Lot ${j.lots.find((l) => String(l.id) === idLieu)?.reference ?? idLieu}`
                       : type === "niveau" ? `Niveau ${j.niveaux.find((n) => String(n.id) === idLieu)?.numero ?? idLieu}` : "Parties communes";
                     return (
-                      <div key={lieu} className="rounded-xl border border-slate-200 p-3">
+                      <div key={lieu} className="rounded-xl border border-stone-200 p-3">
                         <p className="mb-2 text-sm font-semibold">{nom}</p>
                         <ul className="space-y-1 text-sm">{eqs.map((e) => <li key={e.id} className="flex justify-between gap-2"><span>{e.nom}</span><Badge ton={tonEtat(e.etat)}>{e.etat.replace("_", " ")}</Badge></li>)}</ul>
                       </div>

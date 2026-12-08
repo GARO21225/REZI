@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { DialogueProvider } from "./components/Dialogue";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { FournisseurAuth, useAuth } from "./lib/auth";
 import { Layout } from "./components/Layout";
@@ -21,7 +22,7 @@ const Luxe = lazy(() => import("./pages/Luxe").then((m) => ({ default: m.Luxe })
 
 function EspacePro() {
   const { utilisateur, chargement } = useAuth();
-  if (chargement) return <p className="p-8 text-sm text-slate-500">Chargement…</p>;
+  if (chargement) return <p className="p-8 text-sm text-stone-500">Chargement…</p>;
   if (!utilisateur) return <Connexion />;
   return <Layout />;
 }
@@ -29,8 +30,9 @@ function EspacePro() {
 export default function App() {
   return (
     <FournisseurAuth>
+      <DialogueProvider>
       <BrowserRouter basename="/pro">
-        <Suspense fallback={<p className="p-8 text-sm text-slate-500">Chargement…</p>}>
+        <Suspense fallback={<p className="p-8 text-sm text-stone-500">Chargement…</p>}>
           <Routes>
             <Route path="/luxe/:id" element={<Luxe />} />
             <Route element={<EspacePro />}>
@@ -51,6 +53,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </BrowserRouter>
+      </DialogueProvider>
     </FournisseurAuth>
   );
 }

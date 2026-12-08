@@ -20,7 +20,7 @@ export function TableauDeBord() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Tableau de bord</h1>
-        <p className="text-sm text-slate-500">{organisation.nom} — indicateurs calculés sur vos données réelles</p>
+        <p className="text-sm text-stone-500">{organisation.nom} — indicateurs calculés sur vos données réelles</p>
       </div>
       <Etat chargement={chargement} erreur={erreur}>
         {donnees && (
@@ -38,16 +38,16 @@ export function TableauDeBord() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <Carte titre="Chiffre d'affaires" className="lg:col-span-1">
                 <p className="text-3xl font-semibold tabular-nums">{montant(donnees.chiffre_affaires_commissions)}</p>
-                <p className="mt-1 text-sm text-slate-500">commissions · volume d'affaires {montant(donnees.volume_affaires)}</p>
+                <p className="mt-1 text-sm text-stone-500">commissions · volume d'affaires {montant(donnees.volume_affaires)}</p>
                 {donnees.relances_en_retard > 0 && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{donnees.relances_en_retard} relance(s) en retard</p>}
               </Carte>
               <Carte titre="Performance des agents" className="lg:col-span-2">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="text-left text-xs uppercase text-slate-500">
+                    <thead className="text-left text-xs uppercase text-stone-500">
                       <tr><th className="py-2">Agent</th><th>Prospects</th><th>Visites</th><th>Affaires</th><th className="text-right">Commissions</th></tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-stone-100">
                       {donnees.agents.map((a) => (
                         <tr key={a.user_id}><td className="py-2 font-medium">{a.nom}</td><td>{a.leads}</td><td>{a.visites_realisees}</td>
                           <td>{a.affaires_gagnees}</td><td className="text-right tabular-nums">{montant(a.commissions)}</td></tr>
@@ -78,7 +78,7 @@ function CreerOrganisation() {
   };
   return (
     <Carte titre="Créer votre organisation" className="mx-auto max-w-lg">
-      <p className="mb-4 text-sm text-slate-600">Agence, promoteur, syndic, étude notariale… Vous pourrez ensuite inviter vos agents.</p>
+      <p className="mb-4 text-sm text-stone-600">Agence, promoteur, syndic, étude notariale… Vous pourrez ensuite inviter vos agents.</p>
       <form onSubmit={creer} className="space-y-3">
         <Champ libelle="Nom"><input className={classeSaisie} required minLength={2} value={nom} onChange={(e) => setNom(e.target.value)} /></Champ>
         <Champ libelle="Type">
