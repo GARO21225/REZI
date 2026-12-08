@@ -76,10 +76,12 @@ app.include_router(devises.router, prefix="/api/devises", tags=["Devises"])
 from modules.organisations.routes import router as organisations_router  # noqa: E402
 from modules.biens.routes import router as biens_router  # noqa: E402
 from modules.crm.routes import router as crm_router  # noqa: E402
+from modules.transactions.routes import router as transactions_router  # noqa: E402
 
 app.include_router(organisations_router, prefix="/api/organisations", tags=["Organisations"])
 app.include_router(biens_router, prefix="/api/biens", tags=["Biens"])
 app.include_router(crm_router, prefix="/api/crm", tags=["CRM"])
+app.include_router(transactions_router, prefix="/api/transactions", tags=["Transactions"])
 
 
 @app.get("/")

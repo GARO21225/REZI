@@ -21,6 +21,7 @@ from models import user, residence, reservation, paiement, message, verification
 from modules.organisations import models as _m_org  # noqa: F401,E402
 from modules.biens import models as _m_biens  # noqa: F401
 from modules.crm import models as _m_crm  # noqa: F401,E402
+from modules.transactions import models as _m_tx  # noqa: F401,E402
 
 config.set_main_option('sqlalchemy.url', settings.DATABASE_URL.replace('%', '%%'))
 

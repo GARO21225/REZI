@@ -19,6 +19,11 @@ backend/
     crm/               clients, prospects (leads), opportunités (pipeline), interactions,
                        rendez-vous et visites (comptes rendus), relances, tableau de bord,
                        formulaire public « contacter / visiter » sur un bien
+    transactions/      offres et contre-offres (négociation) ; dossiers de transaction (TX-AAAA-NNNNNN) :
+                       participants et rôles (acheteur, vendeur, agence, notaire, géomètre, expert,
+                       banque, observateur), déroulé d'étapes configurable (13 étapes par défaut),
+                       chaque étape validée par le rôle responsable avec ses documents requis,
+                       documents privés visibles par rôle, tâches, fil de discussion, historique
   alembic/versions/  migrations (seule façon de modifier le schéma ; toutes additives)
   tests/             pytest sur PostgreSQL/PostGIS réel
 ```
