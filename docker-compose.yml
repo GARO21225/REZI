@@ -162,6 +162,8 @@ services:
       - ./manifest.json:/usr/share/nginx/legacy/manifest.json:ro
       - ./sw.js:/usr/share/nginx/legacy/sw.js:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # Fond de carte auto-hébergé (rempli par scripts/fond-de-carte.sh, vide sinon)
+      - ./tuiles:/usr/share/nginx/tuiles:ro
     depends_on:
       - backend
       - flutter_app

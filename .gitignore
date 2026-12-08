@@ -7,3 +7,6 @@ serviceAccountKey.json
 *.dump
 backups/
 backend/uploads/
+# fond de carte téléchargé sur le serveur (scripts/fond-de-carte.sh)
+tuiles/*
+!tuiles/.gitkeep

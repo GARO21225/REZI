@@ -3982,9 +3982,50 @@ function useDemo(){
 }
 
 // ══ MAP ══
+/* ── Fond de carte AUTO-HÉBERGÉ ─────────────────────────────────────────────
+   Fichier Protomaps de la Côte d'Ivoire servi par notre serveur (/tuiles/), dessiné par
+   protomaps-leaflet (BSD) : aucune clé, aucun fournisseur, aucune limite d'usage.
+   Tant qu'il n'est pas installé (deploy/fond-de-carte.sh), on garde les tuiles CARTO d'avant. */
+const FOND_LOCAL = '/tuiles/cote-ivoire.pmtiles';
+const PROTOMAPS_LEAFLET = 'https://unpkg.com/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js';
+let _fondCouche = null, _fondTheme = null, _fondLocal = null;
+function fondLocalDisponible(){
+  if(_fondLocal) return _fondLocal;
+  _fondLocal = fetch(FOND_LOCAL, {method:'HEAD'})
+    .then(r => r.ok && !(r.headers.get('content-type')||'').includes('text/html'))
+    .then(ok => ok ? new Promise(res => {
+        if(window.protomapsL) return res(true);
+        const sc = document.createElement('script');
+        sc.src = PROTOMAPS_LEAFLET; sc.onload = () => res(!!window.protomapsL); sc.onerror = () => res(false);
+        document.head.appendChild(sc);
+      }) : false)
+    .catch(() => false);
+  return _fondLocal;
+}
+// vrai seulement une fois `map` créée (avant : variable pas encore déclarée → erreur)
+function carteCreee(){ try { return !!map; } catch(e){ return false; } }
+async function poserFondCarte(theme){
+  const sombre = theme !== 'light';
+  _fondTheme = sombre ? 'dark' : 'light';
+  const local = await fondLocalDisponible();
+  if(_fondTheme !== (sombre ? 'dark' : 'light')) return;   // un autre thème a été demandé entre-temps
+  const nouvelle = local
+    ? protomapsL.leafletLayer({url: FOND_LOCAL, flavor: _fondTheme, lang: 'fr', maxZoom: 19,
+        attribution: '© contributeurs OpenStreetMap · Protomaps'})
+    : L.tileLayer(sombre
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+        {subdomains:'abcd', maxZoom:19, keepBuffer:4});
+  nouvelle.addTo(map);
+  nouvelle.bringToBack?.();
+  if(_fondCouche) map.removeLayer(_fondCouche);
+  _fondCouche = nouvelle;
+}
+
 const map = L.map('map',{
   zoomControl:false,
   attributionControl:false,
+  maxZoom:19,               // fixé ici : le fond de carte arrive après (regroupement des marqueurs)
   preferCanvas:true,        // Canvas renderer = plus rapide que SVG
   renderer: L.canvas(),
   fadeAnimation:false,      // Désactiver le fade = chargement perçu plus rapide
@@ -3992,7 +4033,7 @@ const map = L.map('map',{
   updateWhenIdle:true,      // Charger les tuiles seulement quand la carte est immobile
   updateWhenZooming:false,  // Ne pas recharger pendant le zoom
 }).setView([5.354,-4.002],12);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(map);
+poserFondCarte(localStorage.getItem('rezi_theme') || 'dark');   // le thème exact est réappliqué par initTheme plus bas
 // Mettre à jour les stats à chaque déplacement / zoom
 map.on('moveend', updateMapStats);
 map.on('zoomend', updateMapStats);
@@ -5642,16 +5683,7 @@ function applyTheme(theme) {
   }
 
   // Adapter les tuiles Leaflet selon le thème
-  if(window.map) {
-    const tileUrl = theme === 'dark'
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-    map.eachLayer(layer => {
-      if(layer._url) {
-        layer.setUrl(tileUrl);
-      }
-    });
-  }
+  if(carteCreee()) poserFondCarte(theme);
 
   // Adapter le color-scheme du <meta> pour les composants natifs
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
@@ -5667,13 +5699,7 @@ function setTheme(theme) {
   if(darkBtn)  { darkBtn.style.background  = isDark ? 'var(--accent)' : 'transparent'; darkBtn.style.color  = isDark ? '#fff' : 'var(--text-muted)'; }
   if(lightBtn) { lightBtn.style.background = !isDark ? 'var(--accent)' : 'transparent'; lightBtn.style.color = !isDark ? '#fff' : 'var(--text-muted)'; }
   // Tuiles carte
-  if(typeof tileLayer !== 'undefined') {
-    map.removeLayer(tileLayer);
-    tileLayer = L.tileLayer(isDark
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-      {subdomains:'abcd',maxZoom:19,keepBuffer:4}).addTo(map);
-  }
+  if(carteCreee()) poserFondCarte(isDark ? 'dark' : 'light');
 }
 
 function toggleTheme() {
