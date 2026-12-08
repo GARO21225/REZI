@@ -57,5 +57,21 @@ def passage_planifie() -> dict:
     import registre_modeles
     registre_modeles.charger()
     from services.planificateur import executer_une_fois
-    return executer_une_fois()
+    resultats = executer_une_fois()
+    signaler_a_la_supervision(resultats)
+    return resultats
+
+
+def signaler_a_la_supervision(resultats: dict):
+    """Battement « tout va bien » pour Uptime Kuma ; une tâche en échec (None) envoie « down »."""
+    url = settings.SUPERVISION_PUSH_URL
+    if not url or resultats == {}:          # {} : passage fait par un autre processus, rien à signaler
+        return
+    import httpx
+    echecs = [nom for nom, v in resultats.items() if v is None]
+    try:
+        httpx.get(url, params={"status": "down" if echecs else "up",
+                               "msg": ("échec : " + ", ".join(echecs)) if echecs else "OK"}, timeout=5)
+    except Exception as e:      # la supervision ne doit jamais faire échouer la tâche
+        logger.warning("Supervision injoignable : %s", type(e).__name__)
 

@@ -115,6 +115,8 @@ class Settings:
         # File de messages Valkey pour Celery (ex. redis://valkey:6379/0). Si elle est définie, les
         # tâches périodiques tournent dans le conteneur « taches » et plus dans l'API.
         self.CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "").strip()
+        # Moniteur « Push » d'Uptime Kuma (http://supervision:3001/api/push/<clé>) : appelé après chaque passage
+        self.SUPERVISION_PUSH_URL = os.getenv("SUPERVISION_PUSH_URL", "").strip()
 
         # ── Visioconférence (Jitsi Meet ; serveur auto-hébergé possible) ──
         self.JITSI_URL = os.getenv("JITSI_URL", "https://meet.jit.si")

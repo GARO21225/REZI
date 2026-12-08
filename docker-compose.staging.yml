@@ -22,6 +22,10 @@ services:
     container_name: rezi_staging_web
   valkey:
     container_name: rezi_staging_valkey
+  supervision:
+    container_name: rezi_staging_supervision
+    ports: !override
+      - "127.0.0.1:3002:3001"
   taches:
     container_name: rezi_staging_taches
     environment:

@@ -48,6 +48,9 @@ services:
       # Tâches de fond : file Valkey ; les rappels périodiques tournent dans le conteneur « taches »
       CELERY_BROKER_URL: redis://valkey:6379/0
       PLANIFICATEUR_INTERVALLE: ${PLANIFICATEUR_INTERVALLE:-900}
+      # Battement envoyé à Uptime Kuma après chaque passage réussi (moniteur « Push ») : alerte si les
+      # rappels s'arrêtent. Vide tant que le moniteur n'est pas créé.
+      SUPERVISION_PUSH_URL: ${SUPERVISION_PUSH_URL:-}
       PORT: 8000
     volumes:
       - uploads:/app/uploads
@@ -117,6 +120,21 @@ services:
       driver: json-file
       options: {max-size: "10m", max-file: "5"}
 
+  # Supervision (Uptime Kuma, MIT) : site, API, tâches de fond, base, Valkey.
+  # Port lié à 127.0.0.1 SEULEMENT : le premier visiteur de l'interface en devient l'administrateur,
+  # elle ne doit donc jamais être publique. Accès par tunnel SSH (voir docs/SUPERVISION_AUTOMATISATION.md).
+  supervision:
+    image: louislam/uptime-kuma:2-slim
+    container_name: rezi_supervision
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - supervision:/app/data
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
   flutter_app:
     build: ./flutter_app
     container_name: rezi_flutter_app
@@ -154,3 +172,4 @@ volumes:
   pgdata:
   uploads:
   valkey:
+  supervision:

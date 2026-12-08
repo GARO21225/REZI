@@ -80,3 +80,28 @@ def test_le_verrou_est_toujours_rendu_meme_quand_la_session_change_de_connexion(
     db.close()
     assert restants == 0
     assert planificateur.executer_une_fois() != {}        # un nouveau passage n'est pas bloqué
+
+
+def test_battement_de_supervision(monkeypatch):
+    """Après chaque passage : « up » si tout va bien, « down » + nom de la tâche en échec ; une
+    supervision injoignable ne fait jamais échouer la tâche."""
+    import httpx
+    import taches
+    from config import settings
+    appels = []
+    monkeypatch.setattr(httpx, "get", lambda url, params=None, timeout=None: appels.append((url, params)))
+    monkeypatch.setattr(settings, "SUPERVISION_PUSH_URL", "http://supervision:3001/api/push/abc")
+    taches.signaler_a_la_supervision({"loyers en retard": 0, "relances CRM": 2})
+    taches.signaler_a_la_supervision({"loyers en retard": None, "relances CRM": 0})
+    taches.signaler_a_la_supervision({})                     # passage fait ailleurs : rien
+    assert appels == [("http://supervision:3001/api/push/abc", {"status": "up", "msg": "OK"}),
+                      ("http://supervision:3001/api/push/abc", {"status": "down", "msg": "échec : loyers en retard"})]
+
+    def panne(*a, **k):
+        raise httpx.ConnectError("injoignable")
+    monkeypatch.setattr(httpx, "get", panne)
+    taches.signaler_a_la_supervision({"loyers en retard": 0})   # ne lève rien
+    monkeypatch.setattr(settings, "SUPERVISION_PUSH_URL", "")
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: appels.append("ne doit pas être appelé"))
+    taches.signaler_a_la_supervision({"loyers en retard": 0})
+    assert "ne doit pas être appelé" not in appels
