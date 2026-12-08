@@ -82,7 +82,8 @@ def test_bail_echeancier_encaissements_quittance(client, location):
     # quittance : seulement pour une échéance soldée, lisible par le locataire, données échappées
     q = client.get(f"/api/location/echeances/{e1['id']}/quittance", headers=L["locataire"])
     assert q.status_code == 200 and "text/html" in q.headers["content-type"]
-    assert "Koffi Yao" in q.text and "Aya Kouassi" in q.text and r["quittances"][0] in q.text and "Agence Plateau" in q.text
+    assert "Koffi Yao" in q.text and "Aya Kouassi" in q.text and r["quittances"][0] in q.text and "mandataire Agence Plateau" in q.text
+    assert "FCFA" in q.text and "XOF" not in q.text
     assert "default-src 'none'" in q.headers["content-security-policy"]
     assert client.get(f"/api/location/echeances/{e2['id']}/quittance", headers=L["locataire"]).status_code == 400
     assert client.get(f"/api/location/echeances/{e1['id']}/quittance", headers=L["autre"]).status_code == 404

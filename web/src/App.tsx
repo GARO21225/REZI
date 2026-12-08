@@ -14,6 +14,8 @@ const ListeTransactions = lazy(() => import("./pages/Transactions").then((m) => 
 const DetailTransaction = lazy(() => import("./pages/Transactions").then((m) => ({ default: m.DetailTransaction })));
 const PageCarte = lazy(() => import("./pages/Carte").then((m) => ({ default: m.PageCarte })));
 const Patrimoine = lazy(() => import("./pages/Patrimoine").then((m) => ({ default: m.Patrimoine })));
+const Locations = lazy(() => import("./pages/Location").then((m) => ({ default: m.Locations })));
+const DetailBail = lazy(() => import("./pages/Location").then((m) => ({ default: m.DetailBail })));
 const Luxe = lazy(() => import("./pages/Luxe").then((m) => ({ default: m.Luxe })));
 
 function EspacePro() {
@@ -38,6 +40,8 @@ export default function App() {
               <Route path="crm" element={<Crm />} />
               <Route path="transactions" element={<ListeTransactions />} />
               <Route path="transactions/:id" element={<DetailTransaction />} />
+              <Route path="locations" element={<Locations />} />
+              <Route path="locations/:id" element={<DetailBail />} />
               <Route path="carte" element={<PageCarte />} />
               <Route path="patrimoine" element={<Patrimoine />} />
               <Route path="*" element={<Navigate to="/" replace />} />

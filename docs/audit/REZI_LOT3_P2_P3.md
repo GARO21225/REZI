@@ -42,7 +42,7 @@
 
 | Expérience | Réalisé |
 |---|---|
-| **REZI Web Pro** (`web/`, sous `/pro/`) | React 19 + TypeScript + Vite + Tailwind CSS 4 + MapLibre. Connexion, tableau de bord, biens (liste, création avec position GPS du terrain, fiche avec photos prises au téléphone et statut), CRM (pipeline, clients, agenda), transactions (étapes, participants, documents, discussion), carte (biens et zones), patrimoine (indicateurs, modèle 3D, équipements). Mise en page **bureau** (barre latérale), **tablette** (icônes, cibles tactiles 44 px, pipeline défilant), **mobile** (barre d'onglets en bas) |
+| **REZI Web Pro** (`web/`, sous `/pro/`) | React 19 + TypeScript + Vite + Tailwind CSS 4 + MapLibre. Connexion, tableau de bord, biens (liste, création avec position GPS du terrain, fiche avec photos prises au téléphone et statut), CRM (pipeline, clients, agenda), transactions (étapes, participants, documents, discussion), carte (biens et zones), patrimoine (indicateurs, modèle 3D, équipements), **gestion locative** (baux, échéancier, encaissements, quittance imprimable). Mise en page **bureau** (barre latérale), **tablette** (icônes, cibles tactiles 44 px, pipeline défilant), **mobile** (barre d'onglets en bas) |
 | **REZI Luxury 360** (`/pro/luxe/{id}`) | Vitrine premium distincte (sombre, or, typographie serif), mêmes données et services : galerie plein écran, visite 360° (Pannellum, photo équirectangulaire, ou visite externe en iframe isolée), maquette 3D GLB/glTF (Three.js), quartier (points d'intérêt, alertes, carte), demande de visite privée (→ CRM de l'agence) |
 | App Flutter (mobile) | Profil → **Mes dossiers** : avancement étape par étape, validation des étapes qui reviennent à mon rôle, documents visibles, discussion. Profil → **Espace professionnel** (agents) : agenda des 30 prochains jours avec compte rendu de visite (réalisé / absent / annulé, intérêt du client), prospects saisis sur le terrain (fiche client + prospect, consentement), note d'appel / WhatsApp, qualification ou perte avec motif. Le pipeline complet, les biens et les transactions côté agence restent dans REZI Web Pro |
 
@@ -53,7 +53,7 @@
 | `pytest` sur PostgreSQL 16 + PostGIS | ✅ 105 tests (dont migrations sur 3 états de base et reprises de données, vente complète de l'offre à la clôture, cloisonnement des organisations, documents par rôle, WebSocket de groupe, import KML piégé) |
 | `pip-audit` / `npm audit --omit=dev` | ✅ 0 vulnérabilité |
 | Web Pro : TypeScript strict, Vitest (4), build de production | ✅ ; écrans lourds (carte, 3D, 360°) chargés à la demande |
-| Navigateur (Chromium) sur bureau, iPad Pro 11 et Pixel 7, avec données saisies par l'API | ✅ aucune erreur JavaScript, aucun débordement horizontal ; visite 360° et rendu WebGL 3D affichés |
+| Navigateur (Chromium) sur bureau, iPad Pro 11, Pixel 7 et iPhone SE (320 px), avec données saisies par l'API | ✅ aucune erreur JavaScript ; visite 360° et rendu WebGL 3D affichés ; bail créé depuis l'interface, paiement, quittance ouverte. Corrigé au passage : sur un écran de 320 px, le tableau « Performance des agents » élargissait la page (367 px) et la barre d'onglets du bas sortait de l'écran ; aucun débordement horizontal sur les 9 écrans contrôlés |
 | nginx (`nginx -t`) et `docker compose config` | ✅ |
 | Flutter : `flutter analyze` (0 erreur), `flutter test` (13 : contrats API ↔ Dart + parcours des écrans pro avec vérification des requêtes envoyées), `flutter build web` | ✅ — a révélé et corrigé un plantage au rafraîchissement de « Réservations reçues » (`setState` qui renvoyait un `Future`) |
 

@@ -343,7 +343,11 @@ MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
         "novembre", "décembre")
 
 
+SYMBOLES = {"XOF": "FCFA", "XAF": "FCFA"}
+
+
 def _montant_txt(v, devise):
+    devise = SYMBOLES.get(devise, devise)
     v = Decimal(v)
     entier = f"{int(v):,}".replace(",", " ")
     return (entier if v == v.to_integral_value() else f"{entier},{str(v.quantize(Decimal('0.01')))[-2:]}") + f" {devise}"
@@ -362,6 +366,8 @@ def quittance(echeance_id: int, user: User = Depends(get_current_active_user), d
     paiements = db.query(Encaissement).filter(Encaissement.echeance_id == e.id).order_by(Encaissement.date_paiement).all()
     h = html.escape
     adresse = ", ".join(x for x in (bien.adresse, bien.quartier, bien.commune, bien.ville) if x) if bien else ""
+    gestionnaire_nom = _org_nom(db, b)
+    mandat = f" (représenté par son mandataire {gestionnaire_nom})" if gestionnaire_nom and gestionnaire_nom != b.bailleur_nom else ""
     periode = f"{MOIS[e.periode.month - 1]} {e.periode.year}"
     lignes_paiement = "".join(
         f"<li>{p.date_paiement:%d/%m/%Y} — {h(_montant_txt(p.montant, b.devise))} ({h(p.mode.replace('_', ' '))}"
@@ -378,7 +384,7 @@ td{{padding:6px 0;border-bottom:1px solid #e3e0d4}} td:last-child{{text-align:ri
 <button onclick="window.print()">Imprimer / enregistrer en PDF</button>
 <h1>Quittance de loyer — {h(periode)}</h1>
 <p class="num">N° {h(e.quittance_numero)} · Bail {h(b.reference or '')}</p>
-<p>Je soussigné(e) <strong>{h(b.bailleur_nom)}</strong>, bailleur{h(' (géré par ' + _org_nom(db, b) + ')') if _org_nom(db, b) else ''},
+<p>Je soussigné(e) <strong>{h(b.bailleur_nom)}</strong>, bailleur{h(mandat)},
 déclare avoir reçu de <strong>{h(b.locataire_nom)}</strong> la somme de
 <strong>{h(_montant_txt(ech.du(e), b.devise))}</strong> au titre du loyer et des charges du logement situé :
 {h((bien.titre if bien else '') + (' — ' + adresse if adresse else ''))},

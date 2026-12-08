@@ -82,12 +82,12 @@ export function Luxe() {
         {plans.length > 0 && (
           <section>
             <h2 className="mb-6 font-serif text-3xl text-white">Plans</h2>
-            <div className="grid gap-4 md:grid-cols-2">{plans.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-white/10 p-6 hover:border-or-400">{p.titre ?? "Plan"} ↗</a>)}</div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{plans.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-white/10 p-6 hover:border-or-400">{p.titre ?? "Plan"} ↗</a>)}</div>
           </section>
         )}
 
         {b.latitude != null && b.longitude != null && (
-          <section className="grid gap-8 md:grid-cols-2">
+          <section className="grid grid-cols-1 gap-8 md:grid-cols-2">
             <div>
               <h2 className="mb-6 font-serif text-3xl text-white">Le quartier</h2>
               {env.donnees && Object.keys(env.donnees.plus_proches).length > 0 ? (
@@ -133,7 +133,7 @@ function Contact({ bien }: { bien: Bien }) {
       <p className="mt-3 text-stone-400">Un conseiller dédié vous accompagne, sur place ou en visioconférence.</p>
       <form onSubmit={envoyer} className="mt-10 space-y-6 text-left">
         <input className={champ} placeholder="Nom" required minLength={2} value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} />
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <input className={champ} placeholder="Téléphone" type="tel" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} />
           <input className={champ} placeholder="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         </div>

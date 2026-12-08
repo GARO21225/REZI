@@ -34,7 +34,7 @@ export function TableauDeBord() {
               <Indicateur libelle="Transactions finalisées" valeur={donnees.transactions_finalisees} aide={`${donnees.affaires_gagnees} affaire(s) gagnée(s) au CRM`} />
               <Indicateur libelle="Taux de conversion" valeur={donnees.taux_conversion_pct == null ? "—" : `${donnees.taux_conversion_pct} %`} />
             </div>
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <Carte titre="Chiffre d'affaires" className="lg:col-span-1">
                 <p className="text-3xl font-semibold tabular-nums">{montant(donnees.chiffre_affaires_commissions)}</p>
                 <p className="mt-1 text-sm text-slate-500">commissions · volume d'affaires {montant(donnees.volume_affaires)}</p>

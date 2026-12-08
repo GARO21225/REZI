@@ -101,7 +101,7 @@ function Clients({ org }: { org: number }) {
     } catch (err) { setMsg((err as Error).message); }
   };
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Carte titre="Clients" className="lg:col-span-2" action={<input aria-label="Rechercher un client" placeholder="Rechercher…" className={`${classeSaisie} w-48`} value={q} onChange={(e) => setQ(e.target.value)} />}>
         <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0}>
           <ul className="divide-y divide-slate-100">

@@ -47,3 +47,19 @@ export const montant = (v: number | null | undefined, devise = "XOF") =>
 
 export const dateFr = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
+
+/** Ouvre un document HTML protégé (ex. quittance) dans un nouvel onglet : le jeton part en en-tête, jamais dans l'URL. */
+export async function ouvrirDocument(chemin: string) {
+  const onglet = window.open("", "_blank");
+  const r = await fetch(`/api${chemin}`, { headers: { Authorization: `Bearer ${session.jeton() ?? ""}` } });
+  const texte = await r.text();
+  if (!r.ok) {
+    onglet?.close();
+    let message = `Erreur ${r.status}`;
+    try { message = JSON.parse(texte).detail ?? message; } catch { /* réponse non JSON */ }
+    throw new ErreurApi(r.status, message);
+  }
+  const url = URL.createObjectURL(new Blob([texte], { type: "text/html" }));
+  if (onglet) onglet.location.href = url; else window.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

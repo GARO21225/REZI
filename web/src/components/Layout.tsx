@@ -2,12 +2,13 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 
 const ENTREES = [
-  { to: "/", libelle: "Tableau de bord", icone: "◧" },
-  { to: "/biens", libelle: "Biens", icone: "⌂" },
-  { to: "/crm", libelle: "CRM", icone: "◎" },
-  { to: "/transactions", libelle: "Transactions", icone: "⇄" },
-  { to: "/carte", libelle: "Carte", icone: "⌖" },
-  { to: "/patrimoine", libelle: "Patrimoine", icone: "▦" },
+  { to: "/", libelle: "Tableau de bord", court: "Accueil", icone: "◧" },
+  { to: "/biens", libelle: "Biens", court: "Biens", icone: "⌂" },
+  { to: "/crm", libelle: "CRM", court: "CRM", icone: "◎" },
+  { to: "/transactions", libelle: "Transactions", court: "Ventes", icone: "⇄" },
+  { to: "/locations", libelle: "Gestion locative", court: "Loyers", icone: "⌸" },
+  { to: "/carte", libelle: "Carte", court: "Carte", icone: "⌖" },
+  { to: "/patrimoine", libelle: "Patrimoine", court: "Parc", icone: "▦" },
 ];
 
 export function Layout() {
@@ -53,11 +54,11 @@ export function Layout() {
       </div>
 
       {/* Mobile : barre d'onglets en bas */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navigation">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-7 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navigation">
         {ENTREES.map((e) => (
           <NavLink key={e.to} to={e.to} end={e.to === "/"}
             className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[10px] ${isActive ? "text-indigo-600" : "text-slate-500"}`}>
-            <span aria-hidden className="text-lg leading-none">{e.icone}</span>{e.libelle.split(" ")[0]}
+            <span aria-hidden className="text-lg leading-none">{e.icone}</span>{e.court}
           </NavLink>
         ))}
       </nav>

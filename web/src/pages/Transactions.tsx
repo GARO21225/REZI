@@ -13,7 +13,7 @@ export function ListeTransactions() {
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold">Transactions</h1>
       <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0}>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {donnees?.map((t) => (
             <Link key={t.id} to={`/transactions/${t.id}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md">
               <div className="flex items-center justify-between"><span className="font-semibold">{t.reference}</span><Badge ton={t.statut === "finalisee" ? "vert" : t.statut === "annulee" ? "rouge" : "indigo"}>{t.statut}</Badge></div>
@@ -61,7 +61,7 @@ export function DetailTransaction() {
           </div>
           {msg && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{msg}</p>}
           <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">REZI coordonne le dossier ; chaque étape réglementée est validée par le professionnel qui en a la responsabilité (notaire, géomètre, expert, banque).</p>
-          <div className="grid gap-4 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <Carte titre={`Étapes — ${d.progression_pct} %`} className="lg:col-span-3">
               <ol className="relative space-y-3 border-l-2 border-slate-200 pl-5">
                 {d.etapes.map((e) => (

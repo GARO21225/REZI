@@ -71,7 +71,7 @@ export function NouveauBien() {
     setF((x) => ({ ...x, latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) })));
   return (
     <Carte titre="Nouveau bien" className="mx-auto max-w-3xl">
-      <form onSubmit={soumettre} className="grid gap-4 md:grid-cols-2">
+      <form onSubmit={soumettre} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="md:col-span-2"><Champ libelle="Titre"><input className={classeSaisie} required minLength={3} value={f.titre} onChange={maj("titre")} /></Champ></div>
         <Champ libelle="Type"><select className={classeSaisie} value={f.type_bien} onChange={maj("type_bien")}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></Champ>
         <Champ libelle="Mode"><select className={classeSaisie} value={f.mode} onChange={maj("mode")}>{Object.entries(LIBELLES_MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Champ>
@@ -133,7 +133,7 @@ export function DetailBien() {
             </div>
           </div>
           {message && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Carte titre="Médias" className="lg:col-span-2" action={b.peut_modifier && (
               <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
                 + Photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={envoyerPhoto} />

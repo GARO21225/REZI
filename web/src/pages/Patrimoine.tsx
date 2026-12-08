@@ -36,7 +36,7 @@ export function Patrimoine() {
                 <Indicateur libelle="Interventions en cours" valeur={`${j.indicateurs.interventions_en_cours} (${j.indicateurs.urgentes} urgentes)`} />
                 <Indicateur libelle="Maintenance cette année" valeur={montant(j.indicateurs.cout_maintenance_annee)} />
               </div>
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <Carte titre={`Modèle 3D — ${j.nom}`}>
                   {j.modele_3d_url ? <div className="h-96"><Suspense fallback={<p className="text-sm">Chargement…</p>}><Visionneuse3D url={j.modele_3d_url} /></Suspense></div>
                     : <p className="text-sm text-slate-500">Aucun modèle 3D fourni pour ce bâtiment (format GLB/glTF, issu d'un relevé ou d'une maquette).</p>}
@@ -48,7 +48,7 @@ export function Patrimoine() {
                 </Carte>
               </div>
               <Carte titre="Équipements par emplacement">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {Object.entries(j.equipements_par_emplacement).map(([lieu, eqs]) => {
                     const [type, idLieu] = lieu.split(":");
                     const nom = type === "lot" ? `Lot ${j.lots.find((l) => String(l.id) === idLieu)?.reference ?? idLieu}`
