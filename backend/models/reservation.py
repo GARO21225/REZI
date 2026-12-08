@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, Boolean, JSON, Index, text
+from sqlalchemy import Column, Integer, String, Float, Numeric, DateTime, Text, ForeignKey, Boolean, JSON, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database import Base
@@ -20,7 +20,8 @@ class Reservation(Base):
     date_debut = Column(DateTime, nullable=False)
     date_fin = Column(DateTime, nullable=False)
     nb_personnes = Column(Integer, default=1)
-    prix_total = Column(Float, nullable=False)
+    prix_total = Column(Numeric(14, 2), nullable=False)
+    devise = Column(String(3), nullable=False, default="XOF", server_default="XOF")
     statut = Column(String, default="en_attente")
     message = Column(Text)
     note = Column(Integer)

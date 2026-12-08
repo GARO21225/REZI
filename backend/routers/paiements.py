@@ -27,6 +27,9 @@ from routers.auth import get_current_user
 from services import mobile_money
 from services.mobile_money import calculer_frais, generer_reference, OperateurIndisponible
 from services.notifications import notifier
+from services.audit import journaliser
+from services.devises import en_xof
+from decimal import Decimal
 
 logger = logging.getLogger("rezi.paiements")
 
@@ -66,6 +69,7 @@ def _paiement_dict(p: Paiement) -> dict:
         "devise": "FCFA" if (p.devise or "XOF") == "XOF" else p.devise,
         "operateur": p.operateur,
         "simule": bool(p.simule),
+        "montant_origine": p.montant_origine, "devise_origine": p.devise_origine, "taux_change": p.taux_change,
         "message_statut": p.message_statut,
         "confirmed_at": p.confirmed_at,
         "reservation_id": p.reservation_id,
@@ -88,7 +92,11 @@ def appliquer_statut(db: Session, paiement: Paiement, statut: str, montant=None,
                              paiement.id, montant, paiement.montant_total, source)
                 paiement.message_statut = "Montant reçu différent du montant attendu : vérification manuelle requise"
                 db.commit()
+                journaliser(db, None, "paiement.montant_incoherent", "paiement", paiement.id,
+                            {"recu": str(montant), "attendu": str(paiement.montant_total), "source": source})
                 return False
+        journaliser(db, None, "paiement.confirme", "paiement", paiement.id,
+                    {"montant_total": str(paiement.montant_total), "source": source, "simule": bool(paiement.simule)})
         paiement.statut = StatutPaiement.confirme.value
         paiement.confirmed_at = datetime.now(timezone.utc)
         paiement.message_statut = f"Paiement confirmé ({source})" if source else "Paiement confirmé"
@@ -158,7 +166,10 @@ async def initier_paiement(
     if not mobile_money.operateur_disponible(operateur):
         raise HTTPException(503, f"Le paiement {NOMS_OPERATEURS[operateur]} n'est pas disponible pour le moment")
 
-    montant = reservation.prix_total
+    # Paiement Mobile Money toujours en XOF : conversion au taux saisi par l'admin si besoin.
+    devise_origine = (reservation.devise or "XOF").upper()
+    montant_origine = Decimal(reservation.prix_total)
+    montant, taux = en_xof(db, montant_origine, devise_origine)
     frais = calculer_frais(montant, operateur)
     montant_total = montant + frais
     reference = generer_reference()
@@ -178,6 +189,9 @@ async def initier_paiement(
         montant_frais=frais,
         montant_total=montant_total,
         devise=settings.PAIEMENT_DEVISE,
+        montant_origine=montant_origine if devise_origine != "XOF" else None,
+        devise_origine=devise_origine if devise_origine != "XOF" else None,
+        taux_change=taux if devise_origine != "XOF" else None,
         operateur=operateur,
         numero_telephone=numero,
         reference_externe=resultat.get("reference_externe"),
@@ -340,6 +354,7 @@ async def rembourser(
     paiement = db.query(Paiement).filter(Paiement.id == paiement_id).with_for_update().first()
     if not paiement or paiement.statut != StatutPaiement.confirme.value:
         raise HTTPException(status_code=400, detail="Paiement non remboursable")
+    journaliser(db, current_user, "paiement.rembourse", "paiement", paiement.id, {"montant_total": str(paiement.montant_total)})
     paiement.statut = StatutPaiement.rembourse.value
     paiement.message_statut = f"Remboursement enregistré par l'admin #{current_user.id} (à effectuer manuellement chez l'opérateur)"
     if paiement.reservation:

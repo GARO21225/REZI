@@ -76,7 +76,7 @@ def base_application():
     supprimer_base(BASE_APP)
 
 
-TABLES = ["notifications", "demandes_proprietaire", "tentatives_acces", "codes_verification", "messages", "conversations", "paiements", "avis", "favoris",
+TABLES = ["journal_audit", "taux_change", "notifications", "demandes_proprietaire", "tentatives_acces", "codes_verification", "messages", "conversations", "paiements", "avis", "favoris",
           "reservations", "residences", "users"]
 
 

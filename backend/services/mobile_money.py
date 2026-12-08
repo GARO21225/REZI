@@ -20,6 +20,7 @@ import hmac
 import time
 import uuid
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
 
 import httpx
 
@@ -257,6 +258,7 @@ FRAIS_OPERATEURS = {
 }
 
 
-def calculer_frais(montant: float, operateur: str) -> float:
-    taux = FRAIS_OPERATEURS.get(operateur, 0.02)
-    return round(montant * taux)
+def calculer_frais(montant, operateur: str) -> Decimal:
+    """Frais en FCFA entiers (calcul exact, arrondi au franc le plus proche)."""
+    taux = Decimal(str(FRAIS_OPERATEURS.get(operateur, 0.02)))
+    return (Decimal(montant) * taux).quantize(Decimal(1), rounding=ROUND_HALF_UP)

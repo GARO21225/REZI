@@ -13,7 +13,7 @@ FIXTURE_B = os.path.join(os.path.dirname(__file__), "fixtures", "schema_etat_b_c
 
 def ecarts(url):
     from database import Base
-    from models import user, residence, reservation, paiement, message, verification, securite, notification  # noqa: F401
+    from models import user, residence, reservation, paiement, message, verification, securite, notification, devise, audit  # noqa: F401
     eng = sa.create_engine(url)
     from geoalchemy2.alembic_helpers import include_object
     with eng.connect() as c:

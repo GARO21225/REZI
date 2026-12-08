@@ -10,6 +10,7 @@ Règles (backlog P1-06) :
   - un avis = un séjour terminé de l'auteur, un seul avis par séjour (table `avis`).
 """
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,6 +24,7 @@ from models.residence import Residence
 from models.user import User
 from routers.auth import get_current_active_user
 from services.notifications import notifier
+from services.audit import journaliser
 
 router = APIRouter()
 
@@ -57,6 +59,7 @@ def resa_to_dict(r):
         "date_debut": str(r.date_debut), "date_fin": str(r.date_fin),
         "nb_personnes": r.nb_personnes, "prix_total": r.prix_total,
         "montant": r.prix_total,  # nom lu par l'application Flutter
+        "devise": r.devise or "XOF",
         "statut": r.statut, "message": r.message,
         "note": r.note, "commentaire": r.commentaire,
         "created_at": str(r.created_at) if r.created_at else None,
@@ -103,7 +106,7 @@ def create_reservation(
         raise HTTPException(400, "Ces dates sont déjà réservées")
 
     nb_nuits = (data.date_fin - data.date_debut).days
-    prix_total = nb_nuits * (res.prix_par_nuit or 0)
+    prix_total = nb_nuits * Decimal(res.prix_par_nuit or 0)
 
     r = Reservation(
         usager_id=current_user.id,
@@ -112,6 +115,7 @@ def create_reservation(
         date_fin=data.date_fin,
         nb_personnes=data.nb_personnes,
         prix_total=prix_total,
+        devise=res.devise or "XOF",
         statut=S.en_attente,
         message=data.message,
     )
@@ -171,9 +175,11 @@ def _changer_statut(db: Session, r: Reservation, statut: str, current_user: User
         raise HTTPException(400, "Le séjour n'est pas encore terminé")
     if acteur == "locataire" and statut == S.annulee and r.date_debut <= maintenant:
         raise HTTPException(400, "Le séjour a déjà commencé : contactez le propriétaire")
+    ancien = r.statut
     r.statut = statut
     db.commit()
     db.refresh(r)
+    journaliser(db, current_user, "reservation.statut", "reservation", r.id, {"avant": ancien, "apres": statut, "acteur": acteur})
     titre = res.titre if res else "votre résidence"
     libelles = {S.confirmee: "Réservation confirmée", S.refusee: "Réservation refusée",
                 S.annulee: "Réservation annulée", S.terminee: "Séjour terminé"}

@@ -19,6 +19,7 @@ from database import get_db
 from models.user import User
 from models.verification import CodeVerification
 from services.limitation import limiter, noter, oublier
+from services.audit import journaliser
 
 logger = logging.getLogger("rezi.auth")
 
@@ -264,6 +265,7 @@ async def verify_otp(
     db.commit()
     db.refresh(user)
 
+    journaliser(db, user, "compte.cree", "user", user.id, {"methode": "code email"}, request)
     await envoyer_bienvenue(email, data["prenom"])
     return reponse_connexion(user)
 
@@ -425,6 +427,7 @@ def reset_password(data: ResetPasswordRequest, request: Request, db: Session = D
     user.hashed_password = hash_password(data.nouveau_mot_de_passe)
     user.token_version = (user.token_version or 0) + 1
     db.commit()
+    journaliser(db, user, "compte.mot_de_passe_reinitialise", "user", user.id, None, request)
     return {"message": "Mot de passe modifié. Vous pouvez vous connecter."}
 
 
@@ -448,6 +451,7 @@ async def change_password(
     current_user.token_version = (current_user.token_version or 0) + 1
     db.commit()
     db.refresh(current_user)
+    journaliser(db, current_user, "compte.mot_de_passe_change", "user", current_user.id, None, request)
     return {"message": "Mot de passe modifié avec succès", **reponse_connexion(current_user)}
 
 
@@ -456,4 +460,5 @@ def deconnecter_partout(current_user=Depends(get_current_active_user), db: Sessi
     """Ferme toutes les sessions du compte (tous les appareils, y compris celui-ci)."""
     current_user.token_version = (current_user.token_version or 0) + 1
     db.commit()
+    journaliser(db, current_user, "compte.deconnexion_partout", "user", current_user.id)
     return {"message": "Toutes les sessions ont été fermées"}

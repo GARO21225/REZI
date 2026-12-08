@@ -1,5 +1,5 @@
 from geoalchemy2 import Geography
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text, JSON, ForeignKey, Index, FetchedValue
+from sqlalchemy import Column, Integer, String, Float, Numeric, Boolean, DateTime, Text, JSON, ForeignKey, Index, FetchedValue
 from sqlalchemy.sql import func
 from database import Base
 
@@ -15,7 +15,8 @@ class Residence(Base):
     latitude = Column(Float)
     longitude = Column(Float)
     type_logement = Column(String)
-    prix_par_nuit = Column(Float)
+    prix_par_nuit = Column(Numeric(14, 2))
+    devise = Column(String(3), nullable=False, default="XOF", server_default="XOF")
     capacite = Column(Integer)
     nb_chambres = Column(Integer)
     nb_salles_bain = Column(Integer)

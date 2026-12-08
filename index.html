@@ -3892,7 +3892,7 @@ function renderPoiDropdown(results, query){
           <div class="poi-name">${r.titre}</div>
           <div class="poi-addr">${r.adresse}, ${r.ville}</div>
         </div>
-        <div class="poi-dist">${formatPrice(r.prix_par_nuit)}/nuit</div>
+        <div class="poi-dist">${formatPrice(r.prix_par_nuit,r.devise)}/nuit</div>
       </div>
     `).join('');
   }
@@ -4299,7 +4299,7 @@ function partagerPosition(residenceId, canal) {
   const message =
     `🏠 *${r.titre}*\n\n` +
     `📍 ${r.adresse}, ${r.ville}\n` +
-    `💰 ${formatPrice(r.prix_par_nuit)}/nuit\n` +
+    `💰 ${formatPrice(r.prix_par_nuit,r.devise)}/nuit\n` +
     `${r.disponible ? '✅ Disponible' : '❌ Indisponible'}\n\n` +
     `🗺️ Google Maps : ${mapsUrl}\n` +
     `🔵 Waze : ${wazeUrl}\n` +
@@ -4316,7 +4316,7 @@ function partagerPosition(residenceId, canal) {
     case 'sms': {
       const smsBody = encodeURIComponent(
         `🏠 ${r.titre} — ${r.adresse}, ${r.ville}\n` +
-        `💰 ${formatPrice(r.prix_par_nuit)}/nuit\n` +
+        `💰 ${formatPrice(r.prix_par_nuit,r.devise)}/nuit\n` +
         `📍 Google Maps : ${mapsUrl}`
       );
       window.open(`sms:?body=${smsBody}`, '_self');
@@ -4327,7 +4327,7 @@ function partagerPosition(residenceId, canal) {
       const textToCopy =
         `🏠 ${r.titre}\n` +
         `📍 ${r.adresse}, ${r.ville}\n` +
-        `💰 ${formatPrice(r.prix_par_nuit)}/nuit\n` +
+        `💰 ${formatPrice(r.prix_par_nuit,r.devise)}/nuit\n` +
         `🗺️ ${mapsUrl}`;
       if(navigator.clipboard) {
         navigator.clipboard.writeText(textToCopy)
@@ -4344,7 +4344,7 @@ function partagerPosition(residenceId, canal) {
           title: `🏠 ${r.titre} — REZI CI`,
           text:
             `${r.titre}\n${r.adresse}, ${r.ville}\n` +
-            `${formatPrice(r.prix_par_nuit)}/nuit\n` +
+            `${formatPrice(r.prix_par_nuit,r.devise)}/nuit\n` +
             `${r.disponible ? '✅ Disponible' : '❌ Indisponible'}`,
           url: mapsUrl
         }).then(()=> showToast('success', '✅ Partagé !'))
@@ -4597,7 +4597,7 @@ function renderVueListe() {
         </div>`:''}
         <div class="liste-card-footer">
           <div>
-            <div class="liste-card-price">${formatPrice(r.prix_par_nuit)}<span>/nuit</span></div>
+            <div class="liste-card-price">${formatPrice(r.prix_par_nuit,r.devise)}<span>/nuit</span></div>
             <div style="display:flex;align-items:center;gap:5px;margin-top:3px">
               <div>${starsDisplay(r.note_moyenne)}</div>
               <span style="font-size:11px;color:var(--text-muted)">${r.note_moyenne.toFixed(1)} (${r.nb_avis} avis)</span>
@@ -5281,7 +5281,7 @@ function renderWishlist() {
         <div class="wishlist-card-body">
           <div class="wishlist-card-title">${r.titre}</div>
           <div style="font-size:10px;color:var(--text-muted)">${r.ville}</div>
-          <div class="wishlist-card-price">${formatPrice(r.prix_par_nuit)}/nuit</div>
+          <div class="wishlist-card-price">${formatPrice(r.prix_par_nuit,r.devise)}/nuit</div>
           <div style="display:flex;align-items:center;gap:4px;margin-top:4px">
             ${starsDisplay(r.note_moyenne)}
             <span style="font-size:10px;color:var(--text-muted)">${r.note_moyenne.toFixed(1)}</span>
@@ -5316,7 +5316,7 @@ function exporterFavoris() {
     favRes.map((r,i) =>
       `${i+1}. *${r.titre}*\n` +
       `   📍 ${r.adresse}, ${r.ville}\n` +
-      `   💰 ${formatPrice(r.prix_par_nuit)}/nuit\n` +
+      `   💰 ${formatPrice(r.prix_par_nuit,r.devise)}/nuit\n` +
       `   ⭐ ${r.note_moyenne.toFixed(1)}/5\n` +
       `   🗺️ https://maps.google.com/?q=${r.latitude},${r.longitude}`
     ).join('\n\n') +
@@ -7237,7 +7237,13 @@ function showView(btn) {
   else switchToMap();
 }
 function showFileName(inputId,nameId){const f=document.getElementById(inputId).files;document.getElementById(nameId).textContent=f.length>1?`${f.length} fichiers`:f[0]?.name||'';}
-function formatPrice(p){return new Intl.NumberFormat('fr-FR').format(p)+' FCFA';}
+// Montants : FCFA par défaut ; une annonce peut être en EUR ou USD (champ « devise » de l'API).
+const _SYMBOLES_DEVISE={XOF:'FCFA',EUR:'€',USD:'$'};
+function formatPrice(p,devise){
+  const d=(devise||'XOF').toUpperCase();
+  const n=Number(p)||0;
+  return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d==='XOF'?0:2}).format(n)+' '+(_SYMBOLES_DEVISE[d]||d);
+}
 function starsDisplay(n){
   return Array.from({length:5},(_,i)=>{
     const v=n-i;
@@ -7738,7 +7744,7 @@ function renderMarkers(){
       :`<div class="price-marker" style="opacity:.2;border-color:var(--border);color:var(--text-muted)">${Math.round(r.prix_par_nuit/1000)}K</div>`;
     const icon=L.divIcon({className:'',html,iconSize:[null,null],iconAnchor:[0,0]});
     const marker=L.marker([r.latitude,r.longitude],{icon,rData:r})
-      .bindPopup(`<div style="min-width:200px"><img src="${r.photo_facade_url}" style="width:100%;height:90px;object-fit:cover;border-radius:7px;margin-bottom:7px;display:block" onerror="this.style.display='none'"/><div style="font-size:13px;font-weight:700;margin-bottom:2px">${r.titre}</div><div style="font-size:10px;color:#7a8aaa;margin-bottom:6px"><i class="fas fa-location-dot"></i> ${r.adresse}, ${r.ville}</div><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="background:${r.disponible?'rgba(62,207,142,.2)':'rgba(226,85,85,.2)'};color:${r.disponible?'#3ecf8e':'#e25555'};border:1px solid ${r.disponible?'#3ecf8e':'#e25555'};border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700">${r.disponible?'✓ Disponible':'✗ Indisponible'}</span>${r.distance_km?'<span style="font-size:10px;color:#7a8aaa">📍 '+r.distance_km+' km</span>':''}</div><div style="display:flex;gap:2px;margin-bottom:5px">${starsDisplay(r.note_moyenne)}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:#f5a623">${formatPrice(r.prix_par_nuit)}<span style="font-size:10px;font-weight:400;color:#7a8aaa">/nuit</span></div><div style="font-size:10px;color:#7a8aaa"><i class="fas fa-bed"></i> ${r.nb_chambres} · <i class="fas fa-users"></i> ${r.capacite}</div></div><div style="display:flex;gap:5px"><button onclick="openDetail(${r.id})" style="flex:1;background:#f5a623;color:#fff;border:none;padding:7px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700">Voir détails</button><button onclick="map.closePopup();afficherItineraire(${r.id})" style="width:32px;background:#1c2640;color:#f5a623;border:1.5px solid #f5a623;border-radius:7px;cursor:pointer;font-size:13px">🗺️</button><button onclick="commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\'")}');map.closePopup()" style="width:32px;background:#1c2640;color:#ff6464;border:1.5px solid #ff3232;border-radius:7px;cursor:pointer;font-size:13px">🚕</button></div></div>`,
+      .bindPopup(`<div style="min-width:200px"><img src="${r.photo_facade_url}" style="width:100%;height:90px;object-fit:cover;border-radius:7px;margin-bottom:7px;display:block" onerror="this.style.display='none'"/><div style="font-size:13px;font-weight:700;margin-bottom:2px">${r.titre}</div><div style="font-size:10px;color:#7a8aaa;margin-bottom:6px"><i class="fas fa-location-dot"></i> ${r.adresse}, ${r.ville}</div><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="background:${r.disponible?'rgba(62,207,142,.2)':'rgba(226,85,85,.2)'};color:${r.disponible?'#3ecf8e':'#e25555'};border:1px solid ${r.disponible?'#3ecf8e':'#e25555'};border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700">${r.disponible?'✓ Disponible':'✗ Indisponible'}</span>${r.distance_km?'<span style="font-size:10px;color:#7a8aaa">📍 '+r.distance_km+' km</span>':''}</div><div style="display:flex;gap:2px;margin-bottom:5px">${starsDisplay(r.note_moyenne)}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:#f5a623">${formatPrice(r.prix_par_nuit,r.devise)}<span style="font-size:10px;font-weight:400;color:#7a8aaa">/nuit</span></div><div style="font-size:10px;color:#7a8aaa"><i class="fas fa-bed"></i> ${r.nb_chambres} · <i class="fas fa-users"></i> ${r.capacite}</div></div><div style="display:flex;gap:5px"><button onclick="openDetail(${r.id})" style="flex:1;background:#f5a623;color:#fff;border:none;padding:7px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700">Voir détails</button><button onclick="map.closePopup();afficherItineraire(${r.id})" style="width:32px;background:#1c2640;color:#f5a623;border:1.5px solid #f5a623;border-radius:7px;cursor:pointer;font-size:13px">🗺️</button><button onclick="commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\'")}');map.closePopup()" style="width:32px;background:#1c2640;color:#ff6464;border:1.5px solid #ff3232;border-radius:7px;cursor:pointer;font-size:13px">🚕</button></div></div>`,
         {maxWidth:220,className:'pcr-popup'});
     marker.on('click',()=>selectResidence(r.id));
     state.markers[r.id]=marker;
@@ -7941,7 +7947,7 @@ function openDetail(id){
           <div class="nearby-item" onclick="closeModal('modal-detail');setTimeout(()=>openDetail(${p.id}),200)">
             <div class="nearby-item-left"><i class="fas fa-home"></i>
               <div><div class="nearby-item-name">${p.titre}</div>
-              <div class="nearby-item-dist">${p.distance_km} km · ${formatPrice(p.prix_par_nuit)}/nuit</div></div>
+              <div class="nearby-item-dist">${p.distance_km} km · ${formatPrice(p.prix_par_nuit,p.devise)}/nuit</div></div>
             </div>
             <div class="nearby-item-right">
               <button class="btn-route" onclick="event.stopPropagation();afficherItineraire(${p.id})">🗺️</button>
@@ -9183,7 +9189,7 @@ function updateNearby(){
   const proches=state.residences.filter(r=>r.distance_km!=null&&r.distance_km<=rayon).sort((a,b)=>a.distance_km-b.distance_km);
   document.getElementById('nearby-count').textContent=proches.length;
   const list=document.getElementById('nearby-list');
-  list.innerHTML=proches.length===0?'<p style="font-size:11px;color:var(--text-muted);padding:5px 0">Aucune résidence dans ce rayon.</p>':proches.slice(0,5).map(r=>`<div class="nearby-item" onclick="selectResidence(${r.id});openDetail(${r.id})"><div class="nearby-item-left"><i class="fas fa-home"></i><div><div class="nearby-item-name">${r.titre}</div><div class="nearby-item-dist">${r.distance_km} km · ${formatPrice(r.prix_par_nuit)}/nuit</div></div></div><div class="nearby-item-right"><button class="btn-route" onclick="event.stopPropagation();afficherItineraire(${r.id})">🗺️</button><button class="btn-yango" onclick="event.stopPropagation();commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\\'")}')">🚕</button></div></div>`).join('');
+  list.innerHTML=proches.length===0?'<p style="font-size:11px;color:var(--text-muted);padding:5px 0">Aucune résidence dans ce rayon.</p>':proches.slice(0,5).map(r=>`<div class="nearby-item" onclick="selectResidence(${r.id});openDetail(${r.id})"><div class="nearby-item-left"><i class="fas fa-home"></i><div><div class="nearby-item-name">${r.titre}</div><div class="nearby-item-dist">${r.distance_km} km · ${formatPrice(r.prix_par_nuit,r.devise)}/nuit</div></div></div><div class="nearby-item-right"><button class="btn-route" onclick="event.stopPropagation();afficherItineraire(${r.id})">🗺️</button><button class="btn-yango" onclick="event.stopPropagation();commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\\'")}')">🚕</button></div></div>`).join('');
 }
 
 // ── ADD RESIDENCE réel ──
@@ -9310,7 +9316,7 @@ function renderDashTab(tab,u,myProps){
   const notesMoy=myProps.length?(myProps.reduce((s,r)=>s+r.note_moyenne,0)/myProps.length).toFixed(1):'—';
   switch(tab){
     case 'overview':return`<div class="dash-title">Vue d'ensemble</div><div class="dash-grid"><div class="dash-kpi"><div class="k-icon">🏠</div><div class="k-val">${myProps.length}</div><div class="k-lbl">Résidences</div></div><div class="dash-kpi"><div class="k-icon">✅</div><div class="k-val">${myProps.filter(r=>r.disponible).length}</div><div class="k-lbl">Disponibles</div></div><div class="dash-kpi"><div class="k-icon">⭐</div><div class="k-val">${notesMoy}</div><div class="k-lbl">Note moy.</div></div></div><div class="dash-section"><h3>Réservations récentes</h3>${reservationsDemo.map(r=>`<div class="resa-row"><div><div style="font-weight:700;font-size:12px">${r.residence}</div><div style="font-size:10px;color:var(--text-muted)">${r.usager} · ${r.debut} → ${r.fin}</div></div><div style="text-align:right"><div style="font-weight:700;font-size:12px;color:var(--accent)">${formatPrice(r.total)}</div><div class="resa-status ${r.statut}">${r.statut.replace('_',' ')}</div></div></div>`).join('')}</div>`;
-    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${r.photo_facade_url}" onerror="this.src='https://via.placeholder.com/60x40/1c2640/7a8aaa'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit)}</div><button onclick="event.stopPropagation();r.disponible=!r.disponible;renderAll();renderDashboard()" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px;margin-top:4px">${r.disponible?'Masquer':'Activer'}</button></div></div>`).join('')}`;
+    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${r.photo_facade_url}" onerror="this.src='https://via.placeholder.com/60x40/1c2640/7a8aaa'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><button onclick="event.stopPropagation();r.disponible=!r.disponible;renderAll();renderDashboard()" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px;margin-top:4px">${r.disponible?'Masquer':'Activer'}</button></div></div>`).join('')}`;
     case 'reservations':return`<div class="dash-title">Réservations</div>${reservationsDemo.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:flex-start;gap:7px"><div style="display:flex;justify-content:space-between;width:100%"><div><div style="font-weight:700;font-size:12px">${r.residence}</div><div style="font-size:11px;color:var(--text-muted)">👤 ${r.usager} · 📅 ${r.debut}→${r.fin} (${r.nb_nuits}n)</div></div><div style="text-align:right"><div style="font-weight:700;color:var(--accent);font-size:12px">${formatPrice(r.total)}</div><div class="resa-status ${r.statut}">${r.statut.replace('_',' ')}</div></div></div>${r.statut==='en_attente'?`<div style="display:flex;gap:7px"><button class="btn btn-success btn-sm" onclick="changerStatutResa(${r.id},'confirmee')">✓ Confirmer</button><button class="btn btn-danger btn-sm" onclick="changerStatutResa(${r.id},'annulee')">✗ Refuser</button></div>`:''}</div>`).join('')}`;
     case 'revenus':return`<div class="dash-title">Revenus</div><div class="dash-grid" style="grid-template-columns:1fr 1fr"><div class="dash-kpi"><div class="k-icon">📅</div><div class="k-val">${formatPrice(255000)}</div><div class="k-lbl">Ce mois</div></div><div class="dash-kpi"><div class="k-icon">📈</div><div class="k-val">${formatPrice(myProps.reduce((s,r)=>s+r.prix_par_nuit*20,0))}</div><div class="k-lbl">Projection</div></div></div>`;
 
@@ -10013,6 +10019,12 @@ async function traiterDemande(id,decision){
   showToast(r.ok?'success':'error',r.ok?(decision==='valider'?'✅ Propriétaire validé':'Demande refusée'):(d.detail||'Erreur'));
   await chargerAdmin();
 }
+async function modifierCompteAdmin(id,changes){
+  const r=await fetch(`${API}/admin/utilisateurs/${id}`,{method:'PATCH',headers:{'Authorization':`Bearer ${state.token}`,'Content-Type':'application/json'},body:JSON.stringify(changes)});
+  const d=await r.json().catch(()=>({}));
+  showToast(r.ok?'success':'error',r.ok?'✅ Compte mis à jour':(typeof d.detail==='string'?d.detail:'Erreur'));
+  if(r.ok) await chargerAdmin();
+}
 async function retirerResidenceAdmin(id){
   if(!confirm('Retirer cette résidence ? Elle sera archivée si elle a des réservations ou des avis.'))return;
   const r=await fetch(`${API}/residences/${id}`,{method:'DELETE',headers:{'Authorization':`Bearer ${state.token}`}});
@@ -10030,8 +10042,8 @@ function renderAdminTab(tab){
     <h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Demandes « devenir propriétaire » (${ADMIN.demandes.length})</h3>
     ${ADMIN.demandes.length?ADMIN.demandes.map(d=>`<div class="user-row"><div class="user-row-info"><div class="user-row-name">${d.utilisateur?d.utilisateur.prenom+' '+d.utilisateur.nom:'Compte #'+d.user_id}</div><div class="user-row-email">${d.utilisateur?.email||''} · ${[d.donnees.type_bien,d.donnees.ville,d.donnees.whatsapp].filter(Boolean).join(' · ')}</div></div><div class="user-row-actions"><button class="btn btn-success btn-sm" onclick="traiterDemande(${d.id},'valider')">✓</button><button class="btn btn-danger btn-sm" onclick="traiterDemande(${d.id},'refuser')">✗</button></div></div>`).join(''):'<p style="color:var(--text-muted);font-size:12px;margin-bottom:14px">Aucune demande en attente.</p>'}
     <h3 style="font-size:13px;font-weight:700;margin:16px 0 12px">Comptes (${ADMIN.users.length})</h3>
-    ${ADMIN.users.map(u=>`<div class="user-row"><div class="avatar">${(u.prenom||'?')[0]}${(u.nom||'?')[0]}</div><div class="user-row-info"><div class="user-row-name">${u.prenom} ${u.nom}</div><div class="user-row-email">${u.email} · ${roles[u.role]||u.role}${u.is_active?'':' · désactivé'}</div><div style="display:flex;gap:5px;margin-top:3px"><span class="verify-badge ${u.is_verified?'ok':'pending'}">${u.is_verified?'✓ Email vérifié':'⏳ Email non vérifié'}</span><span class="verify-badge ${u.documents_verified?'ok':'refused'}">${u.documents_verified?'📄 Pièces vérifiées':'📄 Pièces non vérifiées'}</span></div></div></div>`).join('')}`;
-  case 'residences':return`<h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Toutes les résidences (${state.residences.length})</h3>${state.residences.map(r=>`<div class="res-row"><img src="${r.photo_facade_url}" style="width:44px;height:34px;object-fit:cover;border-radius:6px" onerror="this.style.display='none'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement} · ${starsDisplay(r.note_moyenne)}</div></div><div><div class="res-row-price">${formatPrice(r.prix_par_nuit)}</div><span class="verify-badge ${r.disponible?'ok':'refused'}" style="margin-top:3px;display:block">${r.disponible?'Actif':'Inactif'}</span></div><button class="btn btn-danger btn-sm" onclick="retirerResidenceAdmin(${r.id})" style="margin-left:7px" title="Retirer">✗</button></div>`).join('')}`;
+    ${ADMIN.users.map(u=>`<div class="user-row"><div class="avatar">${(u.prenom||'?')[0]}${(u.nom||'?')[0]}</div><div class="user-row-info"><div class="user-row-name">${u.prenom} ${u.nom}</div><div class="user-row-email">${u.email} · ${roles[u.role]||u.role}${u.is_active?'':' · désactivé'}</div><div style="display:flex;gap:5px;margin-top:3px"><span class="verify-badge ${u.is_verified?'ok':'pending'}">${u.is_verified?'✓ Email vérifié':'⏳ Email non vérifié'}</span><span class="verify-badge ${u.documents_verified?'ok':'refused'}">${u.documents_verified?'📄 Pièces vérifiées':'📄 Pièces non vérifiées'}</span></div></div><div class="user-row-actions" style="flex-direction:column;gap:4px"><select onchange="modifierCompteAdmin(${u.id},{role:this.value})" style="font-size:11px;padding:3px;border-radius:6px">${['usager','proprietaire','admin'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${roles[x]}</option>`).join('')}</select><button class="btn btn-sm ${u.is_active?'btn-danger':'btn-success'}" onclick="modifierCompteAdmin(${u.id},{is_active:${!u.is_active}})">${u.is_active?'⛔ Désactiver':'✓ Réactiver'}</button>${u.documents_verified?'':`<button class="btn btn-sm btn-outline" onclick="modifierCompteAdmin(${u.id},{documents_verified:true})">📄 Pièces OK</button>`}</div></div>`).join('')}`;
+  case 'residences':return`<h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Toutes les résidences (${state.residences.length})</h3>${state.residences.map(r=>`<div class="res-row"><img src="${r.photo_facade_url}" style="width:44px;height:34px;object-fit:cover;border-radius:6px" onerror="this.style.display='none'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement} · ${starsDisplay(r.note_moyenne)}</div></div><div><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><span class="verify-badge ${r.disponible?'ok':'refused'}" style="margin-top:3px;display:block">${r.disponible?'Actif':'Inactif'}</span></div><button class="btn btn-danger btn-sm" onclick="retirerResidenceAdmin(${r.id})" style="margin-left:7px" title="Retirer">✗</button></div>`).join('')}`;
   case 'stats':{
     const n=state.residences.length;
     const notes=state.residences.filter(r=>r.nb_avis>0);

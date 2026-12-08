@@ -11,6 +11,9 @@ from models.residence import Residence
 from models.user import User
 from routers.auth import get_current_active_user, save_file
 from services.limitation import limiter, noter
+from services.devises import verifier_devise
+from services.audit import journaliser
+from decimal import Decimal
 
 router = APIRouter()
 
@@ -30,7 +33,7 @@ def res_to_dict(r, user_lat=None, user_lng=None):
         "id": r.id, "titre": r.titre, "description": r.description,
         "adresse": r.adresse, "ville": r.ville,
         "latitude": r.latitude, "longitude": r.longitude,
-        "type_logement": r.type_logement, "prix_par_nuit": r.prix_par_nuit,
+        "type_logement": r.type_logement, "prix_par_nuit": r.prix_par_nuit, "devise": r.devise or "XOF",
         "capacite": r.capacite, "nb_chambres": r.nb_chambres,
         "nb_salles_bain": r.nb_salles_bain, "superficie": r.superficie,
         "equipements": r.equipements or [],
@@ -146,6 +149,7 @@ def create_residence(
     nb_salles_bain: int = Form(1),
     superficie: Optional[float] = Form(None),
     equipements: Optional[str] = Form("[]"),
+    devise: str = Form("XOF"),
     photo_facade: UploadFile = File(...),
     photos_supplementaires: Optional[List[UploadFile]] = File(None),
     current_user: User = Depends(get_current_active_user),
@@ -161,6 +165,7 @@ def create_residence(
         raise HTTPException(403, "Accès refusé")
     if not (0 < prix_par_nuit <= 100_000_000):
         raise HTTPException(400, "Le prix doit être positif")
+    devise = verifier_devise(devise)
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise HTTPException(400, "Coordonnées GPS invalides")
     if not titre.strip() or len(titre) > 150 or len(adresse) > 300 or len(description or "") > 5000:
@@ -184,7 +189,7 @@ def create_residence(
         titre=titre, description=description, adresse=adresse,
         ville=ville,
         latitude=latitude, longitude=longitude,
-        type_logement=type_logement, prix_par_nuit=prix_par_nuit,
+        type_logement=type_logement, prix_par_nuit=Decimal(str(prix_par_nuit)), devise=devise,
         capacite=capacite, nb_chambres=nb_chambres,
         nb_salles_bain=nb_salles_bain, superficie=superficie,
         equipements=equip_list, disponible=True,
@@ -224,7 +229,7 @@ def update_residence(
     if prix_par_nuit is not None:
         if not (0 < prix_par_nuit <= 100_000_000):
             raise HTTPException(400, "Le prix doit être positif")
-        r.prix_par_nuit = prix_par_nuit
+        r.prix_par_nuit = Decimal(str(prix_par_nuit))
     if disponible is not None: r.disponible = disponible
     if equipements:
         try: r.equipements = json.loads(equipements)
@@ -246,11 +251,14 @@ def delete_residence(residence_id: int, current_user: User = Depends(get_current
         r.archived_at = datetime.now(timezone.utc)
         r.disponible = False
         db.commit()
+        journaliser(db, current_user, "residence.archivee", "residence", r.id, {"titre": r.titre})
         return {"message": "Résidence retirée de la recherche (historique conservé)", "archive": True}
     from models.user import Favori
     db.query(Favori).filter(Favori.residence_id == r.id).delete(synchronize_session=False)
+    rid, titre = r.id, r.titre
     db.delete(r)
     db.commit()
+    journaliser(db, current_user, "residence.supprimee", "residence", rid, {"titre": titre})
     return {"message": "Résidence supprimée", "archive": False}
 
 @router.get("/{residence_id}/dates-reservees")

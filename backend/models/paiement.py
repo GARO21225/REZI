@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Text, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Boolean, Numeric
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database import Base
@@ -31,11 +31,15 @@ class Paiement(Base):
     reservation_id = Column(Integer, ForeignKey("reservations.id"), nullable=False)
     usager_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
-    # Montants (FCFA entiers ; colonnes Float héritées, voir backlog P2-01)
-    montant = Column(Float, nullable=False)
-    montant_frais = Column(Float, default=0.0)
-    montant_total = Column(Float, nullable=False)
+    # Montants exacts. Le paiement Mobile Money est toujours en XOF ; pour une annonce en
+    # EUR / USD, le montant d'origine et le taux appliqué sont conservés.
+    montant = Column(Numeric(14, 2), nullable=False)
+    montant_frais = Column(Numeric(14, 2), default=0)
+    montant_total = Column(Numeric(14, 2), nullable=False)
     devise = Column(String, default="XOF")
+    montant_origine = Column(Numeric(14, 2))
+    devise_origine = Column(String(3))
+    taux_change = Column(Numeric(18, 6))
 
     # Mobile Money — valeurs de OperateurMobile / StatutPaiement, stockées en texte
     operateur = Column(String, nullable=False)

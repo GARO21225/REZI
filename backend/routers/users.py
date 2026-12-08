@@ -121,6 +121,8 @@ def traiter_demande(demande_id: int, decision: str, admin: User = Depends(get_ad
         if u and u.role == "usager":
             u.role = "proprietaire"
     db.commit()
+    from services.audit import journaliser
+    journaliser(db, admin, f"demande_proprietaire.{d.statut}", "demande_proprietaire", d.id, {"user_id": d.user_id})
     from services.notifications import notifier
     notifier(db, d.user_id, "compte",
              "Vous êtes propriétaire sur REZI" if decision == "valider" else "Demande propriétaire refusée",
