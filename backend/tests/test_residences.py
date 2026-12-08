@@ -36,3 +36,21 @@ def test_uploads_nosniff(client):
 def test_documentation_desactivable(client, settings):
     # en test (ENV=test) la documentation reste disponible ; en production elle est coupée (voir test_config)
     assert client.get("/openapi.json").status_code == 200
+
+
+def test_visite_360_d_une_residence(client):
+    """La fiche d'une résidence (séjour) expose ses visites 360° ; son propriétaire les dépose sur le bien lié."""
+    from conftest import creer_utilisateur, creer_residence, PNG
+    _, proprio = creer_utilisateur(email="proprio@x.ci", role="proprietaire")
+    _, autre = creer_utilisateur(email="autre@x.ci")
+    rid = creer_residence(client, proprio)
+    fiche = client.get(f"/api/residences/{rid}").json()
+    assert fiche["bien_id"] and fiche["visites_360"] == [] and fiche["modele_3d_url"] is None
+    envoi = lambda h, piece: client.post(f"/api/biens/{fiche['bien_id']}/medias", headers=h,
+                                         data={"type": "visite_360", "piece": piece}, files={"fichier": ("p.png", PNG, "image/png")})
+    assert envoi(autre, "Salon").status_code == 403          # seul le propriétaire
+    assert envoi(proprio, "Salon").status_code == 200
+    assert envoi(proprio, "Chambre").status_code == 200
+    fiche = client.get(f"/api/residences/{rid}").json()      # lecture publique
+    assert [v["piece"] for v in fiche["visites_360"]] == ["Salon", "Chambre"]
+    assert all(v["url"].startswith("/uploads/") and v["liens"] == [] for v in fiche["visites_360"])

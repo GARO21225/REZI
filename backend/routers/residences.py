@@ -131,7 +131,23 @@ def residences_geojson(
 def get_residence(residence_id: int, lat: Optional[float] = None, lng: Optional[float] = None, db: Session = Depends(get_db)):
     r = db.query(Residence).filter(Residence.id == residence_id).first()
     if not r: raise HTTPException(404, "Résidence introuvable")
-    return res_to_dict(r, lat, lng)
+    return {**res_to_dict(r, lat, lng), **immersion(db, r)}
+
+
+def immersion(db: Session, r) -> dict:
+    """Visites 360° et maquette 3D de la résidence : portées par son bien (module biens), où le
+    propriétaire les dépose (POST /api/biens/{bien_id}/medias, type visite_360 ou modele_3d)."""
+    from modules.biens.models import Bien, MediaBien
+    b = db.query(Bien).filter(Bien.residence_id == r.id).first()
+    if not b:
+        return {"bien_id": None, "visites_360": [], "modele_3d_url": None}
+    medias = db.query(MediaBien).filter(MediaBien.bien_id == b.id).order_by(MediaBien.ordre, MediaBien.id).all()
+    return {
+        "bien_id": b.id,
+        "visites_360": [{"id": m.id, "url": m.url, "piece": m.piece, "liens": m.liens or []}
+                        for m in medias if m.type == "visite_360"],
+        "modele_3d_url": b.modele_3d_url or next((m.url for m in medias if m.type == "modele_3d"), None),
+    }
 
 @router.post("/")
 def create_residence(

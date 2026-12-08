@@ -266,6 +266,21 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .yango-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(255,50,50,.4);}
 
 /* ── MODALS ── */
+.immersion-zone:empty{display:none}
+.immersion-zone{margin:0 0 16px}
+.immersion-titre{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-weight:700;font-size:14px}
+.immersion-vue{height:min(52vh,400px);border-radius:14px;overflow:hidden;background:var(--surface2)}
+.immersion-pieces{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
+.immersion-pieces button{flex-shrink:0;min-height:36px;padding:0 14px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,transform .15s cubic-bezier(.23,1,.32,1)}
+.immersion-pieces button:active{transform:scale(.97)}
+.immersion-pieces button[aria-current="true"]{border-color:var(--accent);background:var(--accent);color:#1a1205}
+.immersion-aide{font-size:11px;color:var(--text-muted);margin-top:4px}
+.immersion-ajout{margin-top:10px;padding:12px;border:1.5px dashed var(--border);border-radius:12px;display:grid;gap:8px}
+.immersion-ajout input{background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;color:var(--text);padding:9px 11px;font-size:12px;font-family:inherit;width:100%}
+.rezi-passage{width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:9999px;cursor:pointer;background:rgba(11,15,26,.72);border:2px solid #f5a623;box-shadow:0 4px 16px rgba(0,0,0,.45);display:grid;place-items:center;transition:transform .2s ease-out}
+.rezi-passage::before{content:"";width:14px;height:14px;border-top:3px solid #f5a623;border-right:3px solid #f5a623;transform:translateY(3px) rotate(-45deg)}
+@media (hover:hover){.rezi-passage:hover{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.rezi-passage,.immersion-pieces button{transition:none}}
 .offre-switch{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:10px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px}
 .offre-btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border:none;border-radius:9px;background:transparent;color:var(--text-muted);font-size:12px;font-weight:700;cursor:pointer;transition:background-color .15s ease,color .15s ease,transform .15s cubic-bezier(.23,1,.32,1)}
 .offre-btn:active{transform:scale(.97)}
@@ -3779,6 +3794,7 @@ function ouvrirDetailBien(r){
   const chip=(ic,t)=>t==null||t===''||t==='—'?'':`<span class="bien-chip"><i class="fas ${ic}"></i>${esc(String(t))}</span>`;
   document.getElementById('bien-contenu').innerHTML=`
     ${galerie}
+    <div id="immersion-b${b.id}" class="immersion-zone"></div>
     <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700">${state.offre==='vente'?'À vendre':'À louer'} · ${esc(b.reference)}</div>
     <h2 id="bien-titre" style="font-family:'Playfair Display',serif;font-size:22px;margin:4px 0 2px">${esc(b.titre)}</h2>
     <div style="font-size:12px;color:var(--text-muted)"><i class="fas fa-location-dot"></i> ${esc(r.adresse||'')}${r.ville?', '+esc(r.ville):''}</div>
@@ -3805,6 +3821,8 @@ function ouvrirDetailBien(r){
       <button class="btn btn-primary" type="submit" style="width:100%;padding:12px">Envoyer ma demande</button>
     </form>`;
   openModal('modal-bien');
+  const visites=(b.medias||[]).filter(m=>m.type==='visite_360'&&m.url.startsWith('/uploads/'));
+  if(visites.length)afficherVisite('immersion-b'+b.id, visites, visites[0].id);
 }
 
 async function contacterAgence(bienId, form){
@@ -3825,6 +3843,115 @@ async function contacterAgence(bienId, form){
     showToast('error',e.message);
     bouton.disabled=false;bouton.textContent='Envoyer ma demande';
   }
+}
+
+
+// ══ Visite immersive 360° (Pannellum, MIT) — dans la fiche, sans quitter le site ══
+// Chaque pièce : photo 360° (format 2:1) ou panorama de téléphone (affiché sur l'angle qu'il couvre,
+// sans étirement). Flèches de passage entre pièces (placées dans l'espace pro). Pannellum n'est
+// téléchargé que si une visite existe.
+const PANNELLUM_URL='https://unpkg.com/pannellum@2.5.6/build/';
+let _chargementPannellum=null, _vueImmersive=null;
+function chargerPannellum(){
+  if(window.pannellum)return Promise.resolve();
+  if(_chargementPannellum)return _chargementPannellum;
+  _chargementPannellum=new Promise((ok,ko)=>{
+    const l=document.createElement('link');l.rel='stylesheet';l.href=PANNELLUM_URL+'pannellum.css';document.head.appendChild(l);
+    const sc=document.createElement('script');sc.src=PANNELLUM_URL+'pannellum.js';sc.onload=ok;sc.onerror=()=>{_chargementPannellum=null;ko(new Error('pannellum'));};
+    document.head.appendChild(sc);
+  });
+  return _chargementPannellum;
+}
+function geometriePano(w,h){
+  const r=w/h;
+  if(r>=1.9&&r<=2.1)return{complet:true,haov:360,vaov:180,minPitch:-90,maxPitch:90};
+  let vaov=70,haov=r*vaov;                         // téléphone tenu en hauteur : ~70° de champ vertical
+  if(haov>=360){haov=360;vaov=360/r;}
+  vaov=Math.min(vaov,180);
+  const g={complet:false,haov:Math.round(haov),vaov:Math.round(vaov),minPitch:-vaov/2,maxPitch:vaov/2};
+  if(haov<360){g.minYaw=-haov/2;g.maxYaw=haov/2;}
+  return g;
+}
+function champMaxPano(g,proportion){
+  if(g.complet)return 120;
+  const rad=Math.PI/180;
+  return Math.max(20,Math.min(120,2*Math.atan(Math.tan(g.vaov*0.95/2*rad)*proportion)/rad));
+}
+async function preparerPano(url){
+  const img=new Image();img.crossOrigin='anonymous';img.src=url;await img.decode();
+  const geo=geometriePano(img.naturalWidth,img.naturalHeight);
+  let max=4096;try{const gl=document.createElement('canvas').getContext('webgl');max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096,8192);}catch(e){}
+  const k=Math.min(1,max/img.naturalWidth,max/img.naturalHeight);
+  if(k>=1)return{src:url,geo};
+  const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.9));
+  return{src:URL.createObjectURL(blob),geo};
+}
+const nomPiece=(s,i)=>s.piece||('Pièce '+(i+1));
+async function afficherVisite(zoneId,scenes,sceneId,extra=''){
+  const zone=document.getElementById(zoneId);if(!zone||!scenes.length)return;
+  const i=Math.max(0,scenes.findIndex(x=>x.id===sceneId));const scene=scenes[i];
+  zone.innerHTML=`<div class="immersion-titre"><span><i class="fas fa-vr-cardboard" style="color:var(--accent)"></i> Visite immersive 360°</span>
+      <span style="font-size:11px;color:var(--text-muted);font-weight:500">${scenes.length>1?scenes.length+' pièces':''}</span></div>
+    <div class="immersion-vue"><div id="${zoneId}-vue" style="width:100%;height:100%"></div></div>
+    ${scenes.length>1?`<div class="immersion-pieces" role="group" aria-label="Pièces">${scenes.map((x,j)=>`<button type="button" aria-current="${x.id===scene.id}" onclick="afficherVisite('${zoneId}',_scenes['${zoneId}'],${x.id},_extra['${zoneId}'])">${esc(nomPiece(x,j))}</button>`).join('')}</div>`:''}
+    <div class="immersion-aide" id="${zoneId}-aide">Faites glisser pour regarder autour${scenes.length>1?' ; les flèches dorées mènent aux autres pièces':''}.</div>${extra}`;
+  _scenes[zoneId]=scenes;_extra[zoneId]=extra;
+  try{
+    await chargerPannellum();
+    const el=document.getElementById(zoneId+'-vue');
+    const p=await preparerPano(scene.url);const g=p.geo;
+    const champ=champMaxPano(g,el.clientWidth/Math.max(1,el.clientHeight));
+    const noms=new Map(scenes.map((x,j)=>[x.id,nomPiece(x,j)]));
+    if(_vueImmersive){try{_vueImmersive.destroy();}catch(e){}}
+    _vueImmersive=pannellum.viewer(el,{type:'equirectangular',panorama:p.src,autoLoad:true,showZoomCtrl:true,compass:false,
+      title:scenes.length>1?nomPiece(scene,i):undefined,haov:g.haov,vaov:g.vaov,vOffset:0,minPitch:g.minPitch,maxPitch:g.maxPitch,
+      ...(g.minYaw!==undefined?{minYaw:g.minYaw,maxYaw:g.maxYaw}:{}),hfov:g.complet?100:champ,maxHfov:champ,minHfov:Math.min(30,champ),
+      hotSpots:(scene.liens||[]).filter(l=>noms.has(l.vers)).map(l=>({pitch:l.pitch,yaw:l.yaw,type:'info',cssClass:'rezi-passage',
+        text:'Aller : '+(l.texte||noms.get(l.vers)),clickHandlerFunc:()=>afficherVisite(zoneId,scenes,l.vers,extra)})),
+      strings:{loadButtonLabel:'Charger la visite',loadingLabel:'Chargement…'}});
+    if(!g.complet)document.getElementById(zoneId+'-aide').textContent=`Panorama sur ${g.haov}° — faites glisser pour regarder autour.`;
+  }catch(e){
+    const v=document.getElementById(zoneId+'-vue');if(v)v.innerHTML='<p style="padding:20px;font-size:12px;color:var(--text-muted)">La visite n\'a pas pu être chargée.</p>';
+  }
+}
+const _scenes={},_extra={};
+
+async function chargerImmersionResidence(r){
+  const zoneId='immersion-r'+r.id;
+  try{
+    const resp=await fetch(`${API}/residences/${r.id}`,{signal:AbortSignal.timeout(8000)});
+    if(!resp.ok)return;
+    const d=nettoyerDonnees(await resp.json());
+    const proprio=state.user&&(state.user.id===d.proprietaire_id||state.user.role==='admin')&&d.bien_id;
+    const ajout=proprio?`<form class="immersion-ajout" onsubmit="event.preventDefault();ajouterVisite360(${d.bien_id},${r.id},this)">
+        <div style="font-size:12px;font-weight:700"><i class="fas fa-plus"></i> Ajouter une visite 360° (propriétaire)</div>
+        <input type="file" name="fichier" accept="image/jpeg,image/png,image/webp" required/>
+        <input name="piece" placeholder="Pièce (Salon, Chambre 1, Terrasse…)" list="pieces-suggerees"/>
+        <datalist id="pieces-suggerees"><option value="Salon"><option value="Chambre 1"><option value="Chambre 2"><option value="Cuisine"><option value="Salle de bain"><option value="Terrasse"><option value="Piscine"><option value="Façade"></datalist>
+        <div style="font-size:10.5px;color:var(--text-muted)">Photo 360° (format 2:1) pour une immersion complète, ou panorama pris au téléphone.</div>
+        <button class="btn btn-primary" type="submit" style="justify-content:center">Ajouter</button>
+      </form>`:'';
+    const extra=(d.modele_3d_url?`<a class="btn btn-outline" href="/pro/luxe/${d.bien_id}" style="margin-top:8px;text-decoration:none;justify-content:center;width:100%"><i class="fas fa-cube"></i> Voir la maquette 3D</a>`:'')+ajout;
+    const visites=(d.visites_360||[]).filter(v=>String(v.url).startsWith('/uploads/'));
+    if(visites.length)afficherVisite(zoneId,visites,visites[0].id,extra);
+    else{const z=document.getElementById(zoneId);if(z)z.innerHTML=extra;}
+  }catch(e){}
+}
+
+async function ajouterVisite360(bienId,residenceId,form){
+  const bouton=form.querySelector('button[type=submit]');if(bouton.disabled)return;
+  const f=new FormData(form);const corps=new FormData();
+  corps.append('type','visite_360');corps.append('fichier',f.get('fichier'));if(f.get('piece'))corps.append('piece',f.get('piece'));
+  bouton.disabled=true;bouton.textContent='Envoi…';
+  try{
+    const resp=await fetch(`${API}/biens/${bienId}/medias`,{method:'POST',headers:{'Authorization':`Bearer ${state.token}`},body:corps});
+    const data=await resp.json().catch(()=>({}));
+    if(!resp.ok)throw new Error(typeof data.detail==='string'?data.detail:'Envoi impossible.');
+    showToast('success','Visite 360° ajoutée.');
+    const r=state.residences.find(x=>x.id===residenceId);if(r)chargerImmersionResidence(r);
+  }catch(e){showToast('error',e.message);bouton.disabled=false;bouton.textContent='Ajouter';}
 }
 
 function afficherSkeletons() {
@@ -8030,6 +8157,7 @@ function openDetail(id){
       </button>`:''}
       <div class="photo-count">📸 ${totalPhotos}</div>
     </div>
+    <div id="immersion-r${r.id}" class="immersion-zone"></div>
     <div class="detail-info">
       <div class="detail-stat"><div class="val">${r.nb_chambres}</div><div class="lbl">Chambre(s)</div></div>
       <div class="detail-stat"><div class="val">${r.capacite}</div><div class="lbl">Personnes max</div></div>
@@ -8193,6 +8321,7 @@ function openDetail(id){
   `;
   openModal('modal-detail');
   setTimeout(() => renderAvisSection(id), 200);
+  chargerImmersionResidence(r);
   selectResidence(id);
   
   // Initialiser le calendrier après que le modal soit affiché
