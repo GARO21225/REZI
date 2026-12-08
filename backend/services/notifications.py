@@ -21,7 +21,7 @@ _EN_COURS = set()  # références des tâches en cours (évite leur ramassage pr
 ICONES = {
     "nouvelle_reservation": "📅", "reservation_confirmee": "✅", "reservation_refusee": "❌",
     "reservation_annulee": "❌", "reservation_terminee": "🏁", "paiement_recu": "💳",
-    "nouvel_avis": "⭐", "nouveau_message": "💬", "compte": "🛡️",
+    "nouvel_avis": "⭐", "nouveau_message": "💬", "compte": "🛡️", "nouveau_lead": "🧲", "rendez_vous": "🗓️",
 }
 
 

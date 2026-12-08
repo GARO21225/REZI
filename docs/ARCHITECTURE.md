@@ -16,6 +16,9 @@ backend/
                        administrateur, agent, lecteur) ; contrôle d'accès `acces.exiger()`
     biens/             biens (Property), médias, documents privés, mandats ;
                        structure physique : parcelles → bâtiments → niveaux → lots
+    crm/               clients, prospects (leads), opportunités (pipeline), interactions,
+                       rendez-vous et visites (comptes rendus), relances, tableau de bord,
+                       formulaire public « contacter / visiter » sur un bien
   alembic/versions/  migrations (seule façon de modifier le schéma ; toutes additives)
   tests/             pytest sur PostgreSQL/PostGIS réel
 ```
