@@ -35,7 +35,7 @@
 | **patrimoine** (jumeau numérique) | Équipements par bâtiment, niveau ou lot (position dans le modèle 3D fourni), interventions de maintenance et leur suivi, vue « jumeau » avec indicateurs et coûts |
 | **sig** | Zones et points d'intérêt importés avec leur source. Import GeoJSON / KML (XML durci contre les fichiers piégés), export GeoJSON / KML. Environnement d'un bien : zones, alertes inondation, points d'intérêt proches. Distances |
 | **location** (gestion locative) | Bail établi par le propriétaire du bien ou l'agence sous mandat (un seul bail en cours par bien), locataire rattaché à son compte REZI s'il en a un. Échéance mensuelle loyer + charges, premier et dernier mois **au prorata**, jamais de mois futur. Encaissements **reçus** (espèces, virement, Mobile Money, chèque) imputés du plus ancien au plus récent ; ni trop-perçu ni paiement daté dans le futur ; rien n'est supprimé. **Quittance** numérotée (QT-AAAA-NNNNNN) imprimable, seulement pour une échéance soldée. Résiliation sans effacer les échéances émises. Tableau de bord : attendu, encaissé, impayés, taux de recouvrement |
-| **tâches planifiées** (`services/planificateur.py`) | Lancées par l'API toutes les 15 min (pas de crontab) : rappel au locataire et alerte au gestionnaire pour chaque échéance en retard, rappel à l'agent pour chaque relance CRM échue — **une seule fois** par élément (daté en base), un seul processus à la fois (verrou PostgreSQL) |
+| **tâches planifiées** (`services/planificateur.py`, `taches.py`) | Conteneur **Celery** relié à **Valkey** toutes les 15 min (pas de crontab ; sans Valkey, l'API les exécute elle-même) : rappel au locataire et alerte au gestionnaire pour chaque échéance en retard, rappel à l'agent pour chaque relance CRM échue — **une seule fois** par élément (daté en base), un seul processus à la fois (verrou PostgreSQL) |
 | **messagerie v2** | Groupes, participants et administrateurs, pièces jointes privées, recherche, lecture par participant, messages système, lien de visioconférence Jitsi. Conversations existantes reprises |
 
 ## Interfaces
@@ -61,7 +61,7 @@
 
 ## Licences des composants ajoutés
 
-GeoAlchemy2 (MIT), defusedxml (PSF), email-validator (Unlicense), React et React Router (MIT), Vite (MIT), Tailwind CSS (MIT), MapLibre GL JS (BSD-3), Three.js (MIT), Pannellum (MIT), Vitest et Testing Library (MIT). Tous peuvent être utilisés dans un produit commercial.
+GeoAlchemy2 (MIT), defusedxml (PSF), email-validator (Unlicense), Celery et Kombu (BSD-3), client redis-py (MIT), Valkey (BSD-3 — retenu plutôt que Redis, dont le serveur est passé sous licences AGPL / SSPL / RSAL), React et React Router (MIT), Vite (MIT), Tailwind CSS (MIT), MapLibre GL JS (BSD-3), Three.js (MIT), Pannellum (MIT), Vitest et Testing Library (MIT). Tous peuvent être utilisés dans un produit commercial.
 
 ## Suite proposée
 

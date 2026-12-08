@@ -11,6 +11,13 @@
 - `GET /health` : le processus répond (vivacité).
 - `GET /ready` : base joignable **et** dernière migration appliquée — utilisé par le `healthcheck` Docker du backend (`docker compose ps` affiche `healthy`).
 
+## Tâches de fond (Celery + Valkey)
+
+- Conteneur `taches` (même image que le backend) : `celery worker -B`, rappels toutes les `PLANIFICATEUR_INTERVALLE` secondes (900 par défaut).
+- File de messages : conteneur `valkey` (aucun port publié, données dans le volume `valkey`, 128 Mo maximum).
+- État : `docker compose logs --tail=50 taches` (lignes « Planificateur : … » et « succeeded ») ; `docker compose exec taches celery -A taches inspect ping`.
+- Si `taches` est arrêté, aucun rappel ne part, mais l'API fonctionne normalement ; les rappels manqués partent au redémarrage (chaque élément est daté en base, jamais envoyé deux fois).
+
 ## Journaux
 
 - Une ligne JSON par requête (`rezi.acces`) : méthode, chemin **sans paramètres** (le jeton WebSocket y figure), statut, durée, IP, identifiant de requête (`X-Request-ID`, renvoyé au client).

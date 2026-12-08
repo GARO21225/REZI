@@ -19,7 +19,7 @@ services:
   backend:
     build: ./backend
     container_name: rezi_backend
-    environment:
+    environment: &env-backend
       DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/rezi
       # Obligatoire : le backend refuse de démarrer si elle est vide (openssl rand -hex 32)
       SECRET_KEY: ${SECRET_KEY:-}
@@ -45,6 +45,9 @@ services:
       MTN_ENV: ${MTN_ENV:-sandbox}
       WAVE_API_KEY: ${WAVE_API_KEY:-}
       WAVE_WEBHOOK_SECRET: ${WAVE_WEBHOOK_SECRET:-}
+      # Tâches de fond : file Valkey ; les rappels périodiques tournent dans le conteneur « taches »
+      CELERY_BROKER_URL: redis://valkey:6379/0
+      PLANIFICATEUR_INTERVALLE: ${PLANIFICATEUR_INTERVALLE:-900}
       PORT: 8000
     volumes:
       - uploads:/app/uploads
@@ -68,6 +71,51 @@ services:
         alembic upgrade head &&
         uvicorn main:app --host 0.0.0.0 --port 8000
       "
+
+  # File de messages des tâches de fond. Valkey (BSD-3), successeur libre de Redis.
+  # Aucun port publié : seuls backend et taches le joignent, sur le réseau interne.
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: rezi_valkey
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction", "--save", "60 1"]
+    volumes:
+      - valkey:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # Tâches de fond (Celery, BSD-3) : même code et même configuration que le backend.
+  # -B : l'ordonnanceur tourne dans ce même conteneur (rappels de loyers, relances CRM).
+  taches:
+    build: ./backend
+    container_name: rezi_taches
+    environment:
+      <<: *env-backend
+    command: ["celery", "-A", "taches", "worker", "-B", "--loglevel=INFO", "--concurrency=2",
+              "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      backend:
+        condition: service_healthy      # migrations appliquées avant le premier passage
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A taches inspect ping -d celery@$$HOSTNAME --timeout 10 | grep -q pong"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
 
   flutter_app:
     build: ./flutter_app
@@ -105,3 +153,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  valkey:

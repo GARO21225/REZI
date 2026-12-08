@@ -60,8 +60,13 @@ def _diffuser(user_id: int, fcm_token, payload: dict, push: bool):
         # possède les connexions WebSocket ; la requête n'attend pas l'envoi.
         try:
             anyio.from_thread.run_sync(planifier)
-        except Exception as e:  # pragma: no cover
-            logger.warning("Notification non diffusée : %s", type(e).__name__)
+        except Exception:
+            # Hors de l'API (worker Celery) : pas de boucle ni de WebSocket ouvert dans ce processus.
+            # La notification est déjà en base (cloche) ; le push part directement.
+            try:
+                asyncio.run(envoyer())
+            except Exception as e:  # pragma: no cover
+                logger.warning("Notification non diffusée : %s", type(e).__name__)
 
 
 def notifier(db: Session, user_id: int, type_: str, titre: str, texte: str = "",

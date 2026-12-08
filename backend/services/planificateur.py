@@ -1,5 +1,7 @@
 """
-Tâches périodiques, exécutées par l'API elle-même (pas de crontab à poser sur le serveur).
+Tâches périodiques (pas de crontab à poser sur le serveur). En production, elles tournent dans
+le conteneur « taches » (Celery + Valkey, voir taches.py) ; sans CELERY_BROKER_URL
+(développement, tests), l'API les exécute elle-même dans une boucle interne.
 
 Toutes les PLANIFICATEUR_INTERVALLE secondes (défaut 15 min) :
   - loyers : une échéance impayée après sa date limite déclenche UN rappel au locataire (s'il a
@@ -124,6 +126,9 @@ async def _boucle():
 
 def demarrer():
     global _tache
+    if settings.CELERY_BROKER_URL:
+        logger.info("Tâches périodiques confiées à Celery (conteneur « taches »)")
+        return
     if settings.PLANIFICATEUR_ACTIF and _tache is None:
         _tache = asyncio.get_running_loop().create_task(_boucle())
         logger.info("Planificateur démarré (toutes les %s s)", settings.PLANIFICATEUR_INTERVALLE)

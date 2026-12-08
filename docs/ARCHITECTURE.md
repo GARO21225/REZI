@@ -34,8 +34,11 @@ backend/
                        et du dernier mois, jamais de mois futur), encaissements reçus imputés du plus
                        ancien au plus récent, quittances numérotées (QT-…) pour les échéances soldées,
                        tableau de bord (attendu, encaissé, impayés, recouvrement)
-  services/planificateur.py  tâches périodiques lancées par l'API (rappels de loyers en retard,
-                       relances CRM échues) : une seule fois par élément, verrou PostgreSQL
+  services/planificateur.py  tâches périodiques (rappels de loyers en retard, relances CRM échues) :
+                       une seule fois par élément, verrou PostgreSQL
+  taches.py          Celery (BSD-3) : conteneur « taches » (worker + ordonnanceur) relié à Valkey
+                       (BSD-3) ; sans Valkey, l'API exécute elle-même les tâches périodiques
+  registre_modeles.py  charge tous les modèles (worker, scripts) 
   alembic/versions/  migrations (seule façon de modifier le schéma ; toutes additives)
   tests/             pytest sur PostgreSQL/PostGIS réel
 ```

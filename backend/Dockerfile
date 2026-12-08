@@ -1,6 +1,8 @@
 FROM python:3.11-slim
 
 WORKDIR /app
+# imports du projet trouvés quel que soit le lanceur (uvicorn, alembic, celery)
+ENV PYTHONPATH=/app
 
 # Dépendances système
 RUN apt-get update && apt-get install -y \
