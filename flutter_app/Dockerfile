@@ -6,7 +6,7 @@ RUN flutter pub get
 COPY . .
 # servie sous /app/ (le site historique, carte d'abord, occupe la racine)
 RUN flutter build web --release --base-href /app/ \
-    --dart-define=API_BASE_URL=http://204.168.229.74:8081/api
+    --dart-define=API_BASE_URL=/api
 
 # ── Étape 2 : servir le build statique ──
 FROM nginx:alpine

@@ -572,8 +572,10 @@ class ApiService {
       _json('POST', '/transactions/$id/messages', corps: {'contenu': contenu});
 
   Uri messagesWebSocketUrl(String userId, String token) {
-    final isSecure = baseUrl.startsWith('https');
-    final host = baseUrl.replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'/api/?$'), '');
+    // API sur la même origine (« /api », Flutter web) : hôte et protocole de la page (https → wss)
+    final base = baseUrl.startsWith('http') ? baseUrl : '${Uri.base.origin}$baseUrl';
+    final isSecure = base.startsWith('https');
+    final host = base.replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'/api/?$'), '');
     return Uri.parse('${isSecure ? 'wss' : 'ws'}://$host/api/messages/ws/$userId?token=$token');
   }
 }

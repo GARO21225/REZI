@@ -1,0 +1,22 @@
+# REZI — HTTPS sur l'adresse IP du serveur (certificat Let's Encrypt gratuit, renouvelé tout seul).
+# Activé par scripts/activer-https.sh, qui ajoute ce fichier à COMPOSE_FILE dans .env : ensuite,
+# toutes les commandes « docker compose » habituelles l'incluent automatiquement.
+services:
+  frontend:
+    ports:
+      - "80:8080"     # vérifications Let's Encrypt + renvoi vers https://
+      - "443:443"
+    environment:
+      REZI_ANCIENNE_ORIGINE: ${REZI_ANCIENNE_ORIGINE:-}
+
+  # Renouvelle le certificat (valable 6 jours pour une adresse IP) : vérifie toutes les 12 h,
+  # renouvelle à mi-vie ; nginx recharge le nouveau certificat toutes les 6 h.
+  certificats:
+    image: certbot/certbot:v5.10.0
+    container_name: rezi_certificats
+    volumes:
+      - ./certificats:/etc/letsencrypt
+      - ./certificats/acme:/var/www/acme
+    entrypoint: /bin/sh
+    command: -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/acme --quiet; sleep 12h & wait $${!}; done'
+    restart: unless-stopped

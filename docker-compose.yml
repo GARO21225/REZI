@@ -164,6 +164,12 @@ services:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       # Fond de carte auto-hébergé (rempli par scripts/fond-de-carte.sh, vide sinon)
       - ./tuiles:/usr/share/nginx/tuiles:ro
+      # HTTPS (scripts/activer-https.sh) : règles communes, modèle du serveur 443, certificats
+      - ./nginx/site.conf:/etc/nginx/rezi/site.conf:ro
+      - ./nginx/https.conf.modele:/etc/nginx/rezi/https.conf.modele:ro
+      - ./nginx/activer-https.sh:/docker-entrypoint.d/40-rezi-https.sh:ro
+      - ./certificats:/etc/nginx/certificats:ro
+      - ./certificats/acme:/var/www/acme:ro
     depends_on:
       - backend
       - flutter_app

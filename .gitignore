@@ -10,3 +10,9 @@ backend/uploads/
 # fond de carte téléchargé sur le serveur (scripts/fond-de-carte.sh)
 tuiles/*
 !tuiles/.gitkeep
+# certificats HTTPS (scripts/activer-https.sh) : jamais dans le dépôt
+certificats/*
+!certificats/.gitkeep
+!certificats/acme/
+certificats/acme/*
+!certificats/acme/.gitkeep
