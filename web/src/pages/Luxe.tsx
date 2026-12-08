@@ -21,11 +21,14 @@ export function Luxe() {
   if (erreur) return <div className="grid min-h-screen place-items-center bg-nuit-900 text-or-400">Ce bien n'est pas disponible.</div>;
   if (!b) return <div className="min-h-screen bg-nuit-900" />;
   const photos = b.medias.filter((m) => m.type === "photo");
-  const visite = b.medias.find((m) => m.type === "visite_360");
+  const visites = b.medias.filter((m) => m.type === "visite_360");
+  const scenes = visites.filter((m) => m.url.startsWith("/uploads/"));   // panoramas hébergés par REZI
+  const visite = visites[0];
   const plans = b.medias.filter((m) => m.type === "plan");
   const modele3d = b.modele_3d_url || b.medias.find((m) => m.type === "modele_3d")?.url;
-  const visiteImage = visite && visite.url.startsWith("/uploads/") ? visite.url : null;
-  const visiteExterne = !visiteImage ? (visite?.url || b.visite_360_url) : null;
+  const visiteExterne = scenes.length === 0 ? (visite?.url || b.visite_360_url) : null;
+  // présentation des pièces : photos regroupées par pièce (« Salon », « Chambre 1 »…), sans pièce à la fin
+  const pieces = Array.from(new Set(photos.map((p) => p.piece || ""))).sort((a, c) => (a === "") === (c === "") ? 0 : a === "" ? 1 : -1);
   return (
     <div className="min-h-screen bg-nuit-900 text-stone-200">
       <header className="relative h-[80vh] min-h-[480px] overflow-hidden">
@@ -51,22 +54,29 @@ export function Luxe() {
 
         {photos.length > 1 && (
           <section>
-            <h2 className="mb-6 font-serif text-3xl text-white">Galerie</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {photos.map((p) => (
-                <button key={p.id} onClick={() => setPhoto(p.url)} className="group relative overflow-hidden" aria-label={`Agrandir ${p.piece ?? "la photo"}`}>
-                  <img src={p.url} alt={p.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-105" />
-                  {p.piece && <span className="absolute bottom-2 left-2 bg-nuit-900/70 px-2 py-0.5 text-xs uppercase tracking-widest">{p.piece}</span>}
-                </button>
+            <h2 className="mb-6 font-serif text-3xl text-white">{pieces.length > 1 ? "Les pièces" : "Galerie"}</h2>
+            <div className="space-y-10">
+              {pieces.map((piece) => (
+                <div key={piece || "autres"}>
+                  {pieces.length > 1 && <h3 className="mb-3 text-xs uppercase tracking-[0.3em] text-or-400">{piece || "Autres vues"}</h3>}
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                    {photos.filter((p) => (p.piece || "") === piece).map((p) => (
+                      <button key={p.id} onClick={() => setPhoto(p.url)} className="group relative overflow-hidden" aria-label={`Agrandir ${p.piece ?? "la photo"}`}>
+                        <img src={p.url} alt={p.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-105" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </section>
         )}
 
-        {(visiteImage || visiteExterne) && (
+        {(scenes.length > 0 || visiteExterne) && (
           <section>
-            <h2 className="mb-6 font-serif text-3xl text-white">Visite immersive 360°</h2>
-            {visiteImage ? <Suspense fallback={null}><Visite360 image={visiteImage} titre={b.titre} /></Suspense>
+            <h2 className="mb-2 font-serif text-3xl text-white">Visite immersive 360°</h2>
+            {scenes.length > 1 && <p className="mb-6 text-sm text-stone-400">{scenes.length} pièces — suivez les flèches dorées ou choisissez une pièce.</p>}
+            {scenes.length > 0 ? <div className="text-or-400"><Suspense fallback={null}><Visite360 scenes={scenes} titre={b.titre} /></Suspense></div>
               : <iframe title="Visite 360°" src={visiteExterne!} className="h-[60vh] w-full rounded-2xl" sandbox="allow-scripts allow-same-origin allow-fullscreen" allow="fullscreen; xr-spatial-tracking" />}
           </section>
         )}

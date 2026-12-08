@@ -1,6 +1,9 @@
 export interface Utilisateur { id: number; email: string; prenom: string; nom: string; role: string }
 export interface Organisation { id: number; nom: string; type: string; ville?: string; mon_role?: string }
-export interface Media { id: number; type: string; url: string; titre?: string; piece?: string; ordre: number }
+export interface Media {
+  id: number; type: string; url: string; titre?: string; piece?: string; ordre: number;
+  liens?: { vers: number; yaw: number; pitch: number; texte?: string | null }[] | null;
+}
 export interface Bien {
   id: number; reference: string; titre: string; description?: string; type_bien: string; categorie: string;
   mode: string; statut: string; luxe: boolean; organisation_id?: number;

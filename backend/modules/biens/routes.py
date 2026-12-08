@@ -104,6 +104,13 @@ class BienIn(BaseModel):
         return v
 
 
+class LienVisite(BaseModel):
+    vers: int
+    yaw: float = Field(..., ge=-180, le=180)
+    pitch: float = Field(..., ge=-90, le=90)
+    texte: Optional[str] = Field(None, max_length=100)
+
+
 class MediaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -111,7 +118,16 @@ class MediaOut(BaseModel):
     url: str
     titre: Optional[str] = None
     piece: Optional[str] = None
+    liens: Optional[List[LienVisite]] = None
     ordre: int
+
+
+class MediaMaj(BaseModel):
+    """Champs modifiables d'un média ; ceux qui sont omis ne changent pas."""
+    titre: Optional[str] = Field(None, max_length=200)
+    piece: Optional[str] = Field(None, max_length=100)
+    ordre: Optional[int] = Field(None, ge=0, le=10000)
+    liens: Optional[List[LienVisite]] = Field(None, max_length=20)
 
 
 class BienOut(BaseModel):
@@ -352,13 +368,42 @@ def ajouter_media(bien_id: int, request: Request, type: str = Form("photo"), tit
     return m
 
 
+@router.patch("/{bien_id}/medias/{media_id}", response_model=MediaOut)
+def modifier_media(bien_id: int, media_id: int, data: MediaMaj, user: User = Depends(get_current_active_user),
+                   db: Session = Depends(get_db)):
+    """Nom de pièce, titre, ordre ; pour une visite 360°, passages vers les autres pièces."""
+    _modifiable(db, user, bien_id)
+    m = db.query(MediaBien).filter(MediaBien.id == media_id, MediaBien.bien_id == bien_id).first()
+    if not m:
+        raise HTTPException(404, "Média introuvable")
+    champs = data.model_dump(exclude_unset=True)
+    if "liens" in champs:
+        if m.type != "visite_360":
+            raise HTTPException(400, "Les passages ne concernent que les visites 360°")
+        cibles = {x.id for x in db.query(MediaBien).filter(MediaBien.bien_id == bien_id, MediaBien.type == "visite_360").all()}
+        for lien in data.liens or []:
+            if lien.vers not in cibles or lien.vers == m.id:
+                raise HTTPException(400, "Un passage mène à une autre visite 360° de ce bien")
+        champs["liens"] = [x.model_dump() for x in data.liens or []]
+    for k, v in champs.items():
+        setattr(m, k, (v.strip() or None) if isinstance(v, str) else v)
+    db.commit()
+    db.refresh(m)
+    return m
+
+
 @router.delete("/{bien_id}/medias/{media_id}")
 def retirer_media(bien_id: int, media_id: int, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
     _modifiable(db, user, bien_id)
     n = db.query(MediaBien).filter(MediaBien.id == media_id, MediaBien.bien_id == bien_id).delete()
-    db.commit()
     if not n:
         raise HTTPException(404, "Média introuvable")
+    # les passages des autres pièces qui menaient à ce média disparaissent avec lui
+    for autre in db.query(MediaBien).filter(MediaBien.bien_id == bien_id, MediaBien.liens.isnot(None)).all():
+        restants = [x for x in (autre.liens or []) if x.get("vers") != media_id]
+        if restants != (autre.liens or []):
+            autre.liens = restants
+    db.commit()
     return {"message": "Média retiré"}
 
 

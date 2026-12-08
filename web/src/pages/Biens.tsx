@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, montant } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useApi } from "../lib/useApi";
 import { LIBELLES_MODE, LIBELLES_STATUT, prixPrincipal, type Bien } from "../lib/types";
 import { Badge, Bouton, Carte, Champ, Etat, classeSaisie } from "../components/ui";
+import type { Scene } from "../components/Visite360";
+
+const Visite360 = lazy(() => import("../components/Visite360"));
 
 const tonStatut = (s: string) => (["disponible", "sous_mandat"].includes(s) ? "vert" : s === "brouillon" ? "gris" : ["vendu", "loue"].includes(s) ? "indigo" : "ambre");
 
@@ -144,15 +147,30 @@ export function DetailBien() {
             <Carte titre="Médias" className="lg:col-span-2">
               {b.medias.length === 0 ? <p className="text-sm text-slate-500">Aucun média.</p> : (
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                  {b.medias.map((m) => m.type === "photo"
-                    ? <img key={m.id} src={m.url} alt={m.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
-                    : <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer" className="grid aspect-[4/3] place-items-center rounded-xl bg-slate-100 p-2 text-center text-sm">
-                        {LIBELLES_MEDIA[m.type] ?? m.type}{m.titre ? <span className="block text-xs text-slate-500">{m.titre}</span> : null}
-                      </a>)}
+                  {b.medias.map((m) => (
+                    <div key={m.id} className="relative">
+                      {m.type === "photo"
+                        ? <img src={m.url} alt={m.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
+                        : <a href={m.url} target="_blank" rel="noopener noreferrer" className="grid aspect-[4/3] place-items-center rounded-xl bg-slate-100 p-2 text-center text-sm">
+                            {LIBELLES_MEDIA[m.type] ?? m.type}{m.titre ? <span className="block text-xs text-slate-500">{m.titre}</span> : null}
+                          </a>}
+                      {m.piece && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/75 px-2 py-0.5 text-xs text-white">{m.piece}</span>}
+                      {b.peut_modifier && (
+                        <button aria-label={`Retirer ${LIBELLES_MEDIA[m.type] ?? "ce média"}${m.piece ? ` (${m.piece})` : ""}`}
+                          className="absolute right-1.5 top-1.5 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-rose-700 shadow"
+                          onClick={() => confirm("Retirer ce média ?") && agir(() => api(`/biens/${b.id}/medias/${m.id}`, { method: "DELETE" }), "Média retiré")}>✕</button>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
-              {b.peut_modifier && <AjoutMedia bienId={b.id} onAjout={(ok) => { setMessage(ok); recharger(); }} onErreur={setMessage} />}
+              {b.peut_modifier && <AjoutMedia bienId={b.id} pieces={[...new Set(b.medias.map((m) => m.piece).filter(Boolean) as string[])]}
+                onAjout={(ok) => { setMessage(ok); recharger(); }} onErreur={setMessage} />}
             </Carte>
+            {b.peut_modifier && b.medias.filter((m) => m.type === "visite_360" && m.url.startsWith("/uploads/")).length > 1 && (
+              <EditeurPassages bienId={b.id} scenes={b.medias.filter((m) => m.type === "visite_360" && m.url.startsWith("/uploads/"))}
+                onMaj={(ok) => { setMessage(ok); recharger(); }} onErreur={setMessage} />
+            )}
             <Carte titre="Caractéristiques">
               <dl className="grid grid-cols-2 gap-y-2 text-sm">
                 <dt className="text-slate-500">Chambres</dt><dd>{b.nb_chambres ?? "—"}</dd>
@@ -181,11 +199,12 @@ const AIDE_MEDIA: Record<string, { accept: string; aide: string; url: boolean }>
   plan: { accept: "image/jpeg,image/png,application/pdf", aide: "Plan en image ou PDF.", url: false },
 };
 
-function AjoutMedia({ bienId, onAjout, onErreur }: { bienId: number; onAjout: (m: string) => void; onErreur: (m: string) => void }) {
+function AjoutMedia({ bienId, pieces, onAjout, onErreur }: { bienId: number; pieces: string[]; onAjout: (m: string) => void; onErreur: (m: string) => void }) {
   const [type, setType] = useState("photo");
   const [fichier, setFichier] = useState<File | null>(null);
   const [url, setUrl] = useState("");
   const [titre, setTitre] = useState("");
+  const [piece, setPiece] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const info = AIDE_MEDIA[type];
   const envoyer = async (e: React.FormEvent) => {
@@ -193,6 +212,7 @@ function AjoutMedia({ bienId, onAjout, onErreur }: { bienId: number; onAjout: (m
     const corps = new FormData();
     corps.append("type", type);
     if (titre.trim()) corps.append("titre", titre.trim());
+    if (piece.trim()) corps.append("piece", piece.trim());
     if (fichier) corps.append("fichier", fichier);
     else if (url.trim()) corps.append("url", url.trim());
     else { onErreur(info.accept ? "Choisissez un fichier ou indiquez un lien https." : "Indiquez un lien https."); return; }
@@ -200,7 +220,7 @@ function AjoutMedia({ bienId, onAjout, onErreur }: { bienId: number; onAjout: (m
     try {
       await api(`/biens/${bienId}/medias`, { method: "POST", body: corps });
       onAjout(`${LIBELLES_MEDIA[type]} ajoutée`);
-      setFichier(null); setUrl(""); setTitre("");
+      setFichier(null); setUrl(""); setTitre("");   // la pièce reste : plusieurs photos d'une même pièce à la suite
       (e.target as HTMLFormElement).reset();
     } catch (err) { onErreur((err as Error).message); }
     finally { setEnvoi(false); }
@@ -227,9 +247,68 @@ function AjoutMedia({ bienId, onAjout, onErreur }: { bienId: number; onAjout: (m
             <input type="url" placeholder="https://" className={classeSaisie} value={url} disabled={!!fichier} onChange={(e) => setUrl(e.target.value)} />
           </Champ>
         )}
+        {(type === "photo" || type === "visite_360") && (
+          <Champ libelle="Pièce (Salon, Cuisine, Chambre 1…)">
+            <input className={classeSaisie} list="pieces-du-bien" value={piece} onChange={(e) => setPiece(e.target.value)} />
+            <datalist id="pieces-du-bien">
+              {[...new Set([...pieces, "Entrée", "Salon", "Salle à manger", "Cuisine", "Chambre 1", "Chambre 2", "Salle d'eau", "Terrasse", "Jardin", "Piscine", "Façade"])].map((p) => <option key={p} value={p} />)}
+            </datalist>
+          </Champ>
+        )}
         <Champ libelle="Titre (facultatif)"><input className={classeSaisie} value={titre} onChange={(e) => setTitre(e.target.value)} /></Champ>
       </div>
       <Bouton type="submit" disabled={envoi}>{envoi ? "Envoi…" : `Ajouter ${LIBELLES_MEDIA[type].toLowerCase()}`}</Bouton>
     </form>
+  );
+}
+
+/** Visite à plusieurs pièces : placer, dans chaque panorama, les flèches qui mènent aux autres pièces. */
+function EditeurPassages({ bienId, scenes, onMaj, onErreur }: {
+  bienId: number; scenes: Scene[]; onMaj: (m: string) => void; onErreur: (m: string) => void;
+}) {
+  const [courante, setCourante] = useState(scenes[0].id);
+  const [cible, setCible] = useState<number | "">("");
+  const scene = scenes.find((s) => s.id === courante) ?? scenes[0];
+  const nom = (id: number) => { const i = scenes.findIndex((s) => s.id === id); return scenes[i]?.piece || `Pièce ${i + 1}`; };
+  const enregistrer = (liens: Scene["liens"], ok: string) =>
+    api(`/biens/${bienId}/medias/${scene.id}`, { method: "PATCH", json: { liens } }).then(() => onMaj(ok)).catch((e) => onErreur((e as Error).message));
+  const placer = (pos: { yaw: number; pitch: number }) => {
+    if (cible === "") { onErreur("Choisissez d'abord la pièce vers laquelle mène le passage."); return; }
+    enregistrer([...(scene.liens ?? []), { vers: cible, ...pos, texte: nom(cible) }], `Passage vers « ${nom(cible)} » placé`);
+    setCible("");
+  };
+  return (
+    <Carte titre="Visite à plusieurs pièces : passages" className="lg:col-span-3">
+      <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-slate-600">
+        <li>Choisissez la pièce affichée avec les boutons sous la visite.</li>
+        <li>Choisissez la pièce de destination ci-dessous.</li>
+        <li>Cliquez dans l'image à l'endroit du passage (porte, couloir) : une flèche y est placée.</li>
+      </ol>
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <Champ libelle={`Depuis « ${nom(scene.id)} », passage vers`}>
+          <select className={`${classeSaisie} w-64`} value={cible} onChange={(e) => setCible(e.target.value ? Number(e.target.value) : "")}>
+            <option value="">— choisir —</option>
+            {scenes.filter((s) => s.id !== scene.id).map((s) => <option key={s.id} value={s.id}>{nom(s.id)}</option>)}
+          </select>
+        </Champ>
+        {cible !== "" && <p className="pb-2 text-sm font-medium text-indigo-700">Cliquez maintenant dans l'image.</p>}
+      </div>
+      <div className={cible !== "" ? "cursor-crosshair" : ""}>
+        <Suspense fallback={<p className="text-sm">Chargement…</p>}>
+          <Visite360 scenes={scenes} depart={courante} onScene={setCourante} onPlacer={placer} />
+        </Suspense>
+      </div>
+      {(scene.liens ?? []).length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {(scene.liens ?? []).map((l, i) => (
+            <li key={i} className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-sm">
+              → {l.texte || nom(l.vers)}
+              <button aria-label={`Retirer le passage vers ${l.texte || nom(l.vers)}`} className="grid h-8 w-8 place-items-center rounded-full text-rose-700 hover:bg-white"
+                onClick={() => enregistrer((scene.liens ?? []).filter((_, j) => j !== i), "Passage retiré")}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Carte>
   );
 }

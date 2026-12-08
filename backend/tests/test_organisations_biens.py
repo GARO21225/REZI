@@ -187,3 +187,34 @@ def test_suppression_d_une_organisation(client):
     db = SessionLocal()
     assert db.query(Bien).filter(Bien.id == bien).count() == 1
     db.close()
+
+
+def test_visite_360_a_plusieurs_pieces(client):
+    from conftest import creer_utilisateur, PNG
+    _, h = creer_utilisateur(email="lux@agence.ci")
+    _, autre = creer_utilisateur(email="autre@x.ci")
+    bien = client.post("/api/biens/", headers=h, json={"titre": "Villa Golf", "type_bien": "villa", "mode": "vente",
+                                                       "prix_vente": "500000000"}).json()["id"]
+    def visite(piece):
+        r = client.post(f"/api/biens/{bien}/medias", headers=h, data={"type": "visite_360", "piece": piece},
+                        files={"fichier": ("p.png", PNG, "image/png")})
+        assert r.status_code == 200, r.text
+        return r.json()["id"]
+    salon, cuisine = visite("Salon"), visite("Cuisine")
+    photo = client.post(f"/api/biens/{bien}/medias", headers=h, data={"type": "photo"},
+                        files={"fichier": ("p.png", PNG, "image/png")}).json()["id"]
+    lien = {"vers": cuisine, "yaw": 42.5, "pitch": -5, "texte": "Cuisine"}
+    r = client.patch(f"/api/biens/{bien}/medias/{salon}", headers=h, json={"liens": [lien]})
+    assert r.status_code == 200 and r.json()["liens"] == [lien] and r.json()["piece"] == "Salon"
+    # règles : seulement vers une autre visite 360 du même bien, angles bornés, propriétaire seulement
+    assert client.patch(f"/api/biens/{bien}/medias/{salon}", headers=h, json={"liens": [{**lien, "vers": photo}]}).status_code == 400
+    assert client.patch(f"/api/biens/{bien}/medias/{salon}", headers=h, json={"liens": [{**lien, "vers": salon}]}).status_code == 400
+    assert client.patch(f"/api/biens/{bien}/medias/{salon}", headers=h, json={"liens": [{**lien, "yaw": 400}]}).status_code == 422
+    assert client.patch(f"/api/biens/{bien}/medias/{photo}", headers=h, json={"liens": []}).status_code == 400
+    assert client.patch(f"/api/biens/{bien}/medias/{salon}", headers=autre, json={"piece": "X"}).status_code in (403, 404)
+    # renommer la pièce ne touche pas aux passages
+    assert client.patch(f"/api/biens/{bien}/medias/{salon}", headers=h, json={"piece": "Grand salon"}).json()["liens"] == [lien]
+    # supprimer la cuisine retire le passage qui y menait
+    assert client.delete(f"/api/biens/{bien}/medias/{cuisine}", headers=h).status_code == 200
+    medias = client.get(f"/api/biens/{bien}", headers=h).json()["medias"]
+    assert [m["liens"] for m in medias if m["id"] == salon] == [[]]

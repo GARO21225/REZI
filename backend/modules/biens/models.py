@@ -167,6 +167,9 @@ class MediaBien(Base):
     url = Column(String, nullable=False)
     titre = Column(String(200))
     piece = Column(String(100))       # « Salon », « Chambre 1 »… (visites et présentations)
+    # Visite 360 à plusieurs pièces : passages placés dans le panorama vers une autre visite du bien
+    # [{"vers": id_media, "yaw": -180..180, "pitch": -90..90, "texte": "Cuisine"}]
+    liens = Column(JSON)
     ordre = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
