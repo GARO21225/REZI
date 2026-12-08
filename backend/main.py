@@ -78,12 +78,14 @@ from modules.biens.routes import router as biens_router  # noqa: E402
 from modules.crm.routes import router as crm_router  # noqa: E402
 from modules.transactions.routes import router as transactions_router  # noqa: E402
 from modules.patrimoine.routes import router as patrimoine_router  # noqa: E402
+from modules.sig.routes import router as sig_router  # noqa: E402
 
 app.include_router(organisations_router, prefix="/api/organisations", tags=["Organisations"])
 app.include_router(biens_router, prefix="/api/biens", tags=["Biens"])
 app.include_router(crm_router, prefix="/api/crm", tags=["CRM"])
 app.include_router(transactions_router, prefix="/api/transactions", tags=["Transactions"])
 app.include_router(patrimoine_router, prefix="/api/patrimoine", tags=["Jumeau numérique"])
+app.include_router(sig_router, prefix="/api/sig", tags=["SIG"])
 
 
 @app.get("/")

@@ -27,6 +27,9 @@ backend/
     patrimoine/        jumeau numérique : équipements par bâtiment / niveau / lot (position dans le
                        modèle 3D fourni), demandes d'intervention et leur suivi, vue « jumeau »
                        (structure, équipements, interventions, indicateurs, coûts)
+    sig/               couches de zones et de points d'intérêt (données importées avec leur source),
+                       import GeoJSON / KML (XML durci), export GeoJSON / KML, environnement d'un
+                       bien (zones, alertes inondation, points d'intérêt proches), distances
   alembic/versions/  migrations (seule façon de modifier le schéma ; toutes additives)
   tests/             pytest sur PostgreSQL/PostGIS réel
 ```

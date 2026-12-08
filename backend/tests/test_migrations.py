@@ -19,6 +19,7 @@ def ecarts(url):
     from modules.crm import models as _m_crm  # noqa: F401
     from modules.transactions import models as _m_tx  # noqa: F401
     from modules.patrimoine import models as _m_pat  # noqa: F401
+    from modules.sig import models as _m_sig  # noqa: F401
     eng = sa.create_engine(url)
     from geoalchemy2.alembic_helpers import include_object
     with eng.connect() as c:
