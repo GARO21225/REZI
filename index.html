@@ -266,6 +266,22 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .yango-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(255,50,50,.4);}
 
 /* ── MODALS ── */
+.offre-switch{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:10px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px}
+.offre-btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border:none;border-radius:9px;background:transparent;color:var(--text-muted);font-size:12px;font-weight:700;cursor:pointer;transition:background-color .15s ease,color .15s ease,transform .15s cubic-bezier(.23,1,.32,1)}
+.offre-btn:active{transform:scale(.97)}
+.offre-btn.active{background:var(--accent);color:#1a1205}
+.offre-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){.offre-btn:not(.active):hover{color:var(--text);background:rgba(255,255,255,.04)}}
+.bien-galerie{display:grid;grid-template-columns:2fr 1fr;gap:6px;border-radius:14px;overflow:hidden;margin:-8px -8px 16px}
+.bien-galerie img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.bien-galerie .bg-principale{grid-row:span 2;aspect-ratio:4/3}
+.bien-galerie .bg-vignette{aspect-ratio:4/3}
+.bien-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.bien-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--text)}
+.bien-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.bien-actions .btn{justify-content:center}
+.bien-contact input,.bien-contact textarea{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;color:var(--text);padding:10px 12px;font-size:13px;margin-bottom:8px;font-family:inherit}
+.bien-contact input:focus,.bien-contact textarea:focus{outline:none;border-color:var(--accent)}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);z-index:2000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;}
 .modal-overlay.open{opacity:1;pointer-events:all;}
 .modal{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;width:90%;max-width:500px;max-height:90vh;overflow-y:auto;padding:28px;transform:translateY(16px);transition:transform .2s;position:relative;}
@@ -1439,7 +1455,14 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 #mobile-count-badge span { color: var(--accent); }
 
 @media(max-width: 768px){
-  #mobile-count-badge { display: block; }
+  #mobile-count-badge { display: block; top: 66px; }
+}
+.offre-flottant{display:none}
+@media(max-width: 768px){
+  .offre-flottant{display:grid;position:absolute;top:10px;left:10px;right:60px;z-index:600;margin:0;
+    background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(10px);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .offre-flottant .offre-btn{min-height:38px;font-size:11.5px;padding:0 4px}
+  body.nav-active .offre-flottant{display:none}
 }
 @media(min-width: 769px){
   #mobile-count-badge { display: none !important; }
@@ -2406,6 +2429,13 @@ body.rayon-mode #map * { cursor: crosshair !important; }
         </div>
       </div>
 
+      <!-- Type d'offre : séjour (réservation à la nuit) ou biens du module immobilier -->
+      <div class="offre-switch" role="group" aria-label="Je cherche">
+        <button type="button" class="offre-btn active" data-offre="sejour" aria-pressed="true" onclick="choisirOffre('sejour')"><i class="fas fa-bed"></i> Séjourner</button>
+        <button type="button" class="offre-btn" data-offre="location" aria-pressed="false" onclick="choisirOffre('location')"><i class="fas fa-key"></i> Louer</button>
+        <button type="button" class="offre-btn" data-offre="vente" aria-pressed="false" onclick="choisirOffre('vente')"><i class="fas fa-house-circle-check"></i> Acheter</button>
+      </div>
+
       <!-- Recherche + boutons -->
       <div class="search-row">
         <div class="search-box" style="position:relative;flex:1">
@@ -2518,7 +2548,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
     <!-- PANNEAU 2 : Vues (scroll) -->
     <div class="sidebar-vues">
       <div class="listing-header">
-        <div class="listing-count"><strong id="count">0</strong> résidence(s)</div>
+        <div class="listing-count"><strong id="count">0</strong> <span class="lbl-offre">résidence(s)</span></div>
         <div style="display:flex;gap:5px">
           <button class="btn btn-outline btn-sm" onclick="sortBy('prix_par_nuit')" title="Trier par prix">💰</button>
           <button class="btn btn-outline btn-sm" onclick="sortBy('note_moyenne')" title="Trier par note">⭐</button>
@@ -2625,6 +2655,12 @@ body.rayon-mode #map * { cursor: crosshair !important; }
       <span id="nav-total-dist" style="display:none"></span>
     </div>
     <div id="map"></div>
+    <!-- Téléphone : choix de l'offre au-dessus de la carte (mêmes boutons que dans le panneau) -->
+    <div class="offre-switch offre-flottant" role="group" aria-label="Je cherche">
+      <button type="button" class="offre-btn active" data-offre="sejour" aria-pressed="true" onclick="choisirOffre('sejour')"><i class="fas fa-bed"></i> Séjourner</button>
+      <button type="button" class="offre-btn" data-offre="location" aria-pressed="false" onclick="choisirOffre('location')"><i class="fas fa-key"></i> Louer</button>
+      <button type="button" class="offre-btn" data-offre="vente" aria-pressed="false" onclick="choisirOffre('vente')"><i class="fas fa-house-circle-check"></i> Acheter</button>
+    </div>
     <div class="map-controls">
       <div class="map-btn" onclick="map.zoomIn()"><i class="fas fa-plus"></i></div>
       <div class="map-btn" onclick="map.zoomOut()"><i class="fas fa-minus"></i></div>
@@ -2691,7 +2727,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 </main>
 <!-- ══ TOOLBAR VUE LISTE ══ -->
 <div class="liste-toolbar" id="liste-toolbar">
-  <span style="font-size:12px;color:var(--text-muted)"><strong id="liste-count">0</strong> résidence(s)</span>
+  <span style="font-size:12px;color:var(--text-muted)"><strong id="liste-count">0</strong> <span class="lbl-offre">résidence(s)</span></span>
   <div style="display:flex;gap:5px;flex-wrap:wrap">
     <button class="liste-sort-btn active" onclick="sortListe('note')" data-sort="note">⭐ Mieux notées</button>
     <button class="liste-sort-btn" onclick="sortListe('prix_asc')" data-sort="prix_asc">💰 Prix ↑</button>
@@ -2734,6 +2770,14 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 </div>
 
 <!-- ══ MODAL DEVENIR PROPRIÉTAIRE ══ -->
+<!-- Fiche d'un bien à louer ou à vendre (module immobilier) -->
+<div class="modal-overlay" id="modal-bien" role="dialog" aria-modal="true" aria-labelledby="bien-titre" onclick="if(event.target===this)closeModal('modal-bien')">
+  <div class="modal" style="max-width:560px">
+    <button class="modal-close" onclick="closeModal('modal-bien')" aria-label="Fermer" style="position:absolute;top:14px;right:14px;z-index:2;background:var(--surface2);border:1px solid var(--border);color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer"><i class="fas fa-xmark"></i></button>
+    <div id="bien-contenu"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-devenir-proprio">
   <div class="modal" style="max-width:480px">
     <button class="modal-close" onclick="closeModal('modal-devenir-proprio')">×</button>
@@ -3664,6 +3708,123 @@ async function loadResidences(){
   updateVillesDisponibles();
   updateNearby();
   renderAll();
+}
+
+
+// ══ Biens à louer / à vendre (module immobilier) : même carte, mêmes listes, mêmes itinéraires ══
+// « Séjourner » = résidences réservables à la nuit (inchangé). « Louer » / « Acheter » = biens
+// publiés par les propriétaires et les agences (/api/biens/). Un bien est converti au format des
+// résidences pour réutiliser la carte, la liste, l'itinéraire, Yango et les favoris (locaux).
+const OFFSET_BIEN = 1000000;              // identifiants distincts de ceux des résidences
+let _residencesSejour = null;
+state.offre = 'sejour';
+
+function libelleOffre(){
+  return state.offre==='location'?'bien(s) à louer':state.offre==='vente'?'bien(s) à vendre':(typeof t==='function'?t('residences'):'résidence(s)');
+}
+
+function bienVersCarte(b){
+  const photos=(b.medias||[]).filter(m=>m.type==='photo').map(m=>m.url);
+  const prix=state.offre==='vente'?(b.prix_vente??b.loyer_mensuel):(b.loyer_mensuel??b.prix_vente);
+  return {
+    id:OFFSET_BIEN+b.id, _bien:b, _suffixe:state.offre==='location'?'/mois':'',
+    titre:b.titre, description:b.description||'', adresse:[b.adresse,b.quartier,b.commune].filter(Boolean).join(', '),
+    ville:b.ville||'', latitude:b.latitude, longitude:b.longitude, prix_par_nuit:Number(prix)||0, devise:b.devise,
+    disponible:['disponible','sous_mandat'].includes(b.statut), nb_chambres:b.nb_chambres??'—', capacite:b.nb_pieces??'—',
+    type_logement:b.type_bien, photo_facade_url:photos[0]||'', photos_supplementaires:photos.slice(1),
+    note_moyenne:0, nb_avis:0, distance_km:b.distance_km??null,
+  };
+}
+
+async function choisirOffre(offre){
+  if(offre===state.offre)return;
+  document.querySelectorAll('.offre-btn').forEach(x=>{const on=x.dataset.offre===offre;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on);});
+  const datesVisibles=offre==='sejour';
+  document.querySelectorAll('.filter-dates').forEach(x=>x.style.display=datesVisibles?'':'none');
+  if(state.offre==='sejour')_residencesSejour=state.residences;
+  state.offre=offre;
+  document.querySelectorAll('.lbl-offre').forEach(x=>x.textContent=libelleOffre());
+  if(offre==='sejour'){
+    state.residences=_residencesSejour||[];
+    state.filtered=[...state.residences];
+    renderAll();updateMobileCountLabel();
+    return;
+  }
+  afficherSkeletons();
+  try{
+    let url=`${API}/biens/?mode=${offre}&limit=200`;
+    if(state.userLat)url+=`&lat=${state.userLat}&lng=${state.userLng}&rayon_km=100`;
+    const resp=await fetch(url,{signal:AbortSignal.timeout(8000)});
+    if(!resp.ok)throw new Error('API indisponible');
+    const biens=nettoyerDonnees(await resp.json()).filter(b=>b.latitude!=null&&b.longitude!=null);
+    if(state.offre!==offre)return;                         // l'utilisateur a changé d'avis entre-temps
+    state.residences=biens.map(bienVersCarte);
+    state.filtered=[...state.residences];
+    if(!biens.length)showToast('info',offre==='vente'?'Aucun bien à vendre géolocalisé pour le moment.':'Aucun bien à louer géolocalisé pour le moment.');
+  }catch(e){
+    state.residences=[];state.filtered=[];
+    showToast('error','Les biens ne peuvent pas être chargés pour le moment.');
+  }
+  renderAll();updateMobileCountLabel();
+}
+
+function ouvrirDetailBien(r){
+  const b=r._bien;
+  const photos=[r.photo_facade_url,...r.photos_supplementaires].filter(Boolean);
+  const a360=(b.medias||[]).some(m=>m.type==='visite_360'||m.type==='modele_3d')||b.visite_360_url||b.modele_3d_url;
+  const galerie=photos.length?`<div class="bien-galerie"${photos.length===1?' style="grid-template-columns:1fr"':''}>
+      <img class="bg-principale" src="${esc(photos[0])}" alt="${esc(b.titre)}" onclick="ouvrirLightbox(${esc(JSON.stringify(photos))},0,'')"/>
+      ${photos.slice(1,3).map((u,i)=>`<img class="bg-vignette" src="${esc(u)}" alt="" loading="lazy" onclick="ouvrirLightbox(${esc(JSON.stringify(photos))},${i+1},'')"/>`).join('')}
+    </div>`:'';
+  const chip=(ic,t)=>t==null||t===''||t==='—'?'':`<span class="bien-chip"><i class="fas ${ic}"></i>${esc(String(t))}</span>`;
+  document.getElementById('bien-contenu').innerHTML=`
+    ${galerie}
+    <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700">${state.offre==='vente'?'À vendre':'À louer'} · ${esc(b.reference)}</div>
+    <h2 id="bien-titre" style="font-family:'Playfair Display',serif;font-size:22px;margin:4px 0 2px">${esc(b.titre)}</h2>
+    <div style="font-size:12px;color:var(--text-muted)"><i class="fas fa-location-dot"></i> ${esc(r.adresse||'')}${r.ville?', '+esc(r.ville):''}</div>
+    <div style="font-family:'Playfair Display',serif;font-size:24px;color:var(--accent);margin-top:10px">${formatPrice(r.prix_par_nuit,r.devise)}<span style="font-size:12px;color:var(--text-muted);font-family:inherit">${suffixePrix(r)}</span></div>
+    <div class="bien-chips">
+      ${chip('fa-house',b.type_bien)}${chip('fa-bed',b.nb_chambres!=null?b.nb_chambres+' ch.':null)}${chip('fa-door-open',b.nb_pieces!=null?b.nb_pieces+' pièces':null)}
+      ${chip('fa-bath',b.nb_salles_eau!=null?b.nb_salles_eau+' s. d\'eau':null)}${chip('fa-ruler-combined',b.surface_batie_m2!=null?b.surface_batie_m2+' m²':null)}
+      ${chip('fa-tree',b.surface_terrain_m2!=null?b.surface_terrain_m2+' m² terrain':null)}
+    </div>
+    ${b.description?`<p style="font-size:13px;line-height:1.6;color:var(--text);white-space:pre-line">${esc(b.description)}</p>`:''}
+    <div class="bien-actions">
+      ${a360||b.luxe?`<a class="btn btn-primary" href="/pro/luxe/${b.id}" style="text-decoration:none"><i class="fas fa-vr-cardboard"></i> Visite 360° / 3D</a>`:''}
+      <button class="btn btn-outline" onclick="closeModal('modal-bien');afficherItineraire(${r.id})"><i class="fas fa-route"></i> Itinéraire</button>
+      <button class="btn btn-outline" onclick="commanderYango(${r.latitude},${r.longitude},'${esc(b.titre).replace(/'/g,"\\'")}')"><i class="fas fa-taxi"></i> Y aller (Yango)</button>
+    </div>
+    <form class="bien-contact" onsubmit="event.preventDefault();contacterAgence(${b.id},this)">
+      <div style="font-weight:700;margin:6px 0 8px">Contacter le conseiller</div>
+      <input name="nom" required minlength="2" placeholder="Votre nom" autocomplete="name" value="${esc(state.user?[state.user.prenom,state.user.nom].filter(Boolean).join(' '):'')}"/>
+      <input name="telephone" type="tel" placeholder="Téléphone" autocomplete="tel" value="${esc(state.user?.telephone||'')}"/>
+      <input name="email" type="email" placeholder="E-mail" autocomplete="email" value="${esc(state.user?.email||'')}"/>
+      <textarea name="message" rows="3" placeholder="Votre message (facultatif)"></textarea>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0 10px"><input type="checkbox" name="visite" style="width:auto;margin:0"/> Je souhaite visiter ce bien</label>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--text-muted);margin-bottom:10px"><input type="checkbox" name="consentement" required style="width:auto;margin:2px 0 0"/> J'accepte d'être recontacté au sujet de ce bien.</label>
+      <button class="btn btn-primary" type="submit" style="width:100%;padding:12px">Envoyer ma demande</button>
+    </form>`;
+  openModal('modal-bien');
+}
+
+async function contacterAgence(bienId, form){
+  const f=new FormData(form);
+  const bouton=form.querySelector('button[type=submit]');
+  if(bouton.disabled)return;                          // double clic : un seul envoi
+  if(!f.get('telephone')&&!f.get('email')){showToast('error','Indiquez un téléphone ou un e-mail.');return;}
+  bouton.disabled=true;bouton.textContent='Envoi…';
+  try{
+    const resp=await fetch(`${API}/crm/contact`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      bien_id:bienId, nom:f.get('nom'), telephone:f.get('telephone')||null, email:f.get('email')||null,
+      message:f.get('message')||null, souhaite_visite:!!f.get('visite'), consentement_contact:!!f.get('consentement')})});
+    const data=await resp.json().catch(()=>({}));
+    if(!resp.ok)throw new Error(typeof data.detail==='string'?data.detail:'Envoi impossible pour le moment.');
+    closeModal('modal-bien');
+    showToast('success','Demande envoyée : le conseiller vous recontacte.');
+  }catch(e){
+    showToast('error',e.message);
+    bouton.disabled=false;bouton.textContent='Envoyer ma demande';
+  }
 }
 
 function afficherSkeletons() {
@@ -4597,7 +4758,7 @@ function renderVueListe() {
         </div>`:''}
         <div class="liste-card-footer">
           <div>
-            <div class="liste-card-price">${formatPrice(r.prix_par_nuit,r.devise)}<span>/nuit</span></div>
+            <div class="liste-card-price">${formatPrice(r.prix_par_nuit,r.devise)}<span>${suffixePrix(r)}</span></div>
             <div style="display:flex;align-items:center;gap:5px;margin-top:3px">
               <div>${starsDisplay(r.note_moyenne)}</div>
               <span style="font-size:11px;color:var(--text-muted)">${r.note_moyenne.toFixed(1)} (${r.nb_avis} avis)</span>
@@ -5217,7 +5378,7 @@ function updateFavBadge() {
 }
 
 async function syncFavoriBackend(id, added) {
-  if(!state.apiConnected) return;
+  if(!state.apiConnected || id >= OFFSET_BIEN) return;
   try {
     await fetch(`${API}/favoris/${id}`, {
       method: added ? 'POST' : 'DELETE',
@@ -5642,7 +5803,8 @@ function updateMobileCountLabel() {
   const badge = document.getElementById('mobile-count-badge');
   const cnt   = document.getElementById('mobile-count');
   if(badge && cnt) {
-    badge.innerHTML = `<span>${cnt.textContent}</span> ${t('residences')}`;
+    // garder l'identifiant du nombre : sans lui, le compteur ne se mettait plus à jour
+    badge.innerHTML = `<span id="mobile-count">${cnt.textContent}</span> ${libelleOffre()}`;
   }
 }
 
@@ -7239,6 +7401,8 @@ function showView(btn) {
 function showFileName(inputId,nameId){const f=document.getElementById(inputId).files;document.getElementById(nameId).textContent=f.length>1?`${f.length} fichiers`:f[0]?.name||'';}
 // Montants : FCFA par défaut ; une annonce peut être en EUR ou USD (champ « devise » de l'API).
 const _SYMBOLES_DEVISE={XOF:'FCFA',EUR:'€',USD:'$'};
+function suffixePrix(r){return r&&r._bien?(r._suffixe||''):'/nuit';}
+function prixCourt(r){const p=Number(r.prix_par_nuit)||0;return p>=1e6?(Math.round(p/1e5)/10).toString().replace('.',',')+'M':Math.round(p/1000)+'K';}
 function formatPrice(p,devise){
   const d=(devise||'XOF').toUpperCase();
   const n=Number(p)||0;
@@ -7611,7 +7775,7 @@ function filterResidences(){
     if(type&&r.type_logement!==type)return false;
     if(dispo==='true'&&!r.disponible)return false;
     if(dispo==='false'&&r.disponible)return false;
-    if(r.prix_par_nuit<pMin||r.prix_par_nuit>pMax)return false;
+    if(!r._bien&&(r.prix_par_nuit<pMin||r.prix_par_nuit>pMax))return false;
     if(starMin>0&&(r.note_moyenne||0)<starMin)return false;
     return true;
   });
@@ -7702,7 +7866,7 @@ function renderListing(){
           <div class="feat"><i class="fas fa-tag" style="font-size:8px"></i>${r.type_logement}</div>
         </div>
         <div class="card-meta">
-          <div class="card-price">${Math.round(r.prix_par_nuit/1000)}K<span>F</span></div>
+          <div class="card-price">${prixCourt(r)}<span>F${suffixePrix(r)}</span></div>
           <div>${starsDisplay(r.note_moyenne)}</div>
         </div>
       </div>
@@ -7740,11 +7904,11 @@ function renderMarkers(){
     const isFiltered=filteredIds.has(r.id);
     const isSelected=r.id===state.selectedId;
     const html=isFiltered
-      ?`<div class="price-marker${isSelected?' selected':''}">${Math.round(r.prix_par_nuit/1000)}K</div>`
-      :`<div class="price-marker" style="opacity:.2;border-color:var(--border);color:var(--text-muted)">${Math.round(r.prix_par_nuit/1000)}K</div>`;
+      ?`<div class="price-marker${isSelected?' selected':''}">${prixCourt(r)}</div>`
+      :`<div class="price-marker" style="opacity:.2;border-color:var(--border);color:var(--text-muted)">${prixCourt(r)}</div>`;
     const icon=L.divIcon({className:'',html,iconSize:[null,null],iconAnchor:[0,0]});
     const marker=L.marker([r.latitude,r.longitude],{icon,rData:r})
-      .bindPopup(`<div style="min-width:200px"><img src="${r.photo_facade_url}" style="width:100%;height:90px;object-fit:cover;border-radius:7px;margin-bottom:7px;display:block" onerror="this.style.display='none'"/><div style="font-size:13px;font-weight:700;margin-bottom:2px">${r.titre}</div><div style="font-size:10px;color:#7a8aaa;margin-bottom:6px"><i class="fas fa-location-dot"></i> ${r.adresse}, ${r.ville}</div><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="background:${r.disponible?'rgba(62,207,142,.2)':'rgba(226,85,85,.2)'};color:${r.disponible?'#3ecf8e':'#e25555'};border:1px solid ${r.disponible?'#3ecf8e':'#e25555'};border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700">${r.disponible?'✓ Disponible':'✗ Indisponible'}</span>${r.distance_km?'<span style="font-size:10px;color:#7a8aaa">📍 '+r.distance_km+' km</span>':''}</div><div style="display:flex;gap:2px;margin-bottom:5px">${starsDisplay(r.note_moyenne)}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:#f5a623">${formatPrice(r.prix_par_nuit,r.devise)}<span style="font-size:10px;font-weight:400;color:#7a8aaa">/nuit</span></div><div style="font-size:10px;color:#7a8aaa"><i class="fas fa-bed"></i> ${r.nb_chambres} · <i class="fas fa-users"></i> ${r.capacite}</div></div><div style="display:flex;gap:5px"><button onclick="openDetail(${r.id})" style="flex:1;background:#f5a623;color:#fff;border:none;padding:7px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700">Voir détails</button><button onclick="map.closePopup();afficherItineraire(${r.id})" style="width:32px;background:#1c2640;color:#f5a623;border:1.5px solid #f5a623;border-radius:7px;cursor:pointer;font-size:13px">🗺️</button><button onclick="commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\'")}');map.closePopup()" style="width:32px;background:#1c2640;color:#ff6464;border:1.5px solid #ff3232;border-radius:7px;cursor:pointer;font-size:13px">🚕</button></div></div>`,
+      .bindPopup(`<div style="min-width:200px"><img src="${r.photo_facade_url}" style="width:100%;height:90px;object-fit:cover;border-radius:7px;margin-bottom:7px;display:block" onerror="this.style.display='none'"/><div style="font-size:13px;font-weight:700;margin-bottom:2px">${r.titre}</div><div style="font-size:10px;color:#7a8aaa;margin-bottom:6px"><i class="fas fa-location-dot"></i> ${r.adresse}, ${r.ville}</div><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="background:${r.disponible?'rgba(62,207,142,.2)':'rgba(226,85,85,.2)'};color:${r.disponible?'#3ecf8e':'#e25555'};border:1px solid ${r.disponible?'#3ecf8e':'#e25555'};border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700">${r.disponible?'✓ Disponible':'✗ Indisponible'}</span>${r.distance_km?'<span style="font-size:10px;color:#7a8aaa">📍 '+r.distance_km+' km</span>':''}</div><div style="display:flex;gap:2px;margin-bottom:5px">${starsDisplay(r.note_moyenne)}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:#f5a623">${formatPrice(r.prix_par_nuit,r.devise)}<span style="font-size:10px;font-weight:400;color:#7a8aaa">${suffixePrix(r)}</span></div><div style="font-size:10px;color:#7a8aaa"><i class="fas fa-bed"></i> ${r.nb_chambres} · <i class="fas fa-users"></i> ${r.capacite}</div></div><div style="display:flex;gap:5px"><button onclick="openDetail(${r.id})" style="flex:1;background:#f5a623;color:#fff;border:none;padding:7px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700">Voir détails</button><button onclick="map.closePopup();afficherItineraire(${r.id})" style="width:32px;background:#1c2640;color:#f5a623;border:1.5px solid #f5a623;border-radius:7px;cursor:pointer;font-size:13px">🗺️</button><button onclick="commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\'")}');map.closePopup()" style="width:32px;background:#1c2640;color:#ff6464;border:1.5px solid #ff3232;border-radius:7px;cursor:pointer;font-size:13px">🚕</button></div></div>`,
         {maxWidth:220,className:'pcr-popup'});
     marker.on('click',()=>selectResidence(r.id));
     state.markers[r.id]=marker;
@@ -7800,7 +7964,7 @@ function afficherCarousel(residences){
       <img src="${r.photo_facade_url}" onerror="this.src='https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=200'"/>
       <div class="cc-body">
         <div class="cc-title">${r.titre}</div>
-        <div class="cc-price">${Math.round(r.prix_par_nuit/1000)}K<span style="font-size:9px;font-weight:400;color:var(--text-muted)">F/nuit</span></div>
+        <div class="cc-price">${prixCourt(r)}<span style="font-size:9px;font-weight:400;color:var(--text-muted)">F${suffixePrix(r)}</span></div>
         <div class="cc-meta">
           <span style="color:${r.disponible?'var(--success)':'var(--danger)'}">${r.disponible?'✓':'✗'}</span>
           <span>${starsDisplay(r.note_moyenne)}</span>
@@ -7827,6 +7991,7 @@ function selectResidence(id){
 // ══ DETAIL MODAL ══
 function openDetail(id){
   const r=state.residences.find(x=>x.id===id);if(!r)return;
+  if(r._bien)return ouvrirDetailBien(r);
   const dateDebut=document.getElementById('filter-date-debut')?.value||'';
   const dateFin=document.getElementById('filter-date-fin')?.value||'';
   const photos=[r.photo_facade_url,...(r.photos_supplementaires||[])];
