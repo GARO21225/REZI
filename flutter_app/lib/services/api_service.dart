@@ -552,6 +552,11 @@ class ApiService {
     }
   }
 
+  Future<List<Bail>> mesBaux() async =>
+      ((await _json('GET', '/location/baux')) as List).map((e) => Bail.fromJson(e as Map<String, dynamic>)).toList();
+
+  Future<Bail> bail(int id) async => Bail.fromJson((await _json('GET', '/location/baux/$id')) as Map<String, dynamic>);
+
   Future<List<DossierResume>> mesDossiers() async =>
       ((await _json('GET', '/transactions/')) as List).map((e) => DossierResume.fromJson(e)).toList();
 

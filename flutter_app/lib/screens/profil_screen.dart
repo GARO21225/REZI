@@ -6,6 +6,7 @@ import 'proprietaire_screens.dart';
 import 'login_screen.dart';
 import 'dossiers_screen.dart';
 import 'espace_pro_screen.dart';
+import 'locations_screen.dart';
 
 class ProfilScreen extends StatelessWidget {
   const ProfilScreen({super.key});
@@ -27,6 +28,14 @@ class ProfilScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const MesDossiersScreen()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.key_outlined),
+            title: const Text('Mes locations (loyers)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MesLocationsScreen()),
             ),
           ),
           ListTile(

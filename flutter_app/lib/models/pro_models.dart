@@ -329,3 +329,98 @@ class BienPro {
             .toList(),
       );
 }
+
+/// GET /api/location/baux et /api/location/baux/{id}
+class Bail {
+  final int id;
+  final String reference;
+  final String? bienTitre;
+  final String bailleurNom;
+  final String locataireNom;
+  final double loyer;
+  final double charges;
+  final String devise;
+  final String statut;
+  final double impaye;
+  final int enRetard;
+  final List<EcheanceLoyer> echeances;
+
+  Bail({
+    required this.id,
+    required this.reference,
+    this.bienTitre,
+    required this.bailleurNom,
+    required this.locataireNom,
+    required this.loyer,
+    required this.charges,
+    required this.devise,
+    required this.statut,
+    required this.impaye,
+    required this.enRetard,
+    this.echeances = const [],
+  });
+
+  factory Bail.fromJson(Map<String, dynamic> j) {
+    final soldes = j['soldes'] as Map<String, dynamic>?;
+    return Bail(
+      id: _int(j['id'])!,
+      reference: j['reference'] ?? '',
+      bienTitre: j['bien_titre'] ?? (j['bien'] as Map?)?['titre'],
+      bailleurNom: j['bailleur_nom'] ?? '',
+      locataireNom: j['locataire_nom'] ?? '',
+      loyer: (j['loyer_mensuel'] as num?)?.toDouble() ?? 0,
+      charges: (j['charges_mensuelles'] as num?)?.toDouble() ?? 0,
+      devise: j['devise'] ?? 'XOF',
+      statut: j['statut'] ?? '',
+      impaye: ((soldes?['impaye'] ?? j['impaye']) as num?)?.toDouble() ?? 0,
+      enRetard: _int(soldes?['echeances_en_retard'] ?? j['echeances_en_retard']) ?? 0,
+      echeances: ((j['echeances'] as List?) ?? const [])
+          .map((e) => EcheanceLoyer.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class EcheanceLoyer {
+  final int id;
+  final DateTime periode;
+  final DateTime dateLimite;
+  final double montantDu;
+  final double montantPaye;
+  final double reste;
+  final String statut;
+  final String? quittanceNumero;
+
+  EcheanceLoyer({
+    required this.id,
+    required this.periode,
+    required this.dateLimite,
+    required this.montantDu,
+    required this.montantPaye,
+    required this.reste,
+    required this.statut,
+    this.quittanceNumero,
+  });
+
+  factory EcheanceLoyer.fromJson(Map<String, dynamic> j) => EcheanceLoyer(
+        id: _int(j['id'])!,
+        periode: DateTime.parse(j['periode']),
+        dateLimite: DateTime.parse(j['date_limite']),
+        montantDu: (j['montant_du'] as num).toDouble(),
+        montantPaye: (j['montant_paye'] as num).toDouble(),
+        reste: (j['reste'] as num).toDouble(),
+        statut: j['statut'] ?? 'a_payer',
+        quittanceNumero: j['quittance_numero'],
+      );
+}
+
+const libellesEcheance = {'payee': 'Payée', 'en_retard': 'En retard', 'partielle': 'Partielle', 'a_payer': 'À payer'};
+
+/// Montant affiché : FCFA sans décimales pour le franc CFA.
+String montantTexte(double v, String devise) {
+  final entier = devise == 'XOF' || devise == 'XAF';
+  final s = entier ? v.round().toString() : v.toStringAsFixed(2).replaceAll('.', ',');
+  final parts = s.split(',');
+  final groupes = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
+  return '$groupes${parts.length > 1 ? ',${parts[1]}' : ''} ${entier ? 'FCFA' : devise}';
+}

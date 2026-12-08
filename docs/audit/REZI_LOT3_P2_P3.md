@@ -44,7 +44,7 @@
 |---|---|
 | **REZI Web Pro** (`web/`, sous `/pro/`) | React 19 + TypeScript + Vite + Tailwind CSS 4 + MapLibre. Connexion, tableau de bord, biens (liste, création avec position GPS du terrain, fiche avec photos prises au téléphone et statut), CRM (pipeline, clients, agenda), transactions (étapes, participants, documents, discussion), carte (biens et zones), patrimoine (indicateurs, modèle 3D, équipements), **gestion locative** (baux, échéancier, encaissements, quittance imprimable). Mise en page **bureau** (barre latérale), **tablette** (icônes, cibles tactiles 44 px, pipeline défilant), **mobile** (barre d'onglets en bas) |
 | **REZI Luxury 360** (`/pro/luxe/{id}`) | Vitrine premium distincte (sombre, or, typographie serif), mêmes données et services : galerie plein écran, visite 360° (Pannellum, photo équirectangulaire, ou visite externe en iframe isolée), maquette 3D GLB/glTF (Three.js), quartier (points d'intérêt, alertes, carte), demande de visite privée (→ CRM de l'agence) |
-| App Flutter (mobile) | Profil → **Mes dossiers** : avancement étape par étape, validation des étapes qui reviennent à mon rôle, documents visibles, discussion. Profil → **Espace professionnel** (agents) : agenda des 30 prochains jours avec compte rendu de visite (réalisé / absent / annulé, intérêt du client), prospects saisis sur le terrain (fiche client + prospect, consentement), note d'appel / WhatsApp, qualification ou perte avec motif, **photos des biens** prises avec l'appareil photo ou la galerie (compressées avant l'envoi, classées par pièce). Le pipeline complet, les biens et les transactions côté agence restent dans REZI Web Pro |
+| App Flutter (mobile) | Profil → **Mes locations** (locataire) : reste à payer, échéancier, retards, numéros de quittance. Profil → **Mes dossiers** : avancement étape par étape, validation des étapes qui reviennent à mon rôle, documents visibles, discussion. Profil → **Espace professionnel** (agents) : agenda des 30 prochains jours avec compte rendu de visite (réalisé / absent / annulé, intérêt du client), prospects saisis sur le terrain (fiche client + prospect, consentement), note d'appel / WhatsApp, qualification ou perte avec motif, **photos des biens** prises avec l'appareil photo ou la galerie (compressées avant l'envoi, classées par pièce). Le pipeline complet, les biens et les transactions côté agence restent dans REZI Web Pro |
 
 ## Vérifications
 
@@ -55,7 +55,7 @@
 | Web Pro : TypeScript strict, Vitest (4), build de production | ✅ ; écrans lourds (carte, 3D, 360°) chargés à la demande |
 | Navigateur (Chromium) sur bureau, iPad Pro 11, Pixel 7 et iPhone SE (320 px), avec données saisies par l'API | ✅ aucune erreur JavaScript ; visite 360° et rendu WebGL 3D affichés ; bail créé depuis l'interface, paiement, quittance ouverte. Corrigé au passage : sur un écran de 320 px, le tableau « Performance des agents » élargissait la page (367 px) et la barre d'onglets du bas sortait de l'écran ; aucun débordement horizontal sur les 9 écrans contrôlés |
 | nginx (`nginx -t`) et `docker compose config` | ✅ |
-| Flutter : `flutter analyze` (0 erreur), `flutter test` (13 : contrats API ↔ Dart + parcours des écrans pro avec vérification des requêtes envoyées), `flutter build web` | ✅ — a révélé et corrigé : un plantage au rafraîchissement de « Réservations reçues » (`setState` qui renvoyait un `Future`) ; des photos invisibles dans l'app installée (adresses `/uploads/…` relatives, sans serveur pour les résoudre) |
+| Flutter : `flutter analyze` (0 erreur), `flutter test` (18 : contrats API ↔ Dart + parcours des écrans pro avec vérification des requêtes envoyées), `flutter build web` | ✅ — a révélé et corrigé : un plantage au rafraîchissement de « Réservations reçues » (`setState` qui renvoyait un `Future`) ; des photos invisibles dans l'app installée (adresses `/uploads/…` relatives, sans serveur pour les résoudre) |
 
 **Non vérifié** : le déploiement sur le VPS, la construction des images Docker (pas de démon Docker dans l'environnement de travail), l'affichage des tuiles OpenStreetMap (réseau de l'environnement de test), les intégrations de paiement réelles.
 
@@ -67,4 +67,4 @@ GeoAlchemy2 (MIT), defusedxml (PSF), email-validator (Unlicense), React et React
 
 1. **Déploiement** (avec toi) : domaine, HTTPS, mise à jour du VPS (migrations 006 à 019), première sauvegarde testée.
 2. Jetons courts avec renouvellement (touche les trois clients, dont le site historique : à faire une fois le site historique remplacé ou en transition), schémas de réponse sur les routes historiques.
-3. Écrans Flutter pour la gestion locative côté locataire (échéances, quittances) — l'API est prête.
+3. Quittance imprimable directement depuis l'app mobile (aujourd'hui : depuis REZI Web Pro).
