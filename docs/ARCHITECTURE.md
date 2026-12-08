@@ -24,6 +24,9 @@ backend/
                        banque, observateur), déroulé d'étapes configurable (13 étapes par défaut),
                        chaque étape validée par le rôle responsable avec ses documents requis,
                        documents privés visibles par rôle, tâches, fil de discussion, historique
+    patrimoine/        jumeau numérique : équipements par bâtiment / niveau / lot (position dans le
+                       modèle 3D fourni), demandes d'intervention et leur suivi, vue « jumeau »
+                       (structure, équipements, interventions, indicateurs, coûts)
   alembic/versions/  migrations (seule façon de modifier le schéma ; toutes additives)
   tests/             pytest sur PostgreSQL/PostGIS réel
 ```
