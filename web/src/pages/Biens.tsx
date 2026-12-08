@@ -1,0 +1,164 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, montant } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { useApi } from "../lib/useApi";
+import { LIBELLES_MODE, LIBELLES_STATUT, prixPrincipal, type Bien } from "../lib/types";
+import { Badge, Bouton, Carte, Champ, Etat, classeSaisie } from "../components/ui";
+
+const tonStatut = (s: string) => (["disponible", "sous_mandat"].includes(s) ? "vert" : s === "brouillon" ? "gris" : ["vendu", "loue"].includes(s) ? "indigo" : "ambre");
+
+export function ListeBiens() {
+  const [q, setQ] = useState("");
+  const { donnees, erreur, chargement } = useApi<Bien[]>(`/biens/?mes_biens=true&limit=200${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Biens</h1>
+        <div className="flex gap-2">
+          <input aria-label="Rechercher" placeholder="Titre, description, référence…" className={`${classeSaisie} w-64`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Link to="/biens/nouveau"><Bouton>+ Nouveau bien</Bouton></Link>
+        </div>
+      </div>
+      <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0}>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {donnees?.map((b) => (
+            <Link key={b.id} to={`/biens/${b.id}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
+              <div className="aspect-[16/10] bg-slate-100">
+                {b.medias[0] && <img src={b.medias.find((m) => m.type === "photo")?.url ?? ""} alt="" loading="lazy" className="h-full w-full object-cover" />}
+              </div>
+              <div className="space-y-2 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-500">{b.reference}</span>
+                  <Badge ton={tonStatut(b.statut)}>{LIBELLES_STATUT[b.statut] ?? b.statut}</Badge>
+                </div>
+                <p className="line-clamp-1 font-semibold group-hover:text-indigo-700">{b.titre}</p>
+                <p className="text-sm text-slate-500">{LIBELLES_MODE[b.mode]} · {[b.quartier, b.ville].filter(Boolean).join(", ") || "—"}</p>
+                <p className="font-semibold tabular-nums">{montant(prixPrincipal(b), b.devise)}{b.mode === "location" ? " / mois" : b.mode === "location_saisonniere" ? " / nuit" : ""}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </Etat>
+    </div>
+  );
+}
+
+const TYPES = ["appartement", "maison", "villa", "studio", "duplex", "chambre", "terrain", "bureau", "commerce", "entrepot", "immeuble", "hotel", "autre"];
+
+export function NouveauBien() {
+  const { organisation } = useAuth();
+  const nav = useNavigate();
+  const [f, setF] = useState({ titre: "", type_bien: "villa", mode: "vente", prix: "", devise: "XOF", ville: "Abidjan", quartier: "",
+    nb_chambres: "", surface_batie_m2: "", latitude: "", longitude: "", description: "", luxe: false });
+  const [erreur, setErreur] = useState<string | null>(null);
+  const maj = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
+  const soumettre = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cle = f.mode === "location" ? "loyer_mensuel" : f.mode === "location_saisonniere" ? "prix_nuit" : "prix_vente";
+    const nombre = (v: string) => (v === "" ? null : Number(v));
+    try {
+      const b = await api<Bien>("/biens/", { method: "POST", json: {
+        titre: f.titre, type_bien: f.type_bien, mode: f.mode, devise: f.devise, ville: f.ville, quartier: f.quartier || null,
+        description: f.description || null, luxe: f.luxe, organisation_id: organisation?.id ?? null, [cle]: f.prix || null,
+        nb_chambres: nombre(f.nb_chambres), surface_batie_m2: f.surface_batie_m2 || null,
+        latitude: nombre(f.latitude), longitude: nombre(f.longitude) } });
+      nav(`/biens/${b.id}`);
+    } catch (err) { setErreur((err as Error).message); }
+  };
+  const geolocaliser = () => navigator.geolocation?.getCurrentPosition((p) =>
+    setF((x) => ({ ...x, latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) })));
+  return (
+    <Carte titre="Nouveau bien" className="mx-auto max-w-3xl">
+      <form onSubmit={soumettre} className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2"><Champ libelle="Titre"><input className={classeSaisie} required minLength={3} value={f.titre} onChange={maj("titre")} /></Champ></div>
+        <Champ libelle="Type"><select className={classeSaisie} value={f.type_bien} onChange={maj("type_bien")}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></Champ>
+        <Champ libelle="Mode"><select className={classeSaisie} value={f.mode} onChange={maj("mode")}>{Object.entries(LIBELLES_MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Champ>
+        <Champ libelle="Prix"><input className={classeSaisie} inputMode="decimal" value={f.prix} onChange={maj("prix")} /></Champ>
+        <Champ libelle="Devise"><select className={classeSaisie} value={f.devise} onChange={maj("devise")}><option>XOF</option><option>EUR</option><option>USD</option></select></Champ>
+        <Champ libelle="Ville"><input className={classeSaisie} value={f.ville} onChange={maj("ville")} /></Champ>
+        <Champ libelle="Quartier"><input className={classeSaisie} value={f.quartier} onChange={maj("quartier")} /></Champ>
+        <Champ libelle="Chambres"><input className={classeSaisie} inputMode="numeric" value={f.nb_chambres} onChange={maj("nb_chambres")} /></Champ>
+        <Champ libelle="Surface bâtie (m²)"><input className={classeSaisie} inputMode="decimal" value={f.surface_batie_m2} onChange={maj("surface_batie_m2")} /></Champ>
+        <Champ libelle="Latitude"><input className={classeSaisie} inputMode="decimal" value={f.latitude} onChange={maj("latitude")} /></Champ>
+        <Champ libelle="Longitude"><input className={classeSaisie} inputMode="decimal" value={f.longitude} onChange={maj("longitude")} /></Champ>
+        <div className="md:col-span-2 flex flex-wrap items-center gap-4">
+          <Bouton type="button" variante="secondaire" onClick={geolocaliser}>⌖ Ma position actuelle (sur le terrain)</Bouton>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.luxe} onChange={maj("luxe")} /> Vitrine REZI Luxury 360</label>
+        </div>
+        <div className="md:col-span-2"><Champ libelle="Description"><textarea className={classeSaisie} rows={5} value={f.description} onChange={maj("description")} /></Champ></div>
+        {erreur && <p role="alert" className="md:col-span-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{erreur}</p>}
+        <div className="md:col-span-2"><Bouton type="submit">Enregistrer en brouillon</Bouton></div>
+      </form>
+    </Carte>
+  );
+}
+
+export function DetailBien() {
+  const { id } = useParams();
+  const { donnees: b, erreur, chargement, recharger } = useApi<Bien>(`/biens/${id}`);
+  const [message, setMessage] = useState<string | null>(null);
+  const agir = async (f: () => Promise<unknown>, ok: string) => {
+    setMessage(null);
+    try { await f(); setMessage(ok); recharger(); } catch (e) { setMessage((e as Error).message); }
+  };
+  const envoyerPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fichier = e.target.files?.[0];
+    if (!fichier || !b) return;
+    const corps = new FormData();
+    corps.append("type", "photo");
+    corps.append("fichier", fichier);
+    agir(() => api(`/biens/${b.id}/medias`, { method: "POST", body: corps }), "Photo ajoutée");
+  };
+  return (
+    <Etat chargement={chargement} erreur={erreur}>
+      {b && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-slate-500">{b.reference} · {LIBELLES_MODE[b.mode]} · {b.type_bien}</p>
+              <h1 className="text-2xl font-semibold">{b.titre}</h1>
+              <p className="mt-1 text-xl font-semibold tabular-nums text-indigo-700">{montant(prixPrincipal(b), b.devise)}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge ton={tonStatut(b.statut)}>{LIBELLES_STATUT[b.statut]}</Badge>
+              {b.peut_modifier && (
+                <select aria-label="Changer le statut" className={`${classeSaisie} w-48`} value={b.statut}
+                  onChange={(e) => agir(() => api(`/biens/${b.id}/statut`, { method: "POST", json: { statut: e.target.value } }), "Statut mis à jour")}>
+                  {Object.entries(LIBELLES_STATUT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              )}
+              {b.luxe && <Link to={`/luxe/${b.id}`} className="rounded-xl bg-nuit-900 px-3 py-2 text-sm text-or-400">Vitrine Luxury 360 ↗</Link>}
+            </div>
+          </div>
+          {message && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Carte titre="Médias" className="lg:col-span-2" action={b.peut_modifier && (
+              <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
+                + Photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={envoyerPhoto} />
+              </label>)}>
+              {b.medias.length === 0 ? <p className="text-sm text-slate-500">Aucun média.</p> : (
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  {b.medias.map((m) => m.type === "photo"
+                    ? <img key={m.id} src={m.url} alt={m.piece ?? ""} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
+                    : <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer" className="grid aspect-[4/3] place-items-center rounded-xl bg-slate-100 text-sm">{m.type.replace("_", " ")}</a>)}
+                </div>
+              )}
+            </Carte>
+            <Carte titre="Caractéristiques">
+              <dl className="grid grid-cols-2 gap-y-2 text-sm">
+                <dt className="text-slate-500">Chambres</dt><dd>{b.nb_chambres ?? "—"}</dd>
+                <dt className="text-slate-500">Pièces</dt><dd>{b.nb_pieces ?? "—"}</dd>
+                <dt className="text-slate-500">Surface bâtie</dt><dd>{b.surface_batie_m2 ? `${b.surface_batie_m2} m²` : "—"}</dd>
+                <dt className="text-slate-500">Terrain</dt><dd>{b.surface_terrain_m2 ? `${b.surface_terrain_m2} m²` : "—"}</dd>
+                <dt className="text-slate-500">Localisation</dt><dd>{[b.quartier, b.commune, b.ville].filter(Boolean).join(", ") || "—"}</dd>
+              </dl>
+              {b.description && <p className="mt-4 whitespace-pre-line text-sm text-slate-700">{b.description}</p>}
+            </Carte>
+          </div>
+        </div>
+      )}
+    </Etat>
+  );
+}

@@ -1,0 +1,68 @@
+# REZI — Lot 3 : exploitation (P2) et nouveaux modules métier (P3)
+
+> Suite des lots [1 (P0)](REZI_LOT1_CORRECTIONS_P0.md) et [2 (P1)](REZI_LOT2_P1.md), même branche, **non déployé**.
+> Architecture : [docs/ARCHITECTURE.md](../ARCHITECTURE.md) · Exploitation : [docs/ENVIRONNEMENTS.md](../ENVIRONNEMENTS.md) · Données personnelles : [docs/DONNEES_PERSONNELLES.md](../DONNEES_PERSONNELLES.md)
+
+## Avant de déployer (en plus des lots 1 et 2)
+
+- **Migrations 010 à 018** : toutes additives et rejouables. La 010 active l'extension **PostGIS** (fournie par l'image `postgis/postgis` du projet). La 011 convertit les montants en `NUMERIC` (sans perte). La 013 crée un **bien** pour chaque résidence existante. La 018 reprend les conversations existantes dans la nouvelle table des participants.
+- **Nouveau service `web`** dans `docker-compose.yml` (application React servie sous `/pro/`). La première construction télécharge les dépendances npm.
+- **Tuiles de carte** : par défaut, celles d'OpenStreetMap (usage modéré, attribution affichée). Pour la production, il faut définir `VITE_TUILES_URL` vers un serveur de tuiles auto-hébergé ou un fournisseur.
+- **Visioconférence** : `JITSI_URL` vaut par défaut `https://meet.jit.si` (service public). Un serveur Jitsi auto-hébergé est recommandé pour la confidentialité des échanges.
+- **Couches SIG** : elles sont vides à l'installation. Aucune donnée n'est inventée : on importe des fichiers GeoJSON ou KML de sources réelles (relevés, exports OpenStreetMap, plans d'urbanisme), avec leur source.
+
+## P2 — Exploitation et fondations techniques
+
+| Sujet | Réalisé |
+|---|---|
+| PostGIS | Position géographique des résidences et des biens (déclencheur depuis latitude/longitude), index spatiaux, recherche `ST_DWithin`, export GeoJSON |
+| Montants et devises | `NUMERIC(14,2)`, devises XOF / EUR / USD. Paiement Mobile Money toujours en XOF, au taux saisi par un admin et conservé sur le paiement. Seule la parité fixe officielle EUR/XOF est préremplie |
+| Journal d'audit | Actions sensibles tracées (qui, quoi, objet, IP), aucune valeur secrète recopiée ; consultation admin |
+| Administration | `/api/admin` : statistiques réelles (paiements simulés exclus), comptes (rôle, activation, pièces ; sessions fermées au changement de droits), réservations, paiements, modération des avis, journal |
+| Journaux | JSON, identifiant de requête, aucun paramètre d'URL écrit (le jeton WebSocket ne s'écrit plus nulle part) ; rotation Docker |
+| Santé | `/ready` (base joignable et dernière migration appliquée), healthcheck Docker |
+| Environnements | `docker-compose.staging.yml` (test sur le même VPS, port 8082, données séparées) ; procédures de mise à jour et de reprise après incident |
+| Données personnelles | Export complet du compte ; suppression par anonymisation (historique comptable conservé sans identité) |
+
+## P3 — Modules métier (`backend/modules/`)
+
+| Module | Contenu |
+|---|---|
+| **organisations** | Agences, promoteurs, syndics, notaires, géomètres, experts, banques ; membres et rôles (responsable, administrateur, agent, lecteur) ; données cloisonnées par organisation |
+| **biens** | Biens (référence RZ-AAAA-NNNNNN) en vente, location, saisonnier ou vente et location ; statut commercial et prix exacts ; recherche publique et géographique. Médias : photo, vidéo, plan, visite 360°, modèle 3D. Documents **privés** (titre foncier, ACD…) et mandats. Structure physique : parcelles (GeoJSON, surface calculée), bâtiments, niveaux, lots. **Transition** : chaque résidence a son bien |
+| **crm** | Clients multi-profils, prospects, opportunités (pipeline), interactions, rendez-vous et visites avec compte rendu, relances, fiche client avec chronologie. Tableau de bord : prospects, visites, offres, dossiers en cours et finalisés, chiffre d'affaires, conversion, performance des agents. Formulaire public « contacter / visite privée » |
+| **transactions** | Offres et contre-offres ; dossier (TX-AAAA-NNNNNN) avec participants (acheteur, vendeur, agence, notaire, géomètre, expert, banque, observateur). Déroulé configurable, par défaut les **13 étapes** du cahier des charges, chaque étape validée **uniquement par le rôle responsable** avec ses documents requis. Documents privés visibles selon le rôle, tâches, discussion, historique. REZI coordonne sans se substituer aux professionnels |
+| **patrimoine** (jumeau numérique) | Équipements par bâtiment, niveau ou lot (position dans le modèle 3D fourni), interventions de maintenance et leur suivi, vue « jumeau » avec indicateurs et coûts |
+| **sig** | Zones et points d'intérêt importés avec leur source. Import GeoJSON / KML (XML durci contre les fichiers piégés), export GeoJSON / KML. Environnement d'un bien : zones, alertes inondation, points d'intérêt proches. Distances |
+| **messagerie v2** | Groupes, participants et administrateurs, pièces jointes privées, recherche, lecture par participant, messages système, lien de visioconférence Jitsi. Conversations existantes reprises |
+
+## Interfaces
+
+| Expérience | Réalisé |
+|---|---|
+| **REZI Web Pro** (`web/`, sous `/pro/`) | React 19 + TypeScript + Vite + Tailwind CSS 4 + MapLibre. Connexion, tableau de bord, biens (liste, création avec position GPS du terrain, fiche avec photos prises au téléphone et statut), CRM (pipeline, clients, agenda), transactions (étapes, participants, documents, discussion), carte (biens et zones), patrimoine (indicateurs, modèle 3D, équipements). Mise en page **bureau** (barre latérale), **tablette** (icônes, cibles tactiles 44 px, pipeline défilant), **mobile** (barre d'onglets en bas) |
+| **REZI Luxury 360** (`/pro/luxe/{id}`) | Vitrine premium distincte (sombre, or, typographie serif), mêmes données et services : galerie plein écran, visite 360° (Pannellum, photo équirectangulaire, ou visite externe en iframe isolée), maquette 3D GLB/glTF (Three.js), quartier (points d'intérêt, alertes, carte), demande de visite privée (→ CRM de l'agence) |
+| App Flutter (mobile) | Alignée sur l'API au lot 2 ; les nouveaux modules (CRM terrain, transactions) sont à ajouter aux écrans mobiles |
+
+## Vérifications
+
+| Vérification | Résultat |
+|---|---|
+| `pytest` sur PostgreSQL 16 + PostGIS | ✅ 105 tests (dont migrations sur 3 états de base et reprises de données, vente complète de l'offre à la clôture, cloisonnement des organisations, documents par rôle, WebSocket de groupe, import KML piégé) |
+| `pip-audit` / `npm audit --omit=dev` | ✅ 0 vulnérabilité |
+| Web Pro : TypeScript strict, Vitest (4), build de production | ✅ ; écrans lourds (carte, 3D, 360°) chargés à la demande |
+| Navigateur (Chromium) sur bureau, iPad Pro 11 et Pixel 7, avec données saisies par l'API | ✅ aucune erreur JavaScript, aucun débordement horizontal ; visite 360° et rendu WebGL 3D affichés |
+| nginx (`nginx -t`) et `docker compose config` | ✅ |
+
+**Non vérifié** : le déploiement sur le VPS, la construction des images Docker (pas de démon Docker dans l'environnement de travail), l'affichage des tuiles OpenStreetMap (réseau de l'environnement de test), les intégrations de paiement réelles.
+
+## Licences des composants ajoutés
+
+GeoAlchemy2 (MIT), defusedxml (PSF), email-validator (Unlicense), React et React Router (MIT), Vite (MIT), Tailwind CSS (MIT), MapLibre GL JS (BSD-3), Three.js (MIT), Pannellum (MIT), Vitest et Testing Library (MIT). Tous peuvent être utilisés dans un produit commercial.
+
+## Suite proposée
+
+1. **Déploiement** (avec toi) : domaine, HTTPS, mise à jour du VPS, première sauvegarde testée.
+2. Écrans mobiles Flutter pour les agents (CRM terrain, visites, photos) et le suivi des transactions côté client.
+3. Gestion locative (baux, échéancier, quittances) et relances CRM automatiques (tâche planifiée).
+4. Jetons courts avec renouvellement, schémas de réponse sur les routes historiques.

@@ -76,6 +76,15 @@ services:
     depends_on:
       - backend
 
+  # REZI Web Pro (agences) et REZI Luxury 360 — servis sous /pro/
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_TUILES_URL: ${VITE_TUILES_URL:-}
+    container_name: rezi_web
+    restart: unless-stopped
+
   frontend:
     image: nginx:alpine
     container_name: rezi_frontend
@@ -90,6 +99,7 @@ services:
     depends_on:
       - backend
       - flutter_app
+      - web
     restart: unless-stopped
 
 volumes:

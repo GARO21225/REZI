@@ -54,6 +54,25 @@ jobs:
       - name: Contrat API ↔ modèles Dart
         run: flutter test
 
+  web-pro:
+    name: REZI Web Pro (TypeScript, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run
+      - run: npm run build
+      - name: Dépendances vulnérables (production)
+        run: npm audit --omit=dev --audit-level=high
+
   web:
     name: Site web (syntaxe JavaScript)
     runs-on: ubuntu-latest

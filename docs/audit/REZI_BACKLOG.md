@@ -5,6 +5,7 @@
 
 > **Avancement** : lot 1 (P0 dans le code : P0-01, P0-03 à P0-09) réalisé sur la branche de travail, non déployé — détail et procédure dans [REZI_LOT1_CORRECTIONS_P0.md](REZI_LOT1_CORRECTIONS_P0.md). Restent à votre charge : révocation de la clé Resend (P0-01) et vérifications sur le serveur (P0-02).
 > Lot 2 (P1 sauf HTTPS) réalisé, non déployé — [REZI_LOT2_P1.md](REZI_LOT2_P1.md). Bloquant : aucun nom de domaine depuis la disparition de rezi.ink (emails, HTTPS).
+> Lot 3 (P2 complet + modules P3 : organisations, biens, CRM, transactions collaboratives, jumeau numérique, SIG, messagerie v2, REZI Web Pro et Luxury 360) réalisé, non déployé — [REZI_LOT3_P2_P3.md](REZI_LOT3_P2_P3.md).
 
 ## Plan en un coup d'œil
 

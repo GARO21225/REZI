@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --color-or-400: #d9b26f;
+  --color-or-500: #c9a14a;
+  --color-nuit-900: #0c0c0f;
+  --color-nuit-800: #16161b;
+}
+
+/* Cibles tactiles confortables sur tablette et mobile */
+@media (pointer: coarse) {
+  button, a, select, input { min-height: 44px; }
+}

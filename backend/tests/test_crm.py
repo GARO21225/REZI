@@ -49,7 +49,7 @@ def test_parcours_complet_prospect_a_affaire_gagnee(client, org):
     assert fiche["client"]["types"] == ["acheteur"] and len(fiche["rendez_vous"]) == 1
     assert {e["type"] for e in fiche["chronologie"]} >= {"interaction.appel", "interaction.visite", "rendez_vous.visite", "opportunite", "lead"}
     tb = client.get(f"/api/crm/{o}/tableau-de-bord", headers=resp).json()
-    assert tb["transactions_finalisees"] == 1 and tb["chiffre_affaires_commissions"] == 5750000 and tb["taux_conversion_pct"] == 100.0
+    assert tb["affaires_gagnees"] == 1 and tb["transactions_finalisees"] == 0 and tb["chiffre_affaires_commissions"] == 5750000 and tb["taux_conversion_pct"] == 100.0
     assert tb["visites_realisees"] == 1 and tb["prospects"] == 0
     ali = [a for a in tb["agents"] if a["user_id"] == aid][0]
     assert ali["affaires_gagnees"] == 1 and ali["visites_realisees"] == 1 and ali["commissions"] == 5750000

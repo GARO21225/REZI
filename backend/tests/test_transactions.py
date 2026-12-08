@@ -166,4 +166,6 @@ def test_cloture_marque_le_bien_vendu(client, acteurs):
     d = client.post(f"/api/transactions/{tx}/etapes/acte/valider", headers=h["notaire"], json={"commentaire": "Acte n° 2026/118"}).json()
     assert d["statut"] == "finalisee" and d["progression_pct"] == 100
     assert client.get(f"/api/biens/{bien_id}", headers=h["agent"]).json()["statut"] == "vendu"
+    tdb = client.get(f"/api/crm/{org}/tableau-de-bord", headers=h["agent"]).json()
+    assert tdb["transactions_finalisees"] == 1 and tdb["transactions_en_cours"] == 0
     assert client.post(f"/api/transactions/{tx}/annuler", headers=h["acheteur"], json={"motif": "trop tard"}).status_code == 400

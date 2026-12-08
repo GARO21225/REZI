@@ -34,6 +34,14 @@ backend/
   tests/             pytest sur PostgreSQL/PostGIS réel
 ```
 
+## Interfaces
+
+| Dossier | Public | Technologie |
+|---|---|---|
+| `web/` (servi sous `/pro/`) | REZI Web Pro (agences, gestionnaires) et REZI Luxury 360 (`/pro/luxe/{id}`) | React + TypeScript + Vite + Tailwind CSS, MapLibre, Three.js, Pannellum |
+| `flutter_app/` (racine du site et applications mobiles) | clients et usagers | Flutter |
+| `index.html` (sous `/legacy/`) | site historique, conservé pendant la transition | HTML / JavaScript |
+
 ## Règles
 
 - Un module n'écrit pas dans les tables d'un autre module ; il passe par ses services.

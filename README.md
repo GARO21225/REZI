@@ -107,6 +107,15 @@ REZI_TEST_PG=postgresql://postgres:postgres@localhost:5432/postgres pytest -q
 
 Les tests tournent sur un vrai PostgreSQL (bases jetables créées puis supprimées). La CI (`.github/workflows/ci.yml`) les lance à chaque PR.
 
+## 💼 REZI Web Pro et Luxury 360
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173/pro/ (l'API locale est relayée sur /api)
+npm run build && npx vitest run
+```
+
 ## 📑 Audit et feuille de route
 
 Voir [`docs/audit/`](docs/audit/) : audit technique, sécurité, matrice des API, backlog priorisé et corrections réalisées.

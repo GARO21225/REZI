@@ -609,8 +609,11 @@ def tableau_de_bord(org_id: int, debut: Optional[date] = None, fin: Optional[dat
         "visites_programmees": rdv.filter(RendezVous.statut == "planifie").count(),
         "visites_realisees": rdv.filter(RendezVous.statut == "realise").count(),
         "offres_en_cours": opp.filter(Opportunite.etape.in_(("offre", "negociation"))).count(),
-        "transactions_en_cours": opp.filter(Opportunite.etape == "accord").count(),
-        "transactions_finalisees": nb_gagnees,
+        # Dossiers du module transactions (accords en cours de formalisation / clôturés)
+        "transactions_en_cours": _dossiers(db, org_id, "en_cours", None, None),
+        "transactions_finalisees": _dossiers(db, org_id, "finalisee", debut_dt, fin_dt),
+        "affaires_gagnees": nb_gagnees,
+        "accords_en_cours": opp.filter(Opportunite.etape == "accord").count(),
         "chiffre_affaires_commissions": float(ca[0]),
         "volume_affaires": float(ca[1]),
         "taux_conversion_pct": round(100 * nb_gagnees / nb_leads, 1) if nb_leads else None,
@@ -618,6 +621,17 @@ def tableau_de_bord(org_id: int, debut: Optional[date] = None, fin: Optional[dat
                                                        Relance.echeance < datetime.now(timezone.utc)).count(),
         "agents": sorted(agents.values(), key=lambda a: -a["commissions"]),
     }
+
+
+def _dossiers(db, org_id, statut, debut_dt, fin_dt):
+    from modules.transactions.models import Transaction
+    q = db.query(Transaction).filter(Transaction.organisation_id == org_id, Transaction.statut == statut)
+    if statut == "finalisee":
+        if debut_dt:
+            q = q.filter(Transaction.cloturee_le >= debut_dt)
+        if fin_dt:
+            q = q.filter(Transaction.cloturee_le < fin_dt)
+    return q.count()
 
 
 # ══ Formulaire public : contacter / demander une visite pour un bien ══
