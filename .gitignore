@@ -13,6 +13,3 @@ tuiles/*
 # certificats HTTPS (scripts/activer-https.sh) : jamais dans le dépôt
 certificats/*
 !certificats/.gitkeep
-!certificats/acme/
-certificats/acme/*
-!certificats/acme/.gitkeep

@@ -1,22 +1,24 @@
-# REZI — HTTPS sur l'adresse IP du serveur (certificat Let's Encrypt gratuit, renouvelé tout seul).
-# Activé par scripts/activer-https.sh, qui ajoute ce fichier à COMPOSE_FILE dans .env : ensuite,
-# toutes les commandes « docker compose » habituelles l'incluent automatiquement.
+# REZI — HTTPS sur SON PROPRE PORT (8443 par défaut, REZI_PORT_HTTPS dans .env) : le serveur est partagé
+# (ERP en 8080, rzi-camp en 5173…), REZI ne prend ni le port 443 ni le port 80.
+# Certificat Let's Encrypt gratuit pour l'adresse IP (reconnu par tous les navigateurs, rien à installer
+# sur les téléphones). Activé par scripts/activer-https.sh, qui ajoute ce fichier à COMPOSE_FILE dans .env.
 services:
   frontend:
     ports:
-      - "80:8080"     # vérifications Let's Encrypt + renvoi vers https://
-      - "443:443"
+      - "${REZI_PORT_HTTPS:-8443}:443"
     environment:
       REZI_ANCIENNE_ORIGINE: ${REZI_ANCIENNE_ORIGINE:-}
 
-  # Renouvelle le certificat (valable 6 jours pour une adresse IP) : vérifie toutes les 12 h,
-  # renouvelle à mi-vie ; nginx recharge le nouveau certificat toutes les 6 h.
+  # Renouvellement automatique (certificat d'adresse IP valable 6 jours, renouvelé à mi-vie).
+  # Let's Encrypt ne vérifie une adresse IP que sur le port 80 : certbot l'ouvre SEULEMENT pendant
+  # les quelques secondes de la vérification (tous les 3 jours environ), puis le libère.
+  # nginx recharge le nouveau certificat toutes les 6 h.
   certificats:
     image: certbot/certbot:v5.10.0
     container_name: rezi_certificats
+    network_mode: host
     volumes:
       - ./certificats:/etc/letsencrypt
-      - ./certificats/acme:/var/www/acme
     entrypoint: /bin/sh
-    command: -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/acme --quiet; sleep 12h & wait $${!}; done'
+    command: -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done'
     restart: unless-stopped
