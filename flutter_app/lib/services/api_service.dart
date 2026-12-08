@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/residence.dart';
 import '../models/extra_models.dart';
+import '../models/pro_models.dart';
 
 /// Client HTTP vers le backend FastAPI existant (docker-compose: rezi_backend).
 /// En prod (Hetzner), l'API tourne derrière le même nginx que le site, port 8081.
@@ -419,6 +420,87 @@ class ApiService {
     );
     if (res.statusCode >= 400) throw Exception('Erreur enregistrement token notification');
   }
+
+  // ── Espace professionnel (organisations, CRM) et dossiers de transaction ──
+  /// Appel JSON générique : renvoie le corps décodé, ou lève une Exception avec le
+  /// message du backend (« detail »), y compris les erreurs de validation 422.
+  Future<dynamic> _json(String methode, String chemin, {Map<String, String>? query, Object? corps}) async {
+    final uri = Uri.parse('$baseUrl$chemin').replace(queryParameters: query);
+    final h = _headers(await _token);
+    final body = corps == null ? null : jsonEncode(corps);
+    final res = switch (methode) {
+      'POST' => await http.post(uri, headers: h, body: body),
+      'PUT' => await http.put(uri, headers: h, body: body),
+      _ => await http.get(uri, headers: h),
+    };
+    final texte = utf8.decode(res.bodyBytes);
+    if (res.statusCode >= 400) {
+      String message = 'Erreur (${res.statusCode})';
+      try {
+        final d = jsonDecode(texte)['detail'];
+        if (d is String) message = d;
+        if (d is List && d.isNotEmpty) message = (d.first['msg'] ?? message).toString().replaceFirst('Value error, ', '');
+      } catch (_) {}
+      throw Exception(message);
+    }
+    return texte.isEmpty ? null : jsonDecode(texte);
+  }
+
+  Future<List<Organisation>> mesOrganisations() async =>
+      ((await _json('GET', '/organisations/')) as List).map((e) => Organisation.fromJson(e)).toList();
+
+  Future<List<ClientCrm>> clientsCrm(int orgId) async =>
+      ((await _json('GET', '/crm/$orgId/clients')) as List).map((e) => ClientCrm.fromJson(e)).toList();
+
+  Future<List<Prospect>> prospects(int orgId, {String? statut}) async =>
+      ((await _json('GET', '/crm/$orgId/leads', query: {if (statut != null) 'statut': statut}) as List))
+          .map((e) => Prospect.fromJson(e))
+          .toList();
+
+  /// Prospect saisi sur le terrain : crée la fiche client puis le prospect.
+  Future<Prospect> nouveauProspect(int orgId, {required String nom, String? prenom, String? telephone,
+      String? email, String? source, String? message, bool consentement = false}) async {
+    final client = await _json('POST', '/crm/$orgId/clients', corps: {
+      'types': ['prospect'], 'nom': nom, 'prenom': prenom, 'telephone': telephone, 'email': email,
+      'source': source, 'consentement_contact': consentement,
+    });
+    return Prospect.fromJson(await _json('POST', '/crm/$orgId/leads',
+        corps: {'client_id': client['id'], 'source': source, 'message': message}));
+  }
+
+  Future<void> statutProspect(int orgId, int leadId, String statut, {String? motifPerte}) =>
+      _json('POST', '/crm/$orgId/leads/$leadId/statut', corps: {'statut': statut, 'motif_perte': motifPerte});
+
+  /// Note d'échange (appel, WhatsApp…) ; un prospect « nouveau » passe à « contacté ».
+  Future<void> noterEchange(int orgId, {required int clientId, required String type, String? contenu, int? leadId}) =>
+      _json('POST', '/crm/$orgId/interactions',
+          corps: {'client_id': clientId, 'type': type, 'contenu': contenu, 'lead_id': leadId});
+
+  Future<List<RendezVous>> agenda(int orgId, {DateTime? debut, DateTime? fin}) async =>
+      ((await _json('GET', '/crm/$orgId/rendez-vous', query: {
+        if (debut != null) 'debut': debut.toUtc().toIso8601String(),
+        if (fin != null) 'fin': fin.toUtc().toIso8601String(),
+      })) as List)
+          .map((e) => RendezVous.fromJson(e))
+          .toList();
+
+  Future<void> compteRendu(int orgId, int rdvId, {required String statut, String? texte, String? interet}) =>
+      _json('POST', '/crm/$orgId/rendez-vous/$rdvId/compte-rendu',
+          corps: {'statut': statut, 'compte_rendu': texte, 'interet_client': interet});
+
+  Future<List<DossierResume>> mesDossiers() async =>
+      ((await _json('GET', '/transactions/')) as List).map((e) => DossierResume.fromJson(e)).toList();
+
+  Future<Dossier> dossier(int id) async => Dossier.fromJson(await _json('GET', '/transactions/$id'));
+
+  Future<Dossier> validerEtape(int id, String code, {String? commentaire}) async =>
+      Dossier.fromJson(await _json('POST', '/transactions/$id/etapes/$code/valider', corps: {'commentaire': commentaire}));
+
+  Future<List<MessageDossier>> messagesDossier(int id) async =>
+      ((await _json('GET', '/transactions/$id/messages')) as List).map((e) => MessageDossier.fromJson(e)).toList();
+
+  Future<void> ecrireDossier(int id, String contenu) =>
+      _json('POST', '/transactions/$id/messages', corps: {'contenu': contenu});
 
   Uri messagesWebSocketUrl(String userId, String token) {
     final isSecure = baseUrl.startsWith('https');

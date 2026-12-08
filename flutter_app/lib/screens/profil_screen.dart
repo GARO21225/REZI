@@ -4,6 +4,8 @@ import '../theme/rezi_theme.dart';
 import 'password_screens.dart';
 import 'proprietaire_screens.dart';
 import 'login_screen.dart';
+import 'dossiers_screen.dart';
+import 'espace_pro_screen.dart';
 
 class ProfilScreen extends StatelessWidget {
   const ProfilScreen({super.key});
@@ -19,6 +21,23 @@ class ProfilScreen extends StatelessWidget {
           const SizedBox(height: 20),
           const Center(child: ReziAvatar(initials: 'U', size: 64)),
           const SizedBox(height: 24),
+          ListTile(
+            leading: const Icon(Icons.folder_shared_outlined),
+            title: const Text('Mes dossiers (achat, vente, location)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MesDossiersScreen()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('Espace professionnel (agents)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const EspaceProScreen()),
+            ),
+          ),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.villa_outlined),
             title: const Text('Espace propriétaire'),

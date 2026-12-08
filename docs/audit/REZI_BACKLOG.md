@@ -187,7 +187,7 @@ Statuts commerciaux d'un bien : `brouillon, disponible_vente, disponible_locatio
 | Expérience | Technologie proposée | Remarque |
 |---|---|---|
 | REZI Web (bureau, professionnels) | React + TypeScript + Vite, Tailwind CSS, composants shadcn/ui (Radix), MapLibre GL JS | Nouvelle application développée écran par écran ; `index.html` reste en ligne pendant la transition puis est retiré |
-| REZI Mobile (clients, agents terrain) | Flutter (existant) | Après alignement P1-08 |
+| REZI Mobile (clients, agents terrain) | Flutter (existant) | ✅ Lot 3 : « Mes dossiers » (clients) et « Espace professionnel » (agenda, comptes rendus, prospects) |
 | REZI Tablette | Flutter, mises en page adaptatives dédiées (panneaux maître/détail, carte plein écran) | Même code, navigation différente selon la largeur |
 | REZI Luxury 360 | Routes dédiées de l'app React (thème distinct), mêmes API | — |
 

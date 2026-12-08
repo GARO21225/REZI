@@ -194,7 +194,9 @@ class _ReservationsProprietaireScreenState extends State<ReservationsProprietair
 
   Future<void> _maj(String id, String statut) async {
     await _api.majStatutReservation(id, statut);
-    setState(() => _future = _api.reservationsProprietaire());
+    setState(() {
+      _future = _api.reservationsProprietaire();
+    });
   }
 
   @override
