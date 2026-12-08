@@ -4,7 +4,8 @@ WORKDIR /app
 COPY pubspec.yaml pubspec.lock* ./
 RUN flutter pub get
 COPY . .
-RUN flutter build web --release \
+# servie sous /app/ (le site historique, carte d'abord, occupe la racine)
+RUN flutter build web --release --base-href /app/ \
     --dart-define=API_BASE_URL=http://204.168.229.74:8081/api
 
 # ── Étape 2 : servir le build statique ──
