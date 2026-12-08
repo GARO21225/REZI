@@ -21,8 +21,9 @@ function messageErreur(corps: unknown, statut: number): string {
   return statut >= 500 ? "Le service est momentanément indisponible" : `Erreur ${statut}`;
 }
 
-export async function api<T = unknown>(chemin: string, options: RequestInit & { json?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(chemin: string, options: RequestInit & { json?: unknown; cle?: string } = {}): Promise<T> {
   const entetes = new Headers(options.headers);
+  if (options.cle) entetes.set("Idempotency-Key", options.cle);   // création sans doublon (voir useEnvoi)
   const jeton = session.jeton();
   if (jeton) entetes.set("Authorization", `Bearer ${jeton}`);
   let corps = options.body;

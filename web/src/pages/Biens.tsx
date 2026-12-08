@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, montant } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useApi } from "../lib/useApi";
+import { useEnvoi } from "../lib/useEnvoi";
 import { LIBELLES_MODE, LIBELLES_STATUT, prixPrincipal, type Bien } from "../lib/types";
 import { Badge, Bouton, Carte, classeCarteLien, Champ, Etat, classeSaisie, classesBouton } from "../components/ui";
 import type { Scene } from "../components/Visite360";
@@ -55,20 +56,21 @@ export function NouveauBien() {
   const [f, setF] = useState({ titre: "", type_bien: "villa", mode: "vente", prix: "", devise: "XOF", ville: "Abidjan", quartier: "",
     nb_chambres: "", surface_batie_m2: "", latitude: "", longitude: "", description: "", luxe: false });
   const [erreur, setErreur] = useState<string | null>(null);
+  const { envoi, lancer } = useEnvoi();
   const maj = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
   const soumettre = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cle = f.mode === "location" ? "loyer_mensuel" : f.mode === "location_saisonniere" ? "prix_nuit" : "prix_vente";
+    const champPrix = f.mode === "location" ? "loyer_mensuel" : f.mode === "location_saisonniere" ? "prix_nuit" : "prix_vente";
     const nombre = (v: string) => (v === "" ? null : Number(v));
-    try {
-      const b = await api<Bien>("/biens/", { method: "POST", json: {
+    await lancer(async (cle) => { try {
+      const b = await api<Bien>("/biens/", { method: "POST", cle, json: {
         titre: f.titre, type_bien: f.type_bien, mode: f.mode, devise: f.devise, ville: f.ville, quartier: f.quartier || null,
-        description: f.description || null, luxe: f.luxe, organisation_id: organisation?.id ?? null, [cle]: f.prix || null,
+        description: f.description || null, luxe: f.luxe, organisation_id: organisation?.id ?? null, [champPrix]: f.prix || null,
         nb_chambres: nombre(f.nb_chambres), surface_batie_m2: f.surface_batie_m2 || null,
         latitude: nombre(f.latitude), longitude: nombre(f.longitude) } });
       nav(`/biens/${b.id}`);
-    } catch (err) { setErreur((err as Error).message); }
+    } catch (err) { setErreur((err as Error).message); } });
   };
   const geolocaliser = () => navigator.geolocation?.getCurrentPosition((p) =>
     setF((x) => ({ ...x, latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) })));
@@ -92,7 +94,7 @@ export function NouveauBien() {
         </div>
         <div className="md:col-span-2"><Champ libelle="Description"><textarea className={classeSaisie} rows={5} value={f.description} onChange={maj("description")} /></Champ></div>
         {erreur && <p role="alert" className="md:col-span-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{erreur}</p>}
-        <div className="md:col-span-2"><Bouton type="submit">Enregistrer en brouillon</Bouton></div>
+        <div className="md:col-span-2"><Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer en brouillon"}</Bouton></div>
       </form>
     </Carte>
   );
@@ -100,6 +102,7 @@ export function NouveauBien() {
 
 export function DetailBien() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { donnees: b, erreur, chargement, recharger } = useApi<Bien>(`/biens/${id}`);
   const [message, setMessage] = useState<string | null>(null);
   const agir = async (f: () => Promise<unknown>, ok: string) => {
@@ -140,6 +143,12 @@ export function DetailBien() {
                 </label>
               )}
               {b.luxe && <Link to={`/luxe/${b.id}`} className="rounded-xl bg-nuit-900 px-3 py-2 text-sm text-or-400">Voir la vitrine 360 ↗</Link>}
+              {b.peut_modifier && (
+                <Bouton variante="secondaire" onClick={async () => {
+                  if (!confirm(`Retirer « ${b.titre} » ? Il n'apparaîtra plus dans les listes (rien n'est effacé : il reste dans l'historique).`)) return;
+                  try { await api(`/biens/${b.id}`, { method: "DELETE" }); navigate("/biens"); } catch (e) { setMessage((e as Error).message); }
+                }}>Retirer ce bien</Bouton>
+              )}
             </div>
           </div>
           {message && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}
@@ -216,6 +225,7 @@ function AjoutMedia({ bienId, pieces, onAjout, onErreur }: { bienId: number; pie
     if (fichier) corps.append("fichier", fichier);
     else if (url.trim()) corps.append("url", url.trim());
     else { onErreur(info.accept ? "Choisissez un fichier ou indiquez un lien https." : "Indiquez un lien https."); return; }
+    if (envoi) return;   // double clic : un seul envoi
     setEnvoi(true);
     try {
       await api(`/biens/${bienId}/medias`, { method: "POST", body: corps });

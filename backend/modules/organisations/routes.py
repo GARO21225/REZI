@@ -10,6 +10,7 @@ from models.user import User
 from modules.organisations.acces import exiger, ADMINISTRATION, GESTION, role_dans
 from modules.organisations.models import Organisation, MembreOrganisation, TYPES_ORGANISATION, ROLES_MEMBRE
 from routers.auth import get_current_active_user
+from services import idempotence
 from services.audit import journaliser
 
 router = APIRouter()
@@ -64,10 +65,17 @@ def _out(org: Organisation, role=None) -> OrganisationOut:
 def creer(data: OrganisationIn, request: Request, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
     if data.type not in TYPES_ORGANISATION:
         raise HTTPException(400, f"Type inconnu ({', '.join(TYPES_ORGANISATION)})")
+    existant = idempotence.deja_cree(db, request, user.id, "organisation")
+    if existant and (org := db.query(Organisation).filter(Organisation.id == existant).first()):
+        return _out(org, role_dans(db, user, org.id))
     org = Organisation(**data.model_dump(), created_by=user.id)
     db.add(org)
     db.flush()
     db.add(MembreOrganisation(organisation_id=org.id, user_id=user.id, role="responsable"))
+    if not idempotence.memoriser(db, request, user.id, "organisation", org.id):
+        db.rollback()
+        org = db.query(Organisation).filter(Organisation.id == idempotence.deja_cree(db, request, user.id, "organisation")).first()
+        return _out(org, role_dans(db, user, org.id))
     db.commit()
     journaliser(db, user, "organisation.creee", "organisation", org.id, {"nom": org.nom}, request)
     return _out(org, "responsable")

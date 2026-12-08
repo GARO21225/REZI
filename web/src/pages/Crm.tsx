@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, dateFr, montant } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useApi } from "../lib/useApi";
+import { useEnvoi } from "../lib/useEnvoi";
 import type { Client, Opportunite } from "../lib/types";
 import { Badge, Bouton, Carte, Champ, Etat, classeSaisie } from "../components/ui";
 
@@ -90,15 +91,17 @@ function Clients({ org }: { org: number }) {
   const { donnees, erreur, chargement, recharger } = useApi<Client[]>(`/crm/${org}/clients${q ? `?q=${encodeURIComponent(q)}` : ""}`);
   const [f, setF] = useState({ nom: "", prenom: "", telephone: "", email: "", type: "prospect" });
   const [msg, setMsg] = useState<string | null>(null);
-  const creer = async (e: React.FormEvent) => {
+  const { envoi, lancer, nouvelleSaisie } = useEnvoi();
+  const creer = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await api(`/crm/${org}/clients`, { method: "POST", json: { nom: f.nom, prenom: f.prenom || null, telephone: f.telephone || null,
+    lancer(async (cle) => { try {
+      await api(`/crm/${org}/clients`, { method: "POST", cle, json: { nom: f.nom, prenom: f.prenom || null, telephone: f.telephone || null,
         email: f.email || null, types: [f.type], source: "saisie", consentement_contact: true } });
       setF({ nom: "", prenom: "", telephone: "", email: "", type: "prospect" });
       setMsg(null);
+      nouvelleSaisie();   // client suivant : nouvelle clé
       recharger();
-    } catch (err) { setMsg((err as Error).message); }
+    } catch (err) { setMsg((err as Error).message); } });
   };
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -124,7 +127,7 @@ function Clients({ org }: { org: number }) {
           <Champ libelle="Profil"><select className={classeSaisie} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
             {["prospect", "acheteur", "locataire", "vendeur", "proprietaire", "investisseur"].map((t) => <option key={t}>{t}</option>)}</select></Champ>
           {msg && <p role="alert" className="text-sm text-rose-700">{msg}</p>}
-          <Bouton type="submit" className="w-full">Ajouter</Bouton>
+          <Bouton type="submit" className="w-full" disabled={envoi}>{envoi ? "Ajout…" : "Ajouter"}</Bouton>
         </form>
       </Carte>
     </div>

@@ -27,6 +27,7 @@ from modules.location.models import Bail, Echeance, Encaissement, MODES_PAIEMENT
 from modules.organisations.acces import GESTION, exiger, organisations_de, role_dans
 from modules.organisations.models import Organisation
 from routers.auth import get_current_active_user
+from services import idempotence
 from services.audit import journaliser
 from services.notifications import notifier
 
@@ -144,6 +145,9 @@ def _num(v: Decimal):
 # ══ Baux ══
 @router.post("/baux")
 def creer_bail(data: BailIn, request: Request, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    existant = idempotence.deja_cree(db, request, user.id, "bail")
+    if existant:
+        return detail_bail(existant, user, db)
     bien = db.query(Bien).filter(Bien.id == data.bien_id).first()
     if not bien:
         raise HTTPException(404, "Bien introuvable")
@@ -178,6 +182,9 @@ def creer_bail(data: BailIn, request: Request, user: User = Depends(get_current_
              jour_echeance=data.jour_echeance, notes=data.notes, cree_par=user.id)
     db.add(b)
     db.flush()
+    if not idempotence.memoriser(db, request, user.id, "bail", b.id):
+        db.rollback()
+        return detail_bail(idempotence.deja_cree(db, request, user.id, "bail"), user, db)
     if bien.statut in ("brouillon", "disponible", "sous_mandat", "sous_offre", "en_transaction") \
             and data.date_debut <= date.today():
         bien.statut = "loue"
@@ -298,6 +305,9 @@ def encaisser(bail_id: int, data: EncaissementIn, request: Request, user: User =
               db: Session = Depends(get_db)):
     """Enregistre un paiement REÇU. Pas d'avance sur des mois non encore émis ; pas de trop-perçu."""
     b = _bail(db, bail_id, user, gestion=True)
+    if idempotence.deja_cree(db, request, user.id, "encaissement"):
+        # même saisie renvoyée (double clic) : déjà comptée, rien n'est ajouté
+        return {"imputations": [], "quittances": [], "deja_enregistre": True, "bail": detail_bail(b.id, user, db)}
     db.query(Bail).filter(Bail.id == b.id).with_for_update().first()    # deux saisies simultanées : l'une attend l'autre
     ech.generer(db, b)
     q = db.query(Echeance).filter(Echeance.bail_id == b.id)
@@ -325,6 +335,9 @@ def encaisser(bail_id: int, data: EncaissementIn, request: Request, user: User =
         ech.attribuer_quittance(db, e)
         if e.quittance_numero:
             quittances.append(e.quittance_numero)
+    if lignes and not idempotence.memoriser(db, request, user.id, "encaissement", lignes[0][0].id):
+        db.rollback()
+        return {"imputations": [], "quittances": [], "deja_enregistre": True, "bail": detail_bail(b.id, user, db)}
     db.commit()
     journaliser(db, user, "bail.encaissement", "bail", b.id,
                 {"montant": str(data.montant), "mode": data.mode,

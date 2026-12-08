@@ -22,6 +22,7 @@ from modules.crm.models import (Client, Lead, Opportunite, Interaction, RendezVo
 from modules.organisations.acces import exiger, GESTION
 from modules.organisations.models import ROLES_MEMBRE, MembreOrganisation
 from routers.auth import get_current_active_user
+from services import idempotence
 from services.audit import journaliser
 from services.limitation import limiter, noter
 from services.notifications import notifier
@@ -101,10 +102,17 @@ class ClientOut(ClientIn):
 def creer_client(org_id: int, data: ClientIn, request: Request, user: User = Depends(get_current_active_user),
                  db: Session = Depends(get_db)):
     _ecriture(db, user, org_id)
+    existant = idempotence.deja_cree(db, request, user.id, "crm_client")
+    if existant and (c := db.query(Client).filter(Client.id == existant, Client.organisation_id == org_id).first()):
+        return c
     _verifier_agent(db, org_id, data.agent_id)
     c = Client(organisation_id=org_id, **data.model_dump())
     c.agent_id = c.agent_id or user.id
     db.add(c)
+    db.flush()
+    if not idempotence.memoriser(db, request, user.id, "crm_client", c.id):
+        db.rollback()
+        return db.query(Client).filter(Client.id == idempotence.deja_cree(db, request, user.id, "crm_client")).first()
     db.commit()
     db.refresh(c)
     journaliser(db, user, "crm.client_cree", "crm_client", c.id, None, request)

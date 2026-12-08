@@ -62,3 +62,21 @@ def test_le_registre_charge_tous_les_modeles_connus_d_alembic():
     attendus = {f"modules.{m}.models" for m in re.findall(r"from modules\.(\w+) import models", env)}
     attendus |= {f"models.{m.strip()}" for m in re.search(r"from models import ([\w, ]+)", env).group(1).split(",")}
     assert attendus <= charges, attendus - charges
+
+
+def test_le_verrou_est_toujours_rendu_meme_quand_la_session_change_de_connexion(client):
+    """Régression : le verrou était pris sur une connexion et rendu sur une autre (après un commit,
+    la session repart du pool) ; il restait détenu à vie et plus aucun rappel ne partait."""
+    from sqlalchemy import text
+    from database import SessionLocal, engine
+    from services import planificateur
+    occupees = [engine.connect() for _ in range(3)]      # plusieurs connexions dans le pool
+    [c.close() for c in occupees]
+    for _ in range(3):
+        planificateur.executer_une_fois()
+    db = SessionLocal()
+    restants = db.execute(text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = :v"),
+                          {"v": planificateur.VERROU}).scalar()
+    db.close()
+    assert restants == 0
+    assert planificateur.executer_une_fois() != {}        # un nouveau passage n'est pas bloqué

@@ -21,7 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from config import settings
-from database import SessionLocal
+from database import SessionLocal, engine
 
 logger = logging.getLogger("rezi.planificateur")
 VERROU = 7_202_612   # identifiant arbitraire du verrou consultatif PostgreSQL
@@ -90,25 +90,32 @@ TACHES = (("loyers en retard", rappels_loyers), ("relances CRM", rappels_relance
 
 
 def executer_une_fois() -> dict:
-    """Un passage complet ; renvoie le nombre de rappels par tâche (None : passage fait ailleurs)."""
-    db = SessionLocal()
+    """Un passage complet ; renvoie le nombre de rappels par tâche ({} : passage déjà en cours ailleurs).
+
+    Le verrou consultatif PostgreSQL appartient à UNE connexion : il est pris et rendu sur une
+    connexion dédiée, gardée pendant tout le passage. (Pris par la session de travail, il restait
+    détenu à vie : après un commit, la session change de connexion et le déverrouillage partait
+    sur une autre — plus aucun rappel ne partait ensuite.)
+    """
     resultats = {}
-    try:
-        if not db.execute(text("SELECT pg_try_advisory_lock(:v)"), {"v": VERROU}).scalar():
+    with engine.connect() as verrou:
+        if not verrou.execute(text("SELECT pg_try_advisory_lock(:v)"), {"v": VERROU}).scalar():
             return {}
         try:
-            for nom, tache in TACHES:
-                try:
-                    resultats[nom] = tache(db)
-                except Exception:
-                    db.rollback()
-                    logger.exception("Planificateur : échec de la tâche « %s »", nom)
-                    resultats[nom] = None
+            db = SessionLocal()
+            try:
+                for nom, tache in TACHES:
+                    try:
+                        resultats[nom] = tache(db)
+                    except Exception:
+                        db.rollback()
+                        logger.exception("Planificateur : échec de la tâche « %s »", nom)
+                        resultats[nom] = None
+            finally:
+                db.close()
         finally:
-            db.execute(text("SELECT pg_advisory_unlock(:v)"), {"v": VERROU})
-            db.commit()
-    finally:
-        db.close()
+            verrou.execute(text("SELECT pg_advisory_unlock(:v)"), {"v": VERROU})
+            verrou.commit()
     if any(resultats.values()):
         logger.info("Planificateur : %s", resultats)
     return resultats

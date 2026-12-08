@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, dateFr, montant, ouvrirDocument } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useApi } from "../lib/useApi";
+import { useEnvoi } from "../lib/useEnvoi";
 import type { Bien } from "../lib/types";
 import { Badge, Bouton, Carte, classeCarteLien, Champ, Etat, Indicateur, classeSaisie } from "../components/ui";
 
@@ -89,6 +90,7 @@ function NouveauBail({ organisationId, onCree }: { organisationId?: number; onCr
     date_fin: "", jour_echeance: "5",
   });
   const [erreur, setErreur] = useState<string | null>(null);
+  const { envoi, lancer } = useEnvoi();
   const maj = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const v = e.target.value;
     setF((x) => {
@@ -104,15 +106,15 @@ function NouveauBail({ organisationId, onCree }: { organisationId?: number; onCr
     e.preventDefault();
     setErreur(null);
     const vide = (s: string) => (s.trim() ? s.trim() : null);
-    try {
-      await api("/location/baux", { method: "POST", json: {
+    await lancer(async (cle) => { try {
+      await api("/location/baux", { method: "POST", cle, json: {
         bien_id: Number(f.bien_id), organisation_id: organisationId ?? null, locataire_nom: f.locataire_nom,
         locataire_telephone: vide(f.locataire_telephone), locataire_email: vide(f.locataire_email), bailleur_nom: vide(f.bailleur_nom),
         loyer_mensuel: f.loyer_mensuel, charges_mensuelles: f.charges_mensuelles || "0", depot_garantie: vide(f.depot_garantie),
         date_debut: f.date_debut, date_fin: vide(f.date_fin), jour_echeance: Number(f.jour_echeance),
       } });
       onCree();
-    } catch (err) { setErreur((err as Error).message); }
+    } catch (err) { setErreur((err as Error).message); } });
   };
   return (
     <Carte titre="Nouveau bail">
@@ -134,7 +136,7 @@ function NouveauBail({ organisationId, onCree }: { organisationId?: number; onCr
         <Champ libelle="Fin (vide : durée indéterminée)"><input type="date" className={classeSaisie} value={f.date_fin} onChange={maj("date_fin")} /></Champ>
         <Champ libelle="Jour limite de paiement (1 à 28)"><input type="number" min={1} max={28} className={classeSaisie} value={f.jour_echeance} onChange={maj("jour_echeance")} /></Champ>
         <div className="flex items-end gap-3 md:col-span-2">
-          <Bouton type="submit">Enregistrer le bail</Bouton>
+          <Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer le bail"}</Bouton>
           {erreur && <p role="alert" className="text-sm text-rose-700">{erreur}</p>}
         </div>
       </form>
@@ -147,15 +149,17 @@ export function DetailBail() {
   const { donnees: b, erreur, chargement, recharger } = useApi<Bail>(`/location/baux/${id}`);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
   const [p, setP] = useState({ montant: "", date_paiement: new Date().toISOString().slice(0, 10), mode: "mobile_money", reference: "" });
-  const encaisser = async (e: React.FormEvent) => {
+  const paiement = useEnvoi();
+  const encaisser = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const r = await api<{ quittances: string[] }>(`/location/baux/${id}/encaissements`, { method: "POST",
+    paiement.lancer(async (cle) => { try {
+      const r = await api<{ quittances: string[] }>(`/location/baux/${id}/encaissements`, { method: "POST", cle,
         json: { ...p, reference: p.reference.trim() || null } });
+      paiement.nouvelleSaisie();   // paiement suivant : nouvelle clé (le même, renvoyé, n'est compté qu'une fois)
       setP((x) => ({ ...x, montant: "", reference: "" }));
       setMessage({ ok: true, texte: r.quittances.length ? `Paiement enregistré — quittance ${r.quittances.join(", ")}` : "Paiement enregistré" });
       recharger();
-    } catch (err) { setMessage({ ok: false, texte: (err as Error).message }); }
+    } catch (err) { setMessage({ ok: false, texte: (err as Error).message }); } });
   };
   const resilier = async () => {
     const date_fin = prompt("Date de fin du bail (AAAA-MM-JJ) :");
@@ -237,7 +241,7 @@ export function DetailBail() {
                       </select>
                     </Champ>
                     <Champ libelle="Référence (n° de transaction, de chèque…)"><input className={classeSaisie} value={p.reference} onChange={(e) => setP({ ...p, reference: e.target.value })} /></Champ>
-                    <Bouton type="submit">Enregistrer</Bouton>
+                    <Bouton type="submit" disabled={paiement.envoi}>{paiement.envoi ? "Enregistrement…" : "Enregistrer"}</Bouton>
                     <p className="text-xs text-slate-500">Imputé aux échéances les plus anciennes. Une échéance soldée reçoit sa quittance.</p>
                   </form>
                 </Carte>

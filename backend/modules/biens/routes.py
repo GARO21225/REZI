@@ -25,6 +25,7 @@ from modules.biens.models import (Bien, MediaBien, DocumentBien, Mandat, Parcell
                                   TYPES_DOCUMENT, TYPES_MANDAT)
 from modules.organisations.acces import exiger, role_dans, organisations_de, GESTION
 from routers.auth import get_current_active_user, utilisateur_depuis_jeton
+from services import idempotence
 from services.audit import journaliser
 from services.devises import verifier_devise
 from services import stockage
@@ -228,10 +229,18 @@ def _verifier_rattachements(db: Session, user, data: BienIn):
 # ══ Biens ══
 @router.post("/", response_model=BienOut)
 def creer_bien(data: BienIn, request: Request, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    # même formulaire envoyé deux fois (double clic, réseau lent) : le bien déjà créé est renvoyé
+    existant = idempotence.deja_cree(db, request, user.id, "bien")
+    if existant and (b := db.query(Bien).filter(Bien.id == existant).first()):
+        return _out(db, user, b)
     _verifier_rattachements(db, user, data)
     b = Bien(**data.model_dump(), reference=nouvelle_reference(db), cree_par=user.id,
              proprietaire_user_id=None if data.organisation_id else user.id, statut="brouillon")
     db.add(b)
+    db.flush()
+    if not idempotence.memoriser(db, request, user.id, "bien", b.id):    # envoi simultané : l'autre a gagné
+        db.rollback()
+        return _out(db, user, db.query(Bien).filter(Bien.id == idempotence.deja_cree(db, request, user.id, "bien")).first())
     db.commit()
     db.refresh(b)
     journaliser(db, user, "bien.cree", "bien", b.id, {"reference": b.reference}, request)

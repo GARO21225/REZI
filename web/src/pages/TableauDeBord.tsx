@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, montant } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useApi } from "../lib/useApi";
+import { useEnvoi } from "../lib/useEnvoi";
 import { Bouton, Carte, Champ, Etat, Indicateur, classeSaisie } from "../components/ui";
 
 interface Tdb {
@@ -67,10 +68,13 @@ function CreerOrganisation() {
   const [nom, setNom] = useState("");
   const [type, setType] = useState("agence");
   const [erreur, setErreur] = useState<string | null>(null);
-  const creer = async (e: React.FormEvent) => {
+  const { envoi, lancer } = useEnvoi();
+  const creer = (e: React.FormEvent) => {
     e.preventDefault();
-    try { await api("/organisations/", { method: "POST", json: { nom, type } }); window.location.reload(); }
-    catch (err) { setErreur((err as Error).message); }
+    lancer(async (cle) => {
+      try { await api("/organisations/", { method: "POST", cle, json: { nom, type } }); window.location.reload(); }
+      catch (err) { setErreur((err as Error).message); }
+    });
   };
   return (
     <Carte titre="Créer votre organisation" className="mx-auto max-w-lg">
@@ -83,7 +87,7 @@ function CreerOrganisation() {
           </select>
         </Champ>
         {erreur && <p role="alert" className="text-sm text-rose-700">{erreur}</p>}
-        <Bouton type="submit">Créer</Bouton>
+        <Bouton type="submit" disabled={envoi}>{envoi ? "Création…" : "Créer"}</Bouton>
       </form>
     </Carte>
   );
