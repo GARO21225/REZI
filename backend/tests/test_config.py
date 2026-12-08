@@ -42,7 +42,9 @@ def test_aucune_cle_resend_dans_le_code():
             continue
         for f in fichiers:
             if f.endswith(".py"):
-                assert not re.search(r"re_[A-Za-z0-9]{8,}_[A-Za-z0-9]{8,}", open(os.path.join(dossier, f), encoding="utf-8").read()), f
+                # Clé Resend : « re_ » en début de mot, puis des blocs aléatoires mêlant chiffres et majuscules
+                motif = r"\bre_(?=[A-Za-z0-9_]*\d)(?=[A-Za-z0-9_]*[A-Z])[A-Za-z0-9]{6,}_[A-Za-z0-9]{6,}"
+                assert not re.search(motif, open(os.path.join(dossier, f), encoding="utf-8").read()), f
 
 
 def test_cors_sans_identifiants(client):

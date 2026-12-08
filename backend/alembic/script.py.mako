@@ -4,7 +4,8 @@ Revision ID: ${up_revision}
 Revises: ${down_revision | comma,n}
 Create Date: ${create_date}
 
-Règle du projet : migrations ADDITIVES (ajouts de tables, colonnes, index). Toute
+Règles du projet : migrations ADDITIVES (ajouts de tables, colonnes, index) et IDEMPOTENTES
+(sans effet si déjà appliquées : vérifier l'existence avant de créer). Toute
 suppression ou transformation de données doit être justifiée ici et validée avant usage.
 """
 from alembic import op
