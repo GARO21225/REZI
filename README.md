@@ -107,12 +107,18 @@ REZI_TEST_PG=postgresql://postgres:postgres@localhost:5432/postgres pytest -q
 
 Les tests tournent sur un vrai PostgreSQL (bases jetables créées puis supprimées). La CI (`.github/workflows/ci.yml`) les lance à chaque PR.
 
-## 💼 REZI Web Pro et Luxury 360
+## 💼 Espace agence et REZI Luxury 360
+
+L'espace professionnel (tableau de bord, biens et mandats, demandes du site, clients, affaires, ventes,
+gestion locative, patrimoine, carte, membres) est **dans le site** : compte → « Espace agence ».
+L'ancienne adresse `/pro/` y renvoie. Le dossier `web/` ne sert plus que la vitrine **Luxury 360**
+(`/pro/luxe/<id>`), expérience premium volontairement distincte.
+
 
 ```bash
 cd web
 npm install
-npm run dev        # http://localhost:5173/pro/ (l'API locale est relayée sur /api)
+npm run dev        # http://localhost:5173/pro/luxe/<id> (l'API locale est relayée sur /api)
 npm run build && npx vitest run
 ```
 

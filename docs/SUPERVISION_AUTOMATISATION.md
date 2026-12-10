@@ -30,7 +30,7 @@ Les conteneurs se joignent par leur nom (même réseau Docker) :
 |---|---|---|---|
 | Site public | HTTP(s) | `http://frontend/` | nginx et le site |
 | API | HTTP(s) – mot-clé | `http://backend:8000/ready`, mot-clé `ok` | API + base joignable + dernière migration |
-| Web Pro | HTTP(s) | `http://frontend/pro/` | espace professionnel |
+| Vitrine Luxury 360 | HTTP(s) | `http://frontend/pro/luxe/1` | application React (le reste de /pro/ renvoie vers le site) |
 | Base de données | TCP | `db`, port `5432` | PostgreSQL |
 | Valkey | TCP | `valkey`, port `6379` | file des tâches |
 | Tâches de fond | **Push**, intervalle 1 200 s | copier l'URL donnée, en remplaçant l'hôte par `supervision:3001` | les rappels de loyers et relances CRM tournent vraiment |

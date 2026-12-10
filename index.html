@@ -309,6 +309,12 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .form-group label{display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
 .form-group input,.form-group select,.form-group textarea{width:100%;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:10px 12px;font-size:13px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s;}
 .form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);}
+/* Champs des espaces compte / agence : même apparence que les formulaires du site */
+.form-input{width:100%;box-sizing:border-box;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:9px 12px;font-size:13px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--text-muted)}
+textarea.form-input{resize:vertical;line-height:1.5}
+input[type=file].form-input{padding:7px 10px}
 .form-group textarea{min-height:80px;resize:vertical;}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .form-hint{font-size:11px;color:var(--text-muted);margin-top:4px;}
@@ -2365,6 +2371,39 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   /* Démobanner en haut sur mobile */
   .demo-banner{top:52px;bottom:auto;}
 }
+
+/* Onglets de l'espace agence sur plusieurs lignes dès qu'on n'est plus sur téléphone */
+@media (min-width:769px){#compte-onglet > div:nth-child(2){flex-wrap:wrap;overflow:visible!important}}
+/* ══ REZI TABLETTE (écran tactile de 769 à 1366 px : iPad, tablettes Android) ══
+   Espace de travail plein écran, cibles tactiles de 44 px, onglets sur plusieurs lignes,
+   grilles plus larges. Le bureau (> 1366 px) et le téléphone (≤ 768 px) ne changent pas. */
+@media (min-width:769px) and (max-width:1366px) and (pointer:coarse){
+  #modal-profile .modal{max-width:none!important;width:100vw;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
+  #modal-profile .dash-sidebar{width:210px}
+  #modal-profile .dash-nav-item{min-height:44px;font-size:13px}
+  #modal-profile .dash-content{padding:26px 30px}
+  #modal-profile .btn-sm{min-height:40px;padding-left:14px;padding-right:14px}
+  #modal-profile .form-input,#modal-profile select,#modal-profile input:not([type=checkbox]):not([type=radio]){min-height:42px;font-size:14px}
+  #modal-profile .resa-row{min-height:52px}
+  #modal-bien .modal{max-width:min(980px,96vw)!important}
+}
+@media (min-width:1025px) and (max-width:1366px) and (pointer:coarse){
+  #agence-zone [style*="minmax(210px,1fr)"]{grid-template-columns:repeat(3,1fr)!important}
+}
+/* Présentation au client : plein écran, lisible à un mètre, navigation par glissement ou flèches */
+#presentation{position:fixed;inset:0;z-index:10050;background:#05070d;color:#fff;display:none;flex-direction:column}
+#presentation.ouvert{display:flex}
+#presentation .pr-haut{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;padding-top:max(14px,env(safe-area-inset-top))}
+#presentation .pr-scene{flex:1;position:relative;overflow:hidden;display:grid;place-items:center}
+#presentation .pr-scene img{max-width:100%;max-height:100%;object-fit:contain}
+#presentation .pr-bas{display:flex;gap:8px;overflow-x:auto;padding:12px 20px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#presentation .pr-bas button{flex-shrink:0;min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;padding:0 16px;font-weight:600;font-size:14px;cursor:pointer}
+#presentation .pr-bas button[aria-current="true"]{background:#f5a623;color:#0b0f1a;border-color:#f5a623}
+#presentation .immersion-vue{height:min(70vh,760px)!important}
+#presentation .immersion-titre,#presentation .immersion-aide{color:rgba(255,255,255,.8)}
+#presentation .pr-fleche{position:absolute;top:50%;transform:translateY(-50%);width:56px;height:56px;border-radius:50%;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:22px;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){#presentation .pr-scene>*{animation:prEntree .25s cubic-bezier(.23,1,.32,1)}}
+@keyframes prEntree{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -3376,6 +3415,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 </div>
 
 <!-- ══ MODAL DASHBOARD ══ -->
+<div id="presentation" role="dialog" aria-modal="true" aria-label="Présentation du bien"></div>
 <div class="modal-overlay" id="modal-profile">
   <div class="modal modal-lg" style="max-width:820px;padding:0;overflow:hidden;border-radius:18px;height:90vh;max-height:90vh;display:flex;flex-direction:column">
     <div id="dashboard-root"></div>
@@ -3805,11 +3845,24 @@ function ouvrirDetailBien(r){
       ${chip('fa-tree',b.surface_terrain_m2!=null?b.surface_terrain_m2+' m² terrain':null)}
     </div>
     ${b.description?`<p style="font-size:13px;line-height:1.6;color:var(--text);white-space:pre-line">${esc(b.description)}</p>`:''}
+    <div id="environnement-b${b.id}"></div>
     <div class="bien-actions">
       ${a360||b.luxe?`<a class="btn btn-primary" href="/pro/luxe/${b.id}" style="text-decoration:none"><i class="fas fa-vr-cardboard"></i> Visite 360° / 3D</a>`:''}
+      <button class="btn btn-outline" onclick="presenterBien(${b.id})"><i class="fas fa-expand"></i> Plein écran</button>
       <button class="btn btn-outline" onclick="closeModal('modal-bien');afficherItineraire(${r.id})"><i class="fas fa-route"></i> Itinéraire</button>
       <button class="btn btn-outline" onclick="commanderYango(${r.latitude},${r.longitude},'${esc(b.titre).replace(/'/g,"\\'")}')"><i class="fas fa-taxi"></i> Y aller (Yango)</button>
     </div>
+    ${['vente','vente_location'].includes(b.mode)&&state.offre==='vente'?`<details class="bien-contact" style="margin-bottom:10px">
+      <summary style="cursor:pointer;font-weight:700;margin:6px 0">💰 Faire une offre d'achat</summary>
+      ${state.user?`<form onsubmit="event.preventDefault();faireOffre(${b.id},this)" style="margin-top:8px">
+        <input name="montant" required inputmode="decimal" placeholder="Votre prix (${esc(b.devise||'XOF')})" value="${b.prix_vente?esc(String(Math.round(Number(b.prix_vente)))):''}"/>
+        <select name="financement"><option value="comptant">Paiement comptant</option><option value="credit">Crédit bancaire</option><option value="mixte">Apport + crédit</option></select>
+        <input name="valable" type="date" title="Offre valable jusqu'au (facultatif)"/>
+        <textarea name="conditions" rows="2" placeholder="Conditions (ex. sous réserve d'obtention du prêt)" maxlength="5000"></textarea>
+        <p style="font-size:10px;color:var(--text-muted);margin:4px 0 8px">Le vendeur ou l'agence accepte, refuse ou vous fait une contre-offre ; vous suivez la négociation dans votre compte → « Mes achats & ventes ».</p>
+        <button class="btn btn-primary" type="submit" style="width:100%;padding:12px">Envoyer mon offre</button></form>`
+      :`<p style="font-size:12px;margin-top:6px">Une offre engage la négociation : <a href="#" onclick="event.preventDefault();closeModal('modal-bien');openModal('modal-auth')">connectez-vous</a> pour la faire.</p>`}
+    </details>`:''}
     <form class="bien-contact" onsubmit="event.preventDefault();contacterAgence(${b.id},this)">
       <div style="font-weight:700;margin:6px 0 8px">Contacter le conseiller</div>
       <input name="nom" required minlength="2" placeholder="Votre nom" autocomplete="name" value="${esc(state.user?[state.user.prenom,state.user.nom].filter(Boolean).join(' '):'')}"/>
@@ -3823,6 +3876,37 @@ function ouvrirDetailBien(r){
   openModal('modal-bien');
   const visites=(b.medias||[]).filter(m=>m.type==='visite_360'&&m.url.startsWith('/uploads/'));
   if(visites.length)afficherVisite('immersion-b'+b.id, visites, visites[0].id);
+  chargerEnvironnement(b.id);
+}
+
+// « Autour du bien » : zones à risque et points d'intérêt proches (couches importées avec leur source)
+const _CAT_POI = {ecole:'🏫 École', sante:'🏥 Santé', commerce:'🛒 Commerce', marche:'🧺 Marché', transport:'🚌 Transport', lieu_culte:'🕌 Lieu de culte', banque:'🏦 Banque', loisirs:'🌳 Loisirs', administration:'🏛️ Administration', securite:'🚓 Sécurité', autre:'📍 Autre'};
+async function chargerEnvironnement(bienId){
+  const z = document.getElementById('environnement-b'+bienId); if(!z) return;
+  try {
+    const r = await fetch(`${API}/sig/biens/${bienId}/environnement?rayon_m=1500`, {headers: state.token?{'Authorization':`Bearer ${state.token}`}:{} , signal: AbortSignal.timeout(8000)});
+    if(!r.ok) return;
+    const e = await r.json();
+    const cats = Object.entries(e.plus_proches||{});
+    if(!cats.length && !(e.zones||[]).length) return;   // aucune couche importée autour : rien à afficher
+    const dist = m => m < 1000 ? `${m} m` : `${(m/1000).toFixed(1)} km`;
+    z.innerHTML = `<div class="dash-section" style="margin:12px 0"><h3>Autour du bien <span style="font-weight:400;font-size:10px;color:var(--text-muted)">(rayon 1,5 km)</span></h3>
+      ${(e.alertes||[]).length?`<div class="alert alert-error" style="font-size:12px">⚠️ Le bien est situé dans : ${[...new Set(e.alertes)].map(esc).join(', ')}</div>`:''}
+      ${cats.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">${cats.map(([c,p])=>`<div style="background:var(--surface2);border-radius:8px;padding:6px 8px;font-size:11px"><div style="font-weight:700">${esc(_CAT_POI[c]||c)}</div><div>${esc(p.nom||'')} · <b>${dist(p.distance_m)}</b></div><div style="font-size:10px;color:var(--text-muted)">${(e.points_interet[c]||[]).length} à proximité</div></div>`).join('')}</div>`:''}
+      ${(e.zones||[]).filter(x=>!(e.alertes||[]).includes(x.nom)).length?`<div style="font-size:11px;margin-top:6px">Zones : ${e.zones.filter(x=>!(e.alertes||[]).includes(x.nom)).map(x=>esc(x.nom)).join(', ')}</div>`:''}
+      <div style="font-size:9px;color:var(--text-muted);margin-top:6px">Sources : ${[...new Set((e.zones||[]).map(x=>x.source).filter(Boolean))].map(esc).join(', ')||'couches importées'}. ${esc(e.avertissement||'')}</div></div>`;
+  } catch(err){ /* pas de données d'environnement : la fiche reste complète */ }
+}
+
+async function faireOffre(bienId, form){
+  const btn = form.querySelector('button[type=submit]'); if(btn.disabled) return; btn.disabled = true;
+  try {
+    await apiCompte('/transactions/offres', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      bien_id: bienId, montant: Number(form.montant.value.replace(/\s/g,'').replace(',','.')), financement: form.financement.value,
+      conditions: form.conditions.value.trim()||null, valable_jusqu_au: form.valable.value||null})});
+    showToast('success', 'Offre envoyée — suivez-la dans « Mes achats & ventes »');
+    form.closest('details').innerHTML = '<p style="font-size:12px;padding:8px 0">✅ Offre envoyée. Le vendeur est prévenu.</p>';
+  } catch(e){ showToast('error', e.message); btn.disabled = false; }
 }
 
 async function contacterAgence(bienId, form){
@@ -7836,7 +7920,16 @@ function onAuthSuccess(data){
   updateAuthUI();closeModal('modal-auth');loadResidences();
   connectWS();requestNotifPermission();setTimeout(loadConversations,1000);
   resetSessionTimer(); // Démarrer le timer de session
+  if(window._apresConnexion){ const t = window._apresConnexion; window._apresConnexion = null; setTimeout(()=>ouvrirDashboard(t), 400); }
 }
+// Ancien espace /pro/ fusionné dans le site : /pro/… renvoie ici avec ?espace=agence (nginx)
+window.addEventListener('load', () => {
+  const q = new URLSearchParams(location.search);
+  if(q.get('espace') !== 'agence') return;
+  history.replaceState(null, '', location.pathname);
+  if(state.user && state.token) setTimeout(()=>ouvrirDashboard('pro'), 600);
+  else { window._apresConnexion = 'pro'; openModal('modal-auth'); showToast('success', "Connectez-vous pour ouvrir l'espace agence"); }
+});
 
 let _logoutInProgress = false;
 async function logout(){
@@ -9821,14 +9914,42 @@ async function compteTransactions(id){
   const z = _zone(); if(!z) return;
   _retourDossier = null;
   if(id) return compteDossier(id);
-  const txs = await apiCompte('/transactions/');
-  if(!txs.length){ z.innerHTML = _vide('fa-handshake','Aucun dossier','Quand vous achetez ou vendez un bien avec une agence, le dossier (étapes, documents, échanges avec le notaire, le géomètre, la banque…) apparaît ici.'); return; }
-  z.innerHTML = txs.map(t=>`
+  const [txs, offres] = await Promise.all([apiCompte('/transactions/'), apiCompte('/transactions/offres').catch(()=>[])]);
+  const mesOffres = await compteOffres(offres);
+  if(!txs.length){ z.innerHTML = mesOffres + _vide('fa-handshake','Aucun dossier','Quand vous achetez ou vendez un bien avec une agence, le dossier (étapes, documents, échanges avec le notaire, le géomètre, la banque…) apparaît ici.'); return; }
+  z.innerHTML = mesOffres + `<div class="dash-section"><h3>Dossiers</h3></div>` + txs.map(t=>`
     <div class="resa-row" style="cursor:pointer;flex-direction:column;align-items:stretch;gap:6px" onclick="compteDossier(${Number(t.id)})">
       <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(t.reference)}</b><span class="resa-status">${esc(_STATUT_TX[t.statut]||t.statut)}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--surface2)"><div style="height:6px;border-radius:3px;background:var(--accent);width:${Math.min(100,Number(t.progression_pct)||0)}%"></div></div>
       <div style="font-size:10px;color:var(--text-muted)">${Number(t.progression_pct)||0} % · votre rôle : ${esc((t.mes_roles||[]).map(r=>_ROLE_TX[r]||r).join(', '))}</div>
     </div>`).join('');
+}
+
+// Mes offres d'achat : la dernière proposition de chaque négociation, avec l'action attendue de moi
+async function compteOffres(offres){
+  if(!offres.length) return '';
+  const remplacees = new Set(offres.map(o=>o.parent_id).filter(Boolean));
+  const fils = offres.filter(o=>!remplacees.has(o.id)).reverse();
+  const biens = Object.fromEntries(await Promise.all([...new Set(fils.map(o=>o.bien_id))].map(id=>apiCompte(`/biens/${id}`).then(b=>[id,b]).catch(()=>[id,null]))));
+  return `<div class="dash-section"><h3>Mes offres d'achat</h3>${fils.map(o=>{ const b = biens[o.bien_id];
+    const aMoi = o.statut==='contre_offre' && o.cote==='vendeur';
+    return `<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+      <div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">${esc(b?b.titre:'Bien en cours de vente (n° '+o.bien_id+')')}</b><span class="resa-status ${o.statut==='acceptee'?'confirmee':['refusee','retiree','expiree'].includes(o.statut)?'annulee':'en_attente'}">${aMoi?'Contre-offre reçue':esc(_STATUT_OFFRE[o.statut]||o.statut)}</span></div>
+      <div style="font-size:12px">${o.cote==='vendeur'?'Proposition du vendeur':'Votre offre'} : <b style="color:var(--accent)">${formatPrice(o.montant,o.devise)}</b>${o.conditions?` <span style="font-size:10px;font-style:italic">« ${esc(o.conditions)} »</span>`:''}</div>
+      ${aMoi?`<div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn btn-success btn-sm" style="font-size:10px" onclick="repondreOffre(${o.id},'accepter')">Accepter</button><button class="btn btn-outline btn-sm" style="font-size:10px" onclick="repondreOffre(${o.id},'contre_offre')">Contre-offre</button><button class="btn btn-danger btn-sm" style="font-size:10px" onclick="repondreOffre(${o.id},'refuser')">Refuser</button></div>`
+        :o.statut==='soumise'?`<button class="btn btn-outline btn-sm" style="font-size:10px;align-self:flex-start" onclick="repondreOffre(${o.id},'retirer')">Retirer mon offre</button>`
+        :o.statut==='acceptee'?'<div style="font-size:10px;color:var(--text-muted)">Le vendeur ou l\'agence ouvre le dossier de vente : il apparaîtra ci-dessous.</div>':''}
+    </div>`; }).join('')}</div>`;
+}
+async function repondreOffre(id, action){
+  try {
+    if(action==='retirer'){ if(!confirm('Retirer cette offre ?')) return; await apiCompte(`/transactions/offres/${id}/retirer`, {method:'POST'}); }
+    else { const corps = {action};
+      if(action==='contre_offre'){ const m = prompt('Votre nouveau prix :'); if(!m) return; corps.montant = Number(m.replace(/\s/g,'')); }
+      if(action==='refuser' && !confirm('Refuser cette contre-offre ?')) return;
+      await apiCompte(`/transactions/offres/${id}/repondre`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(corps)}); }
+    showToast('success','Réponse envoyée'); compteTransactions();
+  } catch(e){ showToast('error', e.message); }
 }
 
 async function compteDossier(id){
@@ -9929,7 +10050,7 @@ async function compteQuittance(echeanceId){
 // ══ ESPACE AGENCE (dans le site) : agence, tableau de bord, demandes, clients, affaires, agenda ══
 // Mêmes routes que l'ancien espace /pro/ ; transféré ici pour une seule application REZI.
 let _orgs = [], _orgId = Number(localStorage.getItem('rezi_org')) || null, _sousOnglet = 'tdb';
-const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['ventes','🤝 Ventes'],['loyers','🔑 Loyers'],['agenda','📅 Agenda'],['autres','🧰 Patrimoine, carte…']];
+const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['ventes','🤝 Ventes'],['loyers','🔑 Loyers'],['agenda','📅 Agenda'],['patrimoine','🏢 Patrimoine'],['carte','🗺️ Carte'],['membres','👤 Membres']];
 const _STATUT_LEAD = {nouveau:'Nouvelle', contacte:'Contacté', qualifie:'Qualifié', converti:'Convertie', perdu:'Perdue'};
 const _ETAPES_OPP = [['decouverte','Découverte'],['visite','Visite'],['offre','Offre'],['negociation','Négociation'],['accord','Accord'],['gagnee','Gagnée'],['perdue','Perdue']];
 const _cleEnvoi = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
@@ -9962,7 +10083,10 @@ async function compteAgence(){
     else if(_sousOnglet==='agenda') await agenceAgenda(a);
     else if(_sousOnglet==='ventes') await agenceVentes(a);
     else if(_sousOnglet==='loyers') await agenceLoyers(a);
-    else agenceAutres(a);
+    else if(_sousOnglet==='patrimoine') await agencePatrimoine(a);
+    else if(_sousOnglet==='carte') await agenceCarte(a);
+    else if(_sousOnglet==='membres') await agenceMembres(a);
+    else { _sousOnglet='tdb'; await agenceTdb(a); }
   } catch(e){ a.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`; }
 }
 
@@ -10112,14 +10236,6 @@ async function agenceCompteRendu(id, statut){
   try { await _envoyerJson(`/crm/${_orgId}/rendez-vous/${id}/compte-rendu`, corps); compteAgence(); } catch(e){ showToast('error', e.message); }
 }
 
-function agenceAutres(a){
-  // Modules pas encore transférés dans le site : ouverts dans l'espace d'origine (même compte, mêmes données)
-  const lien = (href, icone, titre, texte)=>`<a href="${href}" class="resa-row" style="text-decoration:none;color:inherit"><div><div style="font-weight:700;font-size:12px">${icone} ${titre}</div><div style="font-size:10px;color:var(--text-muted)">${texte}</div></div><i class="fas fa-arrow-up-right-from-square" style="font-size:10px;color:var(--text-muted)"></i></a>`;
-  a.innerHTML = `<p style="font-size:11px;color:var(--text-muted);margin-bottom:8px">Ces écrans arrivent ici dans les prochaines mises à jour ; en attendant ils s'ouvrent dans l'espace agence d'origine (même compte, mêmes données).</p>`
-    + lien('/pro/patrimoine', '🏗️', 'Patrimoine', 'Bâtiments, étages, équipements, interventions')
-    + lien('/pro/carte', '🗺️', 'Carte', 'Biens et zones')
-    + lien('/pro/agence', '👤', 'Membres', 'Inviter ou retirer des agents');
-}
 
 // ══ ESPACE AGENCE · BIENS ET MANDATS (transféré de /pro/ ; mêmes routes /api/biens) ══
 const _MODE_BIEN = {vente:'Vente', location:'Location', location_saisonniere:'Séjour', vente_location:'Vente / location'};
@@ -10204,6 +10320,7 @@ async function agenceBien(id){
       <label class="btn btn-outline btn-sm" style="font-size:11px"><input type="checkbox" ${b.luxe?'checked':''} onchange="agenceBienLuxe()"/> Vitrine Luxury 360</label>
       ${b.luxe?`<a class="btn btn-sm" style="font-size:11px;background:#0b0f1a;color:#f5a623" href="/pro/luxe/${b.id}" target="_blank">Voir la vitrine ↗</a>`:''}
       <button class="btn btn-danger btn-sm" style="font-size:11px" onclick="agenceBienRetirer()">Retirer ce bien</button></div>
+    <button class="btn btn-primary" style="margin:4px 0 8px" onclick="presenterBien(${b.id})">📽️ Présenter au client (plein écran)</button>
       <p style="font-size:10px;color:var(--text-muted)">Le bien apparaît sur la carte du site (Louer / Acheter) dès qu'il est « Disponible », « Sous mandat » ou « Sous offre », avec ses coordonnées GPS.</p>`:''}
     <div id="bien-immersion" style="margin:8px 0"></div>
     <div class="dash-section"><h3>Médias</h3>
@@ -10490,6 +10607,282 @@ async function bailResilier(id){
   const motif = prompt('Motif de la résiliation :'); if(!motif || motif.trim().length<3) return;
   try { await _envoyerJson(`/location/baux/${id}/resilier`, {date_fin: fin, motif: motif.trim()}); showToast('success','Bail résilié'); compteBail(id); }
   catch(e){ showToast('error', e.message); }
+}
+
+// ══ ESPACE AGENCE · PATRIMOINE / JUMEAU NUMÉRIQUE — transféré de /pro/ (qui demandait de taper le n° du bâtiment) ══
+const _CAT_EQ = {electricite:'Électricité', plomberie:'Plomberie', climatisation:'Climatisation', ascenseur:'Ascenseur', securite_incendie:'Sécurité incendie', groupe_electrogene:'Groupe électrogène', pompe_surpresseur:'Pompe / surpresseur', controle_acces:"Contrôle d'accès", videosurveillance:'Vidéosurveillance', toiture:'Toiture', autre:'Autre'};
+const _ETAT_EQ = {bon:'Bon', a_surveiller:'À surveiller', defaillant:'Défaillant', hors_service:'Hors service'};
+const _STATUT_INT = {ouverte:'Ouverte', planifiee:'Planifiée', en_cours:'En cours', terminee:'Terminée', annulee:'Annulée'};
+const _couleurEtat = e => e==='bon' ? '#22c55e' : e==='a_surveiller' ? '#f59e0b' : '#ef4444';
+let _batCourant = null;
+
+async function agencePatrimoine(a){
+  const bats = await apiCompte(`/biens/structure/batiments?organisation_id=${_orgId}`);
+  const cle = _cleEnvoi();
+  a.innerHTML = `${bats.length?bats.map(b=>`<div class="resa-row" style="cursor:pointer" onclick="agenceBatiment(${b.id})">
+      <div><b style="font-size:12px">🏢 ${esc(b.nom)}</b><div style="font-size:10px;color:var(--text-muted)">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'—')} · ${b.niveaux.length} niveau(x) · ${b.lots.length} lot(s)</div></div>
+      <i class="fas fa-chevron-right" style="font-size:10px;color:var(--text-muted)"></i></div>`).join('')
+    : _vide('fa-building','Aucun bâtiment','Résidences, immeubles, villas en copropriété : ajoutez-les pour suivre niveaux, lots, équipements et interventions.')}
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Nouveau bâtiment</summary>
+      <form onsubmit="event.preventDefault();agenceBatimentCreer(this,'${cle}')" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;margin-top:8px">
+        <input name="nom" class="form-input" placeholder="Nom (ex. Résidence Les Palmiers)" required maxlength="200" style="grid-column:1/-1"/>
+        <input name="adresse" class="form-input" placeholder="Adresse"/><input name="ville" class="form-input" placeholder="Ville" value="Abidjan"/>
+        <input name="annee" class="form-input" type="number" min="1800" max="2100" placeholder="Année de construction"/>
+        <input name="latitude" class="form-input" inputmode="decimal" placeholder="Latitude"/><input name="longitude" class="form-input" inputmode="decimal" placeholder="Longitude"/>
+        <input name="modele" class="form-input" type="url" placeholder="Maquette 3D .glb (lien https, facultatif)" style="grid-column:1/-1"/>
+        <button class="btn btn-primary btn-sm" type="submit" style="grid-column:1/-1">Créer</button></form></details>`;
+}
+async function agenceBatimentCreer(f, cle){
+  const n = v => v.trim()==='' ? null : Number(v.replace(',','.'));
+  f.querySelector('button').disabled = true;
+  try { const b = await _envoyerJson('/biens/structure/batiments', {organisation_id:_orgId, nom:f.nom.value.trim(), adresse:f.adresse.value.trim()||null, ville:f.ville.value.trim()||null,
+          annee_construction:n(f.annee.value), latitude:n(f.latitude.value), longitude:n(f.longitude.value), modele_3d_url:f.modele.value.trim()||null}, 'POST', cle);
+        showToast('success','Bâtiment créé'); agenceBatiment(b.id); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+
+async function agenceBatiment(id){
+  const a = document.getElementById('agence-zone');
+  const [j, eqs] = await Promise.all([apiCompte(`/patrimoine/batiments/${id}/jumeau`), apiCompte(`/patrimoine/batiments/${id}/equipements`)]);
+  _batCourant = j;
+  const i = j.indicateurs;
+  const lieu = cle => { const [t, x] = cle.split(':'); return t==='lot' ? 'Lot '+(j.lots.find(l=>String(l.id)===x)?.reference||x) : t==='niveau' ? (j.niveaux.find(n=>String(n.id)===x)?.nom || 'Niveau '+(j.niveaux.find(n=>String(n.id)===x)?.numero??x)) : 'Parties communes'; };
+  const optLieux = `<option value="">Parties communes</option>${j.niveaux.map(n=>`<option value="niveau:${n.id}">${esc(n.nom||'Niveau '+n.numero)}</option>`).join('')}${j.lots.map(l=>`<option value="lot:${l.id}">Lot ${esc(l.reference)}</option>`).join('')}`;
+  a.innerHTML = `<button class="btn btn-outline btn-sm" onclick="agencePatrimoine(document.getElementById('agence-zone'))" style="margin-bottom:8px">← Bâtiments</button>
+    <div style="font-weight:800;font-size:16px">🏢 ${esc(j.nom)}</div><div style="font-size:11px;color:var(--text-muted)">${esc([j.adresse,j.ville].filter(Boolean).join(', '))}${j.annee_construction?' · construit en '+j.annee_construction:''}</div>
+    <div class="dash-grid" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-top:8px">
+      <div class="dash-kpi"><div class="k-val">${i.equipements}</div><div class="k-lbl">Équipements</div></div>
+      <div class="dash-kpi"><div class="k-val">${i.a_surveiller} / ${i.defaillants}</div><div class="k-lbl">À surveiller / défaillants</div></div>
+      <div class="dash-kpi"><div class="k-val">${i.interventions_en_cours}</div><div class="k-lbl">Interventions (${i.urgentes} urgentes)</div></div>
+      <div class="dash-kpi"><div class="k-val" style="font-size:14px">${formatPrice(i.cout_maintenance_annee)}</div><div class="k-lbl">Maintenance cette année</div></div></div>
+    ${i.garanties_expirees?`<div class="alert alert-error">${i.garanties_expirees} garantie(s) expirée(s)</div>`:''}
+    <div class="dash-section"><h3>Maquette 3D</h3>${j.modele_3d_url?`<div id="bat-3d" style="height:min(55vh,420px);border-radius:12px;overflow:hidden;background:var(--surface2)"></div>`
+      :'<p style="font-size:12px;color:var(--text-muted)">Aucune maquette 3D (format GLB, issue d\'un relevé ou d\'une maquette d\'architecte). Elle s\'ajoute à la création du bâtiment.</p>'}</div>
+    <div class="dash-section"><h3>Niveaux et lots</h3>
+      ${j.niveaux.map(n=>`<div style="font-size:12px;padding:3px 0"><b>${esc(n.nom||'Niveau '+n.numero)}</b> — ${j.lots.filter(l=>l.niveau_id===n.id).map(l=>esc(l.reference)+(l.type?' ('+esc(l.type)+')':'')).join(', ')||'aucun lot'}</div>`).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucun niveau.</p>'}
+      ${(j.biens||[]).length?`<div style="font-size:11px;margin-top:4px">Biens rattachés : ${j.biens.map(b=>`<a href="#" onclick="event.preventDefault();agenceBien(${b.id})">${esc(b.reference)}</a>`).join(', ')}</div>`:''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <form onsubmit="event.preventDefault();batAgir(()=>_envoyerJson('/biens/structure/batiments/${j.id}/niveaux',{numero:Number(this.numero.value),nom:this.nom.value.trim()||null}),'Niveau ajouté')" style="display:flex;gap:4px">
+          <input name="numero" type="number" min="-10" max="200" class="form-input" style="width:70px" placeholder="N°" required/><input name="nom" class="form-input" style="width:110px" placeholder="RDC, 1er…"/><button class="btn btn-outline btn-sm">+ Niveau</button></form>
+        <form onsubmit="event.preventDefault();batAgir(()=>_envoyerJson('/biens/structure/batiments/${j.id}/lots',{reference:this.reference.value.trim(),niveau_id:this.niveau.value?Number(this.niveau.value):null,type:this.type.value.trim()||null}),'Lot ajouté')" style="display:flex;gap:4px">
+          <input name="reference" class="form-input" style="width:80px" placeholder="A-01" required maxlength="50"/><select name="niveau" class="form-input" style="width:110px"><option value="">Niveau…</option>${j.niveaux.map(n=>`<option value="${n.id}">${esc(n.nom||'Niveau '+n.numero)}</option>`).join('')}</select><input name="type" class="form-input" style="width:110px" placeholder="appartement"/><button class="btn btn-outline btn-sm">+ Lot</button></form></div></div>
+    <div class="dash-section"><h3>Équipements</h3>
+      ${Object.entries(j.equipements_par_emplacement).map(([cle, l])=>`<div style="margin-bottom:6px"><div style="font-size:11px;font-weight:700">${esc(lieu(cle))}</div>${l.map(e=>`<div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;padding:2px 0"><span>${esc(e.nom)} <span style="font-size:10px;color:var(--text-muted)">${esc(_CAT_EQ[e.categorie]||e.categorie)}${e.garantie_jusqu_au?' · garantie '+_dateFr(e.garantie_jusqu_au):''}</span></span><span style="font-size:10px;font-weight:700;color:${_couleurEtat(e.etat)}">${esc(_ETAT_EQ[e.etat]||e.etat)}</span></div>`).join('')}</div>`).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucun équipement.</p>'}
+      <form onsubmit="event.preventDefault();batEquipement(this)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:6px">
+        <input name="nom" class="form-input" placeholder="Ex. Climatiseur salon" required minlength="2" maxlength="200"/>
+        <select name="categorie" class="form-input">${Object.entries(_CAT_EQ).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+        <select name="lieu" class="form-input">${optLieux}</select>
+        <select name="etat" class="form-input">${Object.entries(_ETAT_EQ).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+        <input name="garantie" type="date" class="form-input" title="Garantie jusqu'au"/>
+        <button class="btn btn-outline btn-sm" type="submit">+ Équipement</button></form></div>
+    <div class="dash-section"><h3>Interventions en cours</h3>
+      ${j.interventions_en_cours.map(x=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:4px">
+        <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(x.titre)}</b><span style="font-size:10px;font-weight:700;color:${x.priorite==='urgente'?'#ef4444':'#f59e0b'}">${esc(x.priorite)} · ${esc(_STATUT_INT[x.statut]||x.statut)}</span></div>
+        ${x.description?`<div style="font-size:11px">${esc(x.description)}</div>`:''}
+        <div style="display:flex;gap:5px;flex-wrap:wrap">${x.statut==='ouverte'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="batSuivi(${x.id},'planifiee')">Planifier</button>`:''}
+          ${x.statut!=='en_cours'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="batSuivi(${x.id},'en_cours')">En cours</button>`:''}
+          <button class="btn btn-success btn-sm" style="font-size:10px" onclick="batSuivi(${x.id},'terminee',${x.equipement_id?1:0})">Terminée</button>
+          <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="batSuivi(${x.id},'annulee')">Annuler</button></div></div>`).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucune intervention en cours.</p>'}
+      <form onsubmit="event.preventDefault();batAgir(()=>_envoyerJson('/patrimoine/batiments/${j.id}/interventions',{titre:this.titre.value.trim(),description:this.description.value.trim()||null,priorite:this.priorite.value,equipement_id:this.eq.value?Number(this.eq.value):null}),'Intervention signalée')" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:6px">
+        <input name="titre" class="form-input" placeholder="Ex. Fuite salle d'eau A-01" required minlength="3" maxlength="200"/>
+        <select name="eq" class="form-input"><option value="">Équipement (facultatif)</option>${eqs.map(e=>`<option value="${e.id}">${esc(e.nom)}</option>`).join('')}</select>
+        <select name="priorite" class="form-input"><option value="normale">Normale</option><option value="basse">Basse</option><option value="haute">Haute</option><option value="urgente">Urgente</option></select>
+        <input name="description" class="form-input" placeholder="Détails" maxlength="10000"/>
+        <button class="btn btn-outline btn-sm" type="submit">Signaler</button></form></div>`;
+  if(j.modele_3d_url) afficherMaquette3D('bat-3d', j.modele_3d_url);
+}
+async function batAgir(f, ok){ try { await f(); showToast('success', ok); agenceBatiment(_batCourant.id); } catch(e){ showToast('error', e.message); } }
+function batEquipement(f){
+  const [t, x] = (f.lieu.value||':').split(':');
+  batAgir(()=>_envoyerJson(`/patrimoine/batiments/${_batCourant.id}/equipements`, {nom:f.nom.value.trim(), categorie:f.categorie.value, etat:f.etat.value,
+    niveau_id: t==='niveau'?Number(x):null, lot_id: t==='lot'?Number(x):null, garantie_jusqu_au: f.garantie.value||null}), 'Équipement ajouté');
+}
+function batSuivi(id, statut, avecEquipement){
+  const corps = {statut};
+  if(statut==='planifiee'){ const p = prompt('Prestataire (facultatif) :'); if(p===null) return; corps.prestataire = p.trim()||null;
+    const d = prompt('Date prévue (AAAA-MM-JJ) :', new Date(Date.now()+86400000).toISOString().slice(0,10)); if(d) corps.date_prevue = new Date(d+'T08:00').toISOString(); }
+  if(statut==='terminee'){ const r = prompt("Rapport d'intervention (obligatoire pour clore) :"); if(r===null) return;
+    if(!r.trim()) return showToast('error', "Le rapport d'intervention est obligatoire pour clore"); corps.rapport = r.trim();
+    const c = prompt('Coût (FCFA, facultatif) :'); if(c) corps.cout = Number(c.replace(/\s/g,''));
+    if(avecEquipement){ const e = prompt("État de l'équipement après (bon, a_surveiller, defaillant, hors_service) :", 'bon'); if(e && _ETAT_EQ[e.trim()]) corps.etat_equipement_apres = e.trim(); } }
+  batAgir(()=>_envoyerJson(`/patrimoine/interventions/${id}/suivi`, corps), 'Intervention mise à jour');
+}
+
+// Maquette 3D (GLB) : <model-viewer> (Apache-2.0), chargé seulement quand une maquette est affichée
+function afficherMaquette3D(zoneId, url){
+  const z = document.getElementById(zoneId); if(!z) return;
+  const poser = () => { z.innerHTML = `<model-viewer src="${esc(url)}" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1" style="width:100%;height:100%" alt="Maquette 3D"></model-viewer>`; };
+  if(customElements.get('model-viewer')) return poser();
+  const s = document.createElement('script'); s.type = 'module'; s.src = 'https://unpkg.com/@google/model-viewer@4.0.0/dist/model-viewer.min.js';
+  s.onload = poser; s.onerror = () => { z.innerHTML = `<p style="padding:12px;font-size:12px">La visionneuse 3D n'a pas pu se charger. <a href="${esc(url)}" target="_blank" rel="noopener">Télécharger la maquette</a></p>`; };
+  document.head.appendChild(s);
+}
+
+// ══ ESPACE AGENCE · CARTE DE L'AGENCE et MEMBRES — transférés de /pro/ ══
+const _ROLES_ORG = {responsable:'Responsable', administrateur:'Administrateur', agent:'Agent', lecteur:'Lecteur (consultation)'};
+let _carteAgence = null;
+
+async function agenceCarte(a){
+  a.innerHTML = `<div id="carte-agence" style="height:min(60vh,480px);border-radius:12px;overflow:hidden"></div>
+    <p style="font-size:10px;color:var(--text-muted);margin-top:4px">Tous les biens de l'agence ayant des coordonnées GPS (brouillons compris, en gris), ses bâtiments (🏢) et les zones importées (inondables, non aedificandi…).</p>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Importer une couche (GeoJSON ou KML)</summary>
+      <form onsubmit="event.preventDefault();agenceImporterCouche(this)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin-top:8px">
+        <select name="couche" class="form-input" onchange="agenceTypesCouche(this.form)">
+          <option value="poi">Points d'intérêt (écoles, santé, commerces…)</option><option value="zones">Zones (inondables, non aedificandi, quartiers…)</option><option value="parcelles">Parcelles</option></select>
+        <select name="type" class="form-input">${_optionsCouche('poi')}</select>
+        <input name="source" class="form-input" placeholder="Source des données (obligatoire, ex. OpenStreetMap, mairie…)" required minlength="3" maxlength="300"/>
+        <input name="champ_nom" class="form-input" value="name" title="Propriété qui contient le nom de chaque objet"/>
+        <input name="fichier" type="file" class="form-input" accept=".geojson,.json,.kml" required/>
+        <button class="btn btn-primary btn-sm" type="submit">Importer</button></form>
+      <p style="font-size:10px;color:var(--text-muted)">Coordonnées en WGS84. Les points d'intérêt alimentent « Autour du bien » sur les fiches ; les zones inondables / non aedificandi y déclenchent une alerte.</p></details>`;
+  const [biens, bats, zones] = await Promise.all([apiCompte('/biens/?mes_biens=true&limit=200'), apiCompte(`/biens/structure/batiments?organisation_id=${_orgId}`).catch(()=>[]),
+    fetch(`${API}/sig/export?couche=zones`).then(r=>r.ok?r.json():null).catch(()=>null)]);
+  if(_carteAgence){ try{ _carteAgence.remove(); }catch(e){} }
+  const m = _carteAgence = L.map('carte-agence', {maxZoom:19}).setView([5.354,-4.002], 11);
+  const sombre = (localStorage.getItem('rezi_theme')||'dark') !== 'light';
+  fondLocalDisponible().then(local => (local ? protomapsL.leafletLayer({url:FOND_LOCAL, flavor:sombre?'dark':'light', lang:'fr', maxZoom:19})
+    : L.tileLayer(`https://{s}.basemaps.cartocdn.com/${sombre?'dark_all':'light_all'}/{z}/{x}/{y}{r}.png`, {subdomains:'abcd', maxZoom:19})).addTo(m));
+  const points = [];
+  if(zones && zones.features && zones.features.length) L.geoJSON(zones, {style: f => ({color: f.properties?.type==='zone_inondable'?'#0ea5e9':f.properties?.type==='zone_non_aedificandi'?'#ef4444':'#6366f1', weight:1, fillOpacity:.15})})
+    .bindPopup(l => esc((l.feature.properties?.nom||l.feature.properties?.type||'Zone') + (l.feature.properties?.source ? ' — source : '+l.feature.properties.source : ''))).addTo(m);
+  biens.filter(b=>(!b.organisation_id||b.organisation_id===_orgId) && b.latitude!=null).forEach(b => {
+    const publie = ['disponible','sous_mandat','sous_offre'].includes(b.statut);
+    const pop = document.createElement('div');
+    pop.innerHTML = `<b>${esc(b.titre)}</b><br/>${esc(b.reference)} · ${esc(_STATUT_BIEN[b.statut]||b.statut)}<br/>${_prixBien(b)!=null?formatPrice(_prixBien(b),b.devise)+_suffixeBien(b):''}<br/><a href="#">Ouvrir la fiche</a>`;
+    pop.querySelector('a').onclick = e => { e.preventDefault(); _sousOnglet='biens'; compteAgence().then(()=>agenceBien(b.id)); };
+    L.circleMarker([b.latitude, b.longitude], {radius:8, color:'#fff', weight:2, fillColor: publie?'#f5a623':'#94a3b8', fillOpacity:1}).bindPopup(pop).addTo(m);
+    points.push([b.latitude, b.longitude]);
+  });
+  bats.filter(b=>b.latitude!=null).forEach(b => {
+    const pop = document.createElement('div'); pop.innerHTML = `<b>🏢 ${esc(b.nom)}</b><br/>${b.lots.length} lot(s)<br/><a href="#">Ouvrir</a>`;
+    pop.querySelector('a').onclick = e => { e.preventDefault(); _sousOnglet='patrimoine'; compteAgence().then(()=>agenceBatiment(b.id)); };
+    L.marker([b.latitude, b.longitude], {icon: L.divIcon({html:'🏢', className:'', iconSize:[22,22]})}).bindPopup(pop).addTo(m);
+    points.push([b.latitude, b.longitude]);
+  });
+  if(points.length) m.fitBounds(points, {padding:[30,30], maxZoom:15});
+  setTimeout(()=>m.invalidateSize(), 200);
+}
+
+const _TYPES_ZONE = {quartier:'Quartier', commune:'Commune', zone_inondable:'Zone inondable', zone_lotie:'Zone lotie', zone_non_aedificandi:'Zone non aedificandi', zone_commerciale:'Zone commerciale', perimetre_projet:'Périmètre de projet', autre:'Autre'};
+function _optionsCouche(c){
+  if(c==='parcelles') return '<option value="">—</option>';
+  const l = c==='poi' ? _CAT_POI : _TYPES_ZONE;
+  return `<option value="">${c==='poi'?'Catégorie lue dans le fichier (« categorie »)':'Type lu dans le fichier (« type »)'}</option>` + Object.entries(l).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+}
+function agenceTypesCouche(f){ f.type.innerHTML = _optionsCouche(f.couche.value); }
+async function agenceImporterCouche(f){
+  const c = new FormData(); c.append('couche', f.couche.value); c.append('source', f.source.value.trim()); c.append('organisation_id', _orgId);
+  if(f.type.value.trim()) c.append('type_ou_categorie', f.type.value.trim()); c.append('champ_nom', f.champ_nom.value.trim()||'name'); c.append('fichier', f.fichier.files[0]);
+  f.querySelector('button').disabled = true;
+  try { const r = await apiCompte('/sig/import', {method:'POST', body:c}); const rej = (r.rejetees||[]).length; showToast(rej?'error':'success', `Import : ${r.crees} objet(s) créé(s)${rej?`, ${rej} rejeté(s)`:''}`); compteAgence(); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+
+async function agenceMembres(a){
+  const org = _orgs.find(o=>o.id===_orgId);
+  const u = state.user;
+  const gere = ['responsable','administrateur'].includes(org.mon_role) || u.role==='admin';
+  const responsable = org.mon_role==='responsable' || u.role==='admin';
+  const membres = await apiCompte(`/organisations/${_orgId}/membres`);
+  a.innerHTML = `<div class="dash-section"><h3>Membres</h3>${membres.map(x=>`<div class="resa-row"><div><b style="font-size:12px">${esc(x.nom)}</b><div style="font-size:10px;color:var(--text-muted)">${esc(x.email)}</div></div>
+      <div style="display:flex;gap:6px;align-items:center"><span style="font-size:10px">${esc(_ROLES_ORG[x.role]||x.role)}${x.actif?'':' · retiré'}</span>
+      ${gere&&x.actif&&x.user_id!==u.id?`<button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceMembreRetirer(${x.id},'${esc(x.nom)}')">Retirer</button>`:''}</div></div>`).join('')}</div>
+    ${gere?`<form onsubmit="event.preventDefault();agenceMembreAjouter(this)" style="display:grid;grid-template-columns:2fr 1fr auto;gap:6px">
+      <input name="email" type="email" class="form-input" placeholder="E-mail d'un compte REZI existant" required/>
+      <select name="role" class="form-input">${Object.entries(_ROLES_ORG).map(([k,v])=>`<option value="${k}" ${k==='agent'?'selected':''}>${v}</option>`).join('')}</select>
+      <button class="btn btn-primary btn-sm" type="submit">Ajouter</button></form>`:''}
+    ${responsable?`<div class="dash-section" style="border:1px solid rgba(239,68,68,.35);border-radius:10px;padding:10px;margin-top:14px"><h3 style="color:var(--danger)">Supprimer l'organisation</h3>
+      <p style="font-size:11px">Sans aucune donnée (biens, clients, dossiers, baux…), elle est effacée avec sa liste de membres. Si elle a des données, elle est <b>fermée</b> : elle disparaît pour tout le monde, mais ses données sont conservées. Pour confirmer, saisissez son nom exact : <b>${esc(org.nom)}</b></p>
+      <form onsubmit="event.preventDefault();agenceSupprimer(this)" style="display:flex;gap:6px"><input name="confirmation" class="form-input" placeholder="Nom de l'organisation" required/><button class="btn btn-danger btn-sm" type="submit">Supprimer</button></form></div>`:''}`;
+}
+async function agenceMembreAjouter(f){
+  try { await _envoyerJson(`/organisations/${_orgId}/membres`, {email:f.email.value.trim(), role:f.role.value}); showToast('success', `${f.email.value.trim()} ajouté`); compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function agenceMembreRetirer(id, nom){
+  if(!confirm(`Retirer ${nom} ? Il n'aura plus accès aux données de l'organisation.`)) return;
+  try { await apiCompte(`/organisations/${_orgId}/membres/${id}`, {method:'DELETE'}); showToast('success', `${nom} retiré`); compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function agenceSupprimer(f){
+  const org = _orgs.find(o=>o.id===_orgId);
+  if(f.confirmation.value.trim() !== org.nom.trim()) return showToast('error', 'Le nom ne correspond pas');
+  try { const r = await _envoyerJson(`/organisations/${_orgId}`, {confirmation: f.confirmation.value.trim()}, 'DELETE');
+        showToast('success', r.message || 'Organisation supprimée'); localStorage.removeItem('rezi_org'); _orgId = null; _sousOnglet = 'tdb'; compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+
+
+// ══ PRÉSENTATION AU CLIENT (tablette) : fiche, photos, visite 360°, plans, maquette 3D, en plein écran ══
+let _pres = null;
+async function presenterBien(bienId){
+  const el = document.getElementById('presentation');
+  let b;
+  try { b = await (await fetch(`${API}/biens/${bienId}`, {headers: state.token?{'Authorization':`Bearer ${state.token}`}:{}})).json(); }
+  catch(e){ return showToast('error', 'Bien introuvable'); }
+  if(!b || !b.id) return showToast('error', 'Bien introuvable');
+  const m = b.medias || [];
+  const scenes = m.filter(x=>x.type==='visite_360' && x.url.startsWith('/uploads/'));
+  const diapos = [{t:'fiche', titre:'Le bien'}];
+  m.filter(x=>x.type==='photo').forEach((x,i)=>diapos.push({t:'photo', titre:x.piece||`Photo ${i+1}`, url:x.url}));
+  if(scenes.length) diapos.push({t:'360', titre:'Visite 360°'});
+  m.filter(x=>x.type==='plan').forEach((x,i)=>diapos.push({t:'plan', titre:x.titre||`Plan ${i+1}`, url:x.url}));
+  const m3d = m.find(x=>x.type==='modele_3d') || (b.modele_3d_url?{url:b.modele_3d_url}:null);
+  if(m3d) diapos.push({t:'3d', titre:'Maquette 3D', url:m3d.url});
+  _pres = {b, diapos, scenes, i:0};
+  el.innerHTML = `<div class="pr-haut"><div><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#f5a623">${esc(b.reference)} · ${esc(_MODE_BIEN[b.mode]||b.mode)}</div>
+      <div style="font-family:'Playfair Display',serif;font-size:22px">${esc(b.titre)}</div></div>
+      <button onclick="fermerPresentation()" aria-label="Fermer la présentation" style="min-width:48px;min-height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:22px;cursor:pointer">×</button></div>
+    <div class="pr-scene" id="pr-scene"></div>
+    <div class="pr-bas" id="pr-bas">${diapos.map((d,i)=>`<button onclick="diapo(${i})">${esc(d.titre)}</button>`).join('')}</div>`;
+  el.classList.add('ouvert'); document.body.style.overflow = 'hidden';
+  // glisser du doigt pour changer de vue (sauf dans la visite 360° et la 3D, qui utilisent le glissement)
+  let x0 = null;
+  el.querySelector('#pr-scene').addEventListener('touchstart', e=>{ x0 = ['photo','plan','fiche'].includes(_pres.diapos[_pres.i].t) ? e.touches[0].clientX : null; }, {passive:true});
+  el.querySelector('#pr-scene').addEventListener('touchend', e=>{ if(x0===null) return; const dx = e.changedTouches[0].clientX - x0; if(Math.abs(dx)>60) diapo(_pres.i + (dx<0?1:-1)); x0 = null; }, {passive:true});
+  document.addEventListener('keydown', _clavierPresentation);
+  diapo(0);
+}
+function _clavierPresentation(e){
+  if(!_pres) return;
+  if(e.key==='Escape') fermerPresentation();
+  else if(e.key==='ArrowRight') diapo(_pres.i+1);
+  else if(e.key==='ArrowLeft') diapo(_pres.i-1);
+}
+function fermerPresentation(){
+  document.getElementById('presentation').classList.remove('ouvert'); document.getElementById('presentation').innerHTML = '';
+  document.body.style.overflow = ''; document.removeEventListener('keydown', _clavierPresentation); _pres = null;
+  // une seule visionneuse 360° à la fois : la remettre dans la page restée en dessous
+  Object.keys(_scenes).filter(id=>id!=='pr-360' && document.getElementById(id)).forEach(id=>afficherVisite(id, _scenes[id], _scenes[id][0].id, _extra[id]));
+}
+function diapo(i){
+  const p = _pres; if(!p) return;
+  p.i = Math.max(0, Math.min(p.diapos.length-1, i));
+  const d = p.diapos[p.i], b = p.b, z = document.getElementById('pr-scene');
+  document.querySelectorAll('#pr-bas button').forEach((x,j)=>x.setAttribute('aria-current', j===p.i));
+  document.querySelectorAll('#pr-bas button')[p.i]?.scrollIntoView({inline:'center', block:'nearest'});
+  const fleches = `${p.i>0?'<button class="pr-fleche" style="left:14px" aria-label="Précédent" onclick="diapo(_pres.i-1)">‹</button>':''}${p.i<p.diapos.length-1?'<button class="pr-fleche" style="right:14px" aria-label="Suivant" onclick="diapo(_pres.i+1)">›</button>':''}`;
+  if(d.t==='fiche'){
+    const prix = _prixBien(b);
+    const ligne = (l,v)=>v==null||v===''?'':`<div style="display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)"><span style="color:rgba(255,255,255,.6)">${l}</span><b>${esc(String(v))}</b></div>`;
+    z.innerHTML = `<div style="width:min(760px,92vw);max-height:100%;overflow:auto;padding:10px 0">
+      <div style="font-family:'Playfair Display',serif;font-size:clamp(28px,4vw,44px);color:#f5a623">${prix!=null?formatPrice(prix,b.devise)+_suffixeBien(b):''}</div>
+      <div style="font-size:16px;color:rgba(255,255,255,.75);margin:6px 0 18px">${esc([b.quartier,b.commune,b.ville].filter(Boolean).join(', '))}</div>
+      <div style="font-size:16px">${ligne('Type',b.type_bien)}${ligne('Pièces',b.nb_pieces)}${ligne('Chambres',b.nb_chambres)}${ligne("Salles d'eau",b.nb_salles_eau)}${ligne('Surface bâtie',b.surface_batie_m2?b.surface_batie_m2+' m²':null)}${ligne('Terrain',b.surface_terrain_m2?b.surface_terrain_m2+' m²':null)}</div>
+      ${b.description?`<p style="font-size:16px;line-height:1.7;white-space:pre-line;color:rgba(255,255,255,.85);margin-top:18px">${esc(b.description)}</p>`:''}
+      <div id="environnement-b${b.id}" style="margin-top:14px"></div></div>${fleches}`;
+    chargerEnvironnement(b.id);
+  } else if(d.t==='photo' || (d.t==='plan' && !/\.pdf($|\?)/i.test(d.url))){
+    z.innerHTML = `<img src="${esc(d.url)}" alt="${esc(d.titre)}"/>${fleches}`;
+  } else if(d.t==='plan'){
+    z.innerHTML = `<iframe src="${esc(d.url)}" title="${esc(d.titre)}" style="width:100%;height:100%;border:0;background:#fff"></iframe>${fleches}`;
+  } else if(d.t==='360'){
+    z.innerHTML = `<div id="pr-360" style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 10px"></div>${fleches}`;
+    afficherVisite('pr-360', p.scenes, p.scenes[0].id);
+  } else if(d.t==='3d'){
+    z.innerHTML = `<div id="pr-3d" style="width:100%;height:100%"></div>${fleches}`;
+    afficherMaquette3D('pr-3d', d.url);
+  }
 }
 
 async function basculerDisponibilite(id, bouton){

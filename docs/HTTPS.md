@@ -9,7 +9,7 @@ Le serveur est partagé (ERP en https sur 8080, rzi-camp sur 5173, REZI en http 
 cd /opt/stacks/REZI && bash scripts/activer-https.sh
 ```
 
-Résultat : `https://204.168.229.74:8443/` (site), `/pro/` (espace pro), `/app/` (application).
+Résultat : `https://204.168.229.74:8443/` (site ; espace agence dans le compte), `/app/` (application), `/pro/luxe/<id>` (vitrine Luxury 360).
 `http://204.168.229.74:8081/` continue de fonctionner.
 
 ## Le certificat

@@ -125,6 +125,11 @@ def test_structure_parcelle_batiment_lots(client, agence):
     assert client.post(f"/api/biens/structure/batiments/{bat['id']}/lots", headers=inconnu, json={"reference": "Z"}).status_code == 403
     b = _bien(client, agent, org_id, type_bien="appartement", batiment_id=bat["id"], lot_id=lots[0]["id"], parcelle_id=p["id"])
     assert b["lot_id"] == lots[0]["id"] and b["batiment_id"] == bat["id"]
+    # liste des bâtiments de l'organisation : membres seulement
+    liste = client.get(f"/api/biens/structure/batiments?organisation_id={org_id}", headers=resp).json()
+    assert [x["nom"] for x in liste] == ["Résidence Les Palmiers"] and liste[0]["lots"][0]["reference"] == "A-01"
+    assert client.get(f"/api/biens/structure/batiments?organisation_id={org_id}", headers=inconnu).status_code == 403
+    assert client.get("/api/biens/structure/batiments", headers=inconnu).json() == []
 
 
 def test_residence_publiee_cree_son_bien(client):

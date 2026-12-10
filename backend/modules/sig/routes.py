@@ -43,9 +43,11 @@ def _geog(geojson: dict, multi: bool):
     return cast(func.ST_Multi(g) if multi else g, Geography)
 
 
-def _visibilite(q, modele, user, db):
-    """Couches publiques + celles des organisations de l'utilisateur."""
-    orgs = organisations_de(db, user) if user else []
+def _visibilite(q, modele, user, db, en_plus=None):
+    """Couches publiques + celles des organisations de l'utilisateur (+ en_plus : organisation du bien consulté)."""
+    orgs = set(organisations_de(db, user) if user else [])
+    if en_plus:
+        orgs.add(en_plus)
     return q.filter(or_(modele.organisation_id.is_(None), modele.organisation_id.in_(orgs) if orgs else False))
 
 
@@ -189,10 +191,11 @@ def environnement(bien_id: int, rayon_m: int = Query(1000, ge=50, le=10000), use
         raise HTTPException(404, "Bien introuvable")
     if b.geom is None:
         raise HTTPException(400, "Ce bien n'est pas géolocalisé")
-    zones = _visibilite(db.query(ZoneGeo.nom, ZoneGeo.type, ZoneGeo.source), ZoneGeo, user, db)\
+    # Les couches importées par l'agence du bien décrivent ses annonces : visibles sur SES biens, pour tous
+    zones = _visibilite(db.query(ZoneGeo.nom, ZoneGeo.type, ZoneGeo.source), ZoneGeo, user, db, b.organisation_id)\
         .filter(func.ST_Intersects(ZoneGeo.geom, b.geom)).all()
     dist = func.ST_Distance(PointInteret.geom, b.geom)
-    pois = _visibilite(db.query(PointInteret.nom, PointInteret.categorie, dist), PointInteret, user, db)\
+    pois = _visibilite(db.query(PointInteret.nom, PointInteret.categorie, dist), PointInteret, user, db, b.organisation_id)\
         .filter(func.ST_DWithin(PointInteret.geom, b.geom, rayon_m)).order_by(dist).limit(200).all()
     par_categorie = {}
     for nom, cat, d in pois:
