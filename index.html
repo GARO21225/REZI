@@ -9621,63 +9621,57 @@ function addResidenceDemo(){
 }
 
 // ══ DASHBOARD ══
-const DASH_TABS=[{id:'overview',icon:'fa-chart-pie',label:"Vue d'ensemble"},{id:'residences',icon:'fa-home',label:'Mes résidences'},{id:'reservations',icon:'fa-calendar',label:'Réservations'},{id:'historique',icon:'fa-clock-rotate-left',label:'Historique'},{id:'revenus',icon:'fa-coins',label:'Revenus'},{id:'profil',icon:'fa-user',label:'Mon profil'}];
+// Onglets du compte selon le profil : tout le monde (séjours, transactions, locations, profil),
+// propriétaires et admins en plus (résidences, réservations reçues, revenus). Données réelles uniquement.
+let DASH_TABS=[];
+let dashReservations=[];   // réservations reçues (propriétaire) ; avant : jamais déclarée → compte inaccessible
+function dashOnglets(u){
+  const proprio = u && (u.role==='proprietaire' || u.role==='admin');
+  return [
+    {id:'overview',icon:'fa-chart-pie',label:"Vue d'ensemble"},
+    ...(proprio?[{id:'residences',icon:'fa-home',label:'Mes résidences'},{id:'reservations',icon:'fa-calendar',label:'Réservations reçues'}]:[]),
+    {id:'historique',icon:'fa-suitcase',label:'Mes séjours'},
+    {id:'transactions',icon:'fa-handshake',label:'Mes achats & ventes'},
+    {id:'locations',icon:'fa-key',label:'Mes locations'},
+    ...(proprio?[{id:'revenus',icon:'fa-coins',label:'Revenus'}]:[]),
+    {id:'pro',icon:'fa-briefcase',label:'Espace agence'},
+    {id:'profil',icon:'fa-user',label:'Mon profil'},
+  ];
+}
 let dashTab='overview';
 function ouvrirDashboard(tab){dashTab=tab||'overview';renderDashboard();openModal('modal-profile');
   chargerReservationsProprietaire();}
 function renderDashboard(){
   const u=state.user;if(!u)return;
+  DASH_TABS=dashOnglets(u);
+  if(!DASH_TABS.find(t=>t.id===dashTab)) dashTab='overview';
   const myProps=state.residences.filter(r=>r.proprietaire_id===u.id);
-  document.getElementById('dashboard-root').innerHTML=`<div class="dash-shell"><div class="dash-sidebar"><div class="dash-logo"><div class="avatar">${u.prenom[0]}${u.nom[0]}</div><div class="name">${u.prenom} ${u.nom}</div><div class="role">${u.role==='proprietaire'?'🏠 Propriétaire':u.role==='admin'?'🛡️ Admin':'👤 Usager'}</div></div>${DASH_TABS.map(t=>`<div class="dash-nav-item${dashTab===t.id?' active':''}" onclick="switchDashTab('${t.id}')"><i class="fas ${t.icon}"></i>${t.label}</div>`).join('')}<div style="flex:1"></div><div class="dash-nav-item" onclick="logout()" style="color:var(--danger)"><i class="fas fa-sign-out-alt"></i>Déconnexion</div></div><div class="dash-content" id="dash-content">${renderDashTab(dashTab,u,myProps)}</div></div><button class="modal-close" onclick="closeModal('modal-profile')" style="position:absolute;top:12px;right:12px;z-index:10">×</button>`;
+  document.getElementById('dashboard-root').innerHTML=`<div class="dash-shell"><div class="dash-sidebar"><div class="dash-logo"><div class="avatar">${esc((u.prenom||"?")[0])}${esc((u.nom||"?")[0])}</div><div class="name">${esc(u.prenom)} ${esc(u.nom)}</div><div class="role">${u.role==='proprietaire'?'🏠 Propriétaire':u.role==='admin'?'🛡️ Admin':'👤 Usager'}</div></div>${DASH_TABS.map(t=>`<div class="dash-nav-item${dashTab===t.id?' active':''}" onclick="switchDashTab('${t.id}')"><i class="fas ${t.icon}"></i>${t.label}</div>`).join('')}<div style="flex:1"></div><div class="dash-nav-item" onclick="logout()" style="color:var(--danger)"><i class="fas fa-sign-out-alt"></i>Déconnexion</div></div><div class="dash-content" id="dash-content">${renderDashTab(dashTab,u,myProps)}</div></div><button class="modal-close" onclick="closeModal('modal-profile')" style="position:absolute;top:12px;right:12px;z-index:10">×</button>`;
 }
 function switchDashTab(tab){dashTab=tab;const u=state.user;const myProps=state.residences.filter(r=>r.proprietaire_id===u?.id);document.getElementById('dash-content').innerHTML=renderDashTab(tab,u,myProps);document.querySelectorAll('.dash-nav-item').forEach(el=>el.classList.toggle('active',DASH_TABS.find(t=>t.id===tab)&&el.textContent.trim()===DASH_TABS.find(t=>t.id===tab).label));}
 function renderDashTab(tab,u,myProps){
   const reservationsDemo = dashReservations.length > 0 ? dashReservations : [];
   const notesMoy=myProps.length?(myProps.reduce((s,r)=>s+r.note_moyenne,0)/myProps.length).toFixed(1):'—';
   switch(tab){
-    case 'overview':return`<div class="dash-title">Vue d'ensemble</div><div class="dash-grid"><div class="dash-kpi"><div class="k-icon">🏠</div><div class="k-val">${myProps.length}</div><div class="k-lbl">Résidences</div></div><div class="dash-kpi"><div class="k-icon">✅</div><div class="k-val">${myProps.filter(r=>r.disponible).length}</div><div class="k-lbl">Disponibles</div></div><div class="dash-kpi"><div class="k-icon">⭐</div><div class="k-val">${notesMoy}</div><div class="k-lbl">Note moy.</div></div></div><div class="dash-section"><h3>Réservations récentes</h3>${reservationsDemo.map(r=>`<div class="resa-row"><div><div style="font-weight:700;font-size:12px">${r.residence}</div><div style="font-size:10px;color:var(--text-muted)">${r.usager} · ${r.debut} → ${r.fin}</div></div><div style="text-align:right"><div style="font-weight:700;font-size:12px;color:var(--accent)">${formatPrice(r.total)}</div><div class="resa-status ${r.statut}">${r.statut.replace('_',' ')}</div></div></div>`).join('')}</div>`;
-    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${r.photo_facade_url}" onerror="this.src='https://via.placeholder.com/60x40/1c2640/7a8aaa'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><button onclick="event.stopPropagation();r.disponible=!r.disponible;renderAll();renderDashboard()" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px;margin-top:4px">${r.disponible?'Masquer':'Activer'}</button></div></div>`).join('')}`;
-    case 'reservations':return`<div class="dash-title">Réservations</div>${reservationsDemo.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:flex-start;gap:7px"><div style="display:flex;justify-content:space-between;width:100%"><div><div style="font-weight:700;font-size:12px">${r.residence}</div><div style="font-size:11px;color:var(--text-muted)">👤 ${r.usager} · 📅 ${r.debut}→${r.fin} (${r.nb_nuits}n)</div></div><div style="text-align:right"><div style="font-weight:700;color:var(--accent);font-size:12px">${formatPrice(r.total)}</div><div class="resa-status ${r.statut}">${r.statut.replace('_',' ')}</div></div></div>${r.statut==='en_attente'?`<div style="display:flex;gap:7px"><button class="btn btn-success btn-sm" onclick="changerStatutResa(${r.id},'confirmee')">✓ Confirmer</button><button class="btn btn-danger btn-sm" onclick="changerStatutResa(${r.id},'annulee')">✗ Refuser</button></div>`:''}</div>`).join('')}`;
-    case 'revenus':return`<div class="dash-title">Revenus</div><div class="dash-grid" style="grid-template-columns:1fr 1fr"><div class="dash-kpi"><div class="k-icon">📅</div><div class="k-val">${formatPrice(255000)}</div><div class="k-lbl">Ce mois</div></div><div class="dash-kpi"><div class="k-icon">📈</div><div class="k-val">${formatPrice(myProps.reduce((s,r)=>s+r.prix_par_nuit*20,0))}</div><div class="k-lbl">Projection</div></div></div>`;
+    case 'overview':
+      setTimeout(()=>chargerOngletCompte('overview'),0);
+      return`<div class="dash-title">Vue d'ensemble</div><div class="dash-grid" id="compte-kpis">${[1,2,3,4].map(()=>'<div class="dash-kpi" style="opacity:.5"><div class="k-val">…</div></div>').join('')}</div><div id="compte-a-faire"></div>`;
+    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${esc(r.photo_facade_url||'')}" onerror="this.style.visibility='hidden'"/><div class="res-row-info"><div class="res-row-title">${esc(r.titre)}</div><div class="res-row-meta">${esc(r.ville)} · ${esc(r.type_logement)}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><button onclick="event.stopPropagation();basculerDisponibilite(${r.id},this)" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px;margin-top:4px">${r.disponible?'Masquer':'Activer'}</button></div></div>`).join('')}`;
+    case 'reservations':return`<div class="dash-title">Réservations reçues</div>${reservationsDemo.length?'':_vide('fa-calendar','Aucune réservation reçue','Les demandes de séjour sur vos résidences apparaîtront ici.')}${reservationsDemo.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:flex-start;gap:7px"><div style="display:flex;justify-content:space-between;width:100%"><div><div style="font-weight:700;font-size:12px">${esc(r.residence)}</div><div style="font-size:11px;color:var(--text-muted)">👤 ${esc(r.usager)} · 📅 ${r.debut}→${r.fin} (${r.nb_nuits}n)</div></div><div style="text-align:right"><div style="font-weight:700;color:var(--accent);font-size:12px">${formatPrice(r.total)}</div><div class="resa-status ${r.statut}">${r.statut.replace('_',' ')}</div></div></div>${r.statut==='en_attente'?`<div style="display:flex;gap:7px"><button class="btn btn-success btn-sm" onclick="changerStatutResa(${r.id},'confirmee')">✓ Confirmer</button><button class="btn btn-danger btn-sm" onclick="changerStatutResa(${r.id},'annulee')">✗ Refuser</button></div>`:''}</div>`).join('')}`;
+    case 'revenus':{
+      // Calculé sur les réservations réellement reçues (confirmées ou terminées) — aucun chiffre estimé
+      const payees=dashReservations.filter(r=>r.statut==='confirmee'||r.statut==='terminee');
+      const m=new Date().toISOString().slice(0,7);
+      const duMois=payees.filter(r=>(r.debut||'').slice(0,7)===m).reduce((x,r)=>x+Number(r.total||0),0);
+      const total=payees.reduce((x,r)=>x+Number(r.total||0),0);
+      return`<div class="dash-title">Revenus</div><div class="dash-grid" style="grid-template-columns:1fr 1fr"><div class="dash-kpi"><div class="k-icon">📅</div><div class="k-val">${formatPrice(duMois)}</div><div class="k-lbl">Séjours de ce mois</div></div><div class="dash-kpi"><div class="k-icon">💰</div><div class="k-val">${formatPrice(total)}</div><div class="k-lbl">Total réservations confirmées</div></div></div><p style="font-size:11px;color:var(--text-muted)">Calcul sur ${payees.length} réservation(s) confirmée(s) ou terminée(s). Les loyers des baux sont dans « Mes locations ».</p>`;}
+    case 'historique':
+    case 'transactions':
+    case 'locations':
+    case 'pro':
+      setTimeout(()=>chargerOngletCompte(tab),0);
+      return`<div class="dash-title">${esc(DASH_TABS.find(t=>t.id===tab)?.label||'')}</div><div id="compte-onglet"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Chargement…</p></div></div>`;
 
-    case 'historique':return`
-      <div class="dash-title">Historique de commandes</div>
-      <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">
-        ${['Toutes','confirmee','en_attente','annulee','terminee'].map(s=>`<button onclick="filtreHistorique('${s}',this)" class="btn btn-outline btn-sm" style="font-size:10px;padding:4px 10px">${s==='Toutes'?'Toutes':s.replace('_',' ')}</button>`).join('')}
-      </div>
-      <div id="histo-list">
-        ${HISTORIQUE_DEMO.map(h=>`
-          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden">
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--border)">
-              <div style="display:flex;align-items:center;gap:10px">
-                <img src="${h.photo}" style="width:48px;height:38px;object-fit:cover;border-radius:6px" onerror="this.style.display='none'"/>
-                <div>
-                  <div style="font-weight:700;font-size:12px">${h.residence}</div>
-                  <div style="font-size:10px;color:var(--text-muted)">📅 ${h.debut} → ${h.fin} · ${h.nb_nuits} nuit${h.nb_nuits>1?'s':''}</div>
-                </div>
-              </div>
-              <div style="text-align:right">
-                <div style="font-weight:700;color:var(--accent);font-size:13px">${formatPrice(h.total)}</div>
-                <span class="resa-status ${h.statut}" style="margin-top:3px;display:inline-block">${h.statut.replace('_',' ')}</span>
-              </div>
-            </div>
-            <div style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
-              <div style="display:flex;gap:12px;font-size:10px;color:var(--text-muted)">
-                <span>💳 ${h.paiement}</span>
-                <span>🔖 Réf: ${h.ref}</span>
-                <span>📆 ${h.date_commande}</span>
-              </div>
-              <div style="display:flex;gap:5px">
-                <button class="btn btn-outline btn-sm" style="font-size:9px;padding:3px 8px" onclick="closeModal('modal-profile');openDetail(${h.residence_id})">Voir</button>
-                ${h.statut==='terminee'?`<button class="btn btn-primary btn-sm" style="font-size:9px;padding:3px 8px" onclick="showToast('success','⭐ Ouvrir l\'évaluation...')">⭐ Évaluer</button>`:''}
-                ${h.statut==='confirmee'?`<button class="btn btn-danger btn-sm" style="font-size:9px;padding:3px 8px" onclick="showToast('error','Annulation en cours...')">Annuler</button>`:''}
-              </div>
-            </div>
-            ${h.note?`<div style="padding:6px 12px;background:rgba(245,166,35,.06);border-top:1px solid var(--border);font-size:10px;color:var(--text-muted)">Votre avis : ${starsDisplay(h.note)} <em>${h.avis||''}</em></div>`:''}
-          </div>
-        `).join('')}
-      </div>
-    `;
     case 'profil':return`<div class="dash-title">Mon profil</div>
 
     <!-- Infos profil — lecture seule -->
@@ -9745,6 +9739,220 @@ function renderDashTab(tab,u,myProps){
 }
 
 // ══ MESSAGERIE ══
+
+// ══ ESPACE COMPTE : données réelles de l'API (séjours, transactions, locations, agence) ══
+// Chaque onglet lit l'API au moment où il s'affiche ; rien n'est inventé : sans donnée, un état vide.
+async function apiCompte(chemin, opts={}){
+  const r = await fetch(`${API}${chemin}`, {...opts, headers:{...(opts.headers||{}), 'Authorization':`Bearer ${state.token}`},
+                                            signal: AbortSignal.timeout(12000)});
+  const ct = r.headers.get('content-type')||'';
+  const d = ct.includes('json') ? await r.json() : await r.text();
+  if(!r.ok) throw new Error((d && d.detail) || `Erreur ${r.status}`);
+  return d;
+}
+const _STATUT_TX = {en_cours:'En cours', finalisee:'Finalisée', annulee:'Annulée', suspendue:'Suspendue'};
+const _ROLE_TX = {acheteur:'Acheteur', vendeur:'Vendeur', agence:'Agence', notaire:'Notaire', geometre:'Expert-géomètre',
+                  expert:'Expert immobilier', banque:'Banque', observateur:'Observateur', plateforme:'REZI'};
+const _STATUT_ECH = {payee:'Payée', partielle:'Partielle', en_retard:'En retard', a_venir:'À venir', due:'À payer', annulee:'Annulée'};
+function _dateFr(d){ return d ? new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}) : ''; }
+function _vide(icone, titre, texte){ return `<div class="empty-state"><i class="fas ${icone}"></i><p><b>${titre}</b><br/><span style="font-size:12px">${texte}</span></p></div>`; }
+function _zone(){ return document.getElementById('compte-onglet'); }
+
+async function chargerOngletCompte(onglet){
+  if(!state.token) return;
+  try {
+    if(onglet==='overview') return await compteVueEnsemble();
+    if(onglet==='historique') return await compteSejours();
+    if(onglet==='transactions') return await compteTransactions();
+    if(onglet==='locations') return await compteLocations();
+    if(onglet==='pro') return await compteAgence();
+  } catch(e){
+    const z = _zone() || document.getElementById('compte-kpis');
+    if(z) z.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+  }
+}
+
+async function compteVueEnsemble(){
+  const u = state.user;
+  const proprio = u.role==='proprietaire' || u.role==='admin';
+  const [sejours, txs, baux] = await Promise.all([
+    apiCompte('/reservations/mes-reservations').catch(()=>[]),
+    apiCompte('/transactions/').catch(()=>[]),
+    apiCompte('/location/baux').catch(()=>[]),
+  ]);
+  const mesProps = state.residences.filter(r=>r.proprietaire_id===u.id);
+  const aVenir = sejours.filter(s=>['en_attente','confirmee'].includes(s.statut) && s.date_fin >= new Date().toISOString().slice(0,10));
+  const enCours = txs.filter(t=>t.statut==='en_cours');
+  const impayes = baux.reduce((x,b)=>x+Number(b.impaye||0),0);
+  const kpi = (icone,val,lbl,onglet)=>`<div class="dash-kpi" style="cursor:pointer" onclick="switchDashTab('${onglet}')"><div class="k-icon">${icone}</div><div class="k-val">${val}</div><div class="k-lbl">${lbl}</div></div>`;
+  const z = document.getElementById('compte-kpis'); if(!z) return;
+  z.innerHTML = [
+    proprio ? kpi('🏠', mesProps.length, 'Mes résidences', 'residences') : '',
+    proprio ? kpi('📥', dashReservations.filter(r=>r.statut==='en_attente').length, 'Réservations à confirmer', 'reservations') : '',
+    kpi('🧳', aVenir.length, 'Séjours à venir', 'historique'),
+    kpi('🤝', enCours.length, 'Achats / ventes en cours', 'transactions'),
+    kpi('🔑', baux.filter(b=>b.statut==='actif').length, 'Locations actives', 'locations'),
+  ].join('');
+  // À faire : ce qui attend une action de l'utilisateur, tiré des vraies données
+  const taches = [];
+  if(proprio) dashReservations.filter(r=>r.statut==='en_attente').forEach(r=>taches.push(['📥',`Réservation à confirmer : ${r.residence} (${r.debut} → ${r.fin})`,'reservations']));
+  enCours.forEach(t=>taches.push(['🤝',`Dossier ${t.reference} — ${t.progression_pct} % · votre rôle : ${(t.mes_roles||[]).map(r=>_ROLE_TX[r]||r).join(', ')}`,'transactions']));
+  baux.filter(b=>Number(b.impaye||0)>0).forEach(b=>taches.push(['⚠️',`${b.je_gere?'Loyer impayé':'Loyer à régler'} : ${b.bien_titre||b.reference} — ${formatPrice(b.impaye,b.devise)}`,'locations']));
+  const f = document.getElementById('compte-a-faire');
+  if(f) f.innerHTML = `<div class="dash-section"><h3>À faire</h3>${taches.length ? taches.map(([i,t,o])=>`<div class="resa-row" style="cursor:pointer" onclick="switchDashTab('${o}')"><div style="font-size:12px">${i} ${esc(t)}</div><i class="fas fa-chevron-right" style="color:var(--text-muted);font-size:10px"></i></div>`).join('') : '<p style="font-size:12px;color:var(--text-muted)">Rien en attente.</p>'}${impayes>0?'':''}</div>`;
+}
+
+async function compteSejours(){
+  const sejours = await apiCompte('/reservations/mes-reservations');
+  const z = _zone(); if(!z) return;
+  if(!sejours.length){ z.innerHTML = _vide('fa-suitcase','Aucun séjour','Vos réservations apparaîtront ici.'); return; }
+  z.innerHTML = sejours.map(s=>`
+    <div class="resa-row" style="cursor:pointer" onclick="closeModal('modal-profile');openDetail(${Number(s.residence_id)})">
+      <div><div style="font-weight:700;font-size:12px">${esc(s.residence_titre||'Résidence')}</div>
+        <div style="font-size:10px;color:var(--text-muted)">📅 ${_dateFr(s.date_debut)} → ${_dateFr(s.date_fin)} · ${Number(s.nb_personnes)||1} pers.</div></div>
+      <div style="text-align:right"><div style="font-weight:700;font-size:12px;color:var(--accent)">${formatPrice(s.prix_total,s.devise)}</div>
+        <div class="resa-status ${esc(s.statut)}">${esc((s.statut||'').replace('_',' '))}</div></div>
+    </div>`).join('') +
+    `<button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="closeModal('modal-profile');ouvrirModalResa()">Annuler ou évaluer un séjour</button>`;
+}
+
+async function compteTransactions(id){
+  const z = _zone(); if(!z) return;
+  if(id) return compteDossier(id);
+  const txs = await apiCompte('/transactions/');
+  if(!txs.length){ z.innerHTML = _vide('fa-handshake','Aucun dossier','Quand vous achetez ou vendez un bien avec une agence, le dossier (étapes, documents, échanges avec le notaire, le géomètre, la banque…) apparaît ici.'); return; }
+  z.innerHTML = txs.map(t=>`
+    <div class="resa-row" style="cursor:pointer;flex-direction:column;align-items:stretch;gap:6px" onclick="compteDossier(${Number(t.id)})">
+      <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(t.reference)}</b><span class="resa-status">${esc(_STATUT_TX[t.statut]||t.statut)}</span></div>
+      <div style="height:6px;border-radius:3px;background:var(--surface2)"><div style="height:6px;border-radius:3px;background:var(--accent);width:${Math.min(100,Number(t.progression_pct)||0)}%"></div></div>
+      <div style="font-size:10px;color:var(--text-muted)">${Number(t.progression_pct)||0} % · votre rôle : ${esc((t.mes_roles||[]).map(r=>_ROLE_TX[r]||r).join(', '))}</div>
+    </div>`).join('');
+}
+
+async function compteDossier(id){
+  const z = _zone(); if(!z) return;
+  const [d, fil] = await Promise.all([apiCompte(`/transactions/${id}`), apiCompte(`/transactions/${id}/messages`).catch(()=>[])]);
+  const pastille = s => ({validee:'#22c55e', en_cours:'var(--accent)', sautee:'#94a3b8'}[s] || 'var(--border)');
+  z.innerHTML = `
+    <button class="btn btn-outline btn-sm" onclick="compteTransactions()" style="margin-bottom:10px">← Mes dossiers</button>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+      <div><div style="font-size:11px;color:var(--text-muted)">${esc(d.reference)} · ${esc(d.bien?.reference||'')}</div>
+        <div style="font-weight:800;font-size:15px">${esc(d.bien?.titre||'')}</div>
+        ${d.montant!=null?`<div style="color:var(--accent);font-weight:700">${formatPrice(d.montant,d.devise)}</div>`:''}</div>
+      <div style="text-align:right;font-size:11px"><span class="resa-status">${esc(_STATUT_TX[d.statut]||d.statut)}</span><br/>Votre rôle : ${esc(d.mes_roles.map(r=>_ROLE_TX[r]||r).join(', '))}</div>
+    </div>
+    <p style="font-size:10px;color:var(--text-muted);background:rgba(245,166,35,.08);padding:8px;border-radius:8px;margin:10px 0">REZI coordonne le dossier ; chaque étape réglementée est validée par le professionnel responsable (notaire, géomètre, expert, banque).</p>
+    <div class="dash-section"><h3>Étapes — ${Number(d.progression_pct)||0} %</h3>
+      ${d.etapes.map(e=>`<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)">
+        <span style="width:10px;height:10px;border-radius:50%;margin-top:4px;flex-shrink:0;background:${pastille(e.statut)}"></span>
+        <div style="flex:1;font-size:12px"><div style="${e.statut==='en_cours'?'font-weight:700':''}">${esc(e.libelle)}</div>
+          <div style="font-size:10px;color:var(--text-muted)">Validée par : ${esc(_ROLE_TX[e.validateur]||e.validateur)}${e.facultative?' · facultative':''}${e.documents_requis.length?' · documents : '+esc(e.documents_requis.join(', ')):''}</div>
+          ${e.commentaire?`<div style="font-size:10px;font-style:italic">« ${esc(e.commentaire)} » · ${_dateFr(e.validee_le)}</div>`:''}
+          ${e.je_peux_valider?`<button class="btn btn-primary btn-sm" style="margin-top:6px;font-size:10px" onclick="compteValiderEtape(${Number(d.id)},'${esc(e.code)}')">Valider cette étape</button>`:''}
+        </div></div>`).join('')}
+    </div>
+    <div class="dash-section"><h3>Participants</h3>${d.participants.map(p=>`<div style="font-size:12px;display:flex;justify-content:space-between;padding:3px 0"><span>${esc(p.nom)}</span><span style="color:var(--text-muted)">${esc(_ROLE_TX[p.role]||p.role)}</span></div>`).join('')}</div>
+    <div class="dash-section"><h3>Documents</h3>${d.documents.length?d.documents.map(x=>`<div style="font-size:12px;padding:3px 0"><a href="#" onclick="event.preventDefault();compteTelecharger('/transactions/${Number(d.id)}/documents/${Number(x.id)}/fichier','${esc(x.nom)}')">📄 ${esc(x.nom)}</a> <span style="font-size:10px;color:var(--text-muted)">(${esc(x.type)})</span></div>`).join(''):'<p style="font-size:12px;color:var(--text-muted)">Aucun document visible pour votre rôle.</p>'}</div>
+    <div class="dash-section"><h3>Discussion du dossier</h3>
+      <div style="max-height:220px;overflow:auto;font-size:12px">${fil.map(m=>m.systeme?`<div style="font-size:10px;font-style:italic;color:var(--text-muted);padding:2px 0">${esc(m.contenu)}</div>`:`<div style="padding:3px 0"><b>${esc(m.auteur)} :</b> ${esc(m.contenu)}</div>`).join('')||'<p style="color:var(--text-muted)">Aucun message.</p>'}</div>
+      <form onsubmit="event.preventDefault();compteEnvoyerMessage(${Number(d.id)},this)" style="display:flex;gap:6px;margin-top:8px">
+        <input name="contenu" class="form-input" placeholder="Écrire aux participants…" maxlength="5000" required style="flex:1"/>
+        <button class="btn btn-primary btn-sm" type="submit">Envoyer</button></form>
+    </div>`;
+}
+async function compteValiderEtape(id, code){
+  const commentaire = prompt('Commentaire (facultatif) — laisser vide si aucun :');
+  if(commentaire===null) return;   // Annuler : rien n'est validé
+  try { await apiCompte(`/transactions/${id}/etapes/${encodeURIComponent(code)}/valider`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({commentaire: commentaire.trim()||null, sauter:false})});
+        showToast('success','Étape validée'); compteDossier(id); }
+  catch(e){ showToast('error', e.message); }
+}
+async function compteEnvoyerMessage(id, form){
+  const contenu = form.contenu.value.trim(); if(!contenu) return;
+  form.querySelector('button').disabled = true;
+  try { await apiCompte(`/transactions/${id}/messages`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({contenu})}); compteDossier(id); }
+  catch(e){ showToast('error', e.message); form.querySelector('button').disabled = false; }
+}
+async function compteTelecharger(chemin, nom){
+  try {
+    const r = await fetch(`${API}${chemin}`, {headers:{'Authorization':`Bearer ${state.token}`}});
+    if(!r.ok) throw new Error('Téléchargement refusé');
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a'); a.href = url; a.download = nom; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 30000);
+  } catch(e){ showToast('error', e.message); }
+}
+
+async function compteLocations(id){
+  const z = _zone(); if(!z) return;
+  if(id) return compteBail(id);
+  const baux = await apiCompte('/location/baux');
+  if(!baux.length){ z.innerHTML = _vide('fa-key','Aucune location','Vos baux (comme locataire ou comme bailleur) apparaîtront ici, avec les loyers et les quittances.'); return; }
+  z.innerHTML = baux.map(b=>`
+    <div class="resa-row" style="cursor:pointer" onclick="compteBail(${Number(b.id)})">
+      <div><div style="font-weight:700;font-size:12px">${esc(b.bien_titre||b.reference||'Bail')}</div>
+        <div style="font-size:10px;color:var(--text-muted)">${b.je_gere?'Locataire : '+esc(b.locataire_nom):'Bailleur : '+esc(b.bailleur_nom)} · depuis le ${_dateFr(b.date_debut)}</div></div>
+      <div style="text-align:right"><div style="font-weight:700;font-size:12px;color:var(--accent)">${formatPrice(Number(b.loyer_mensuel)+Number(b.charges_mensuelles||0),b.devise)}/mois</div>
+        ${Number(b.impaye)>0?`<div style="font-size:10px;color:var(--danger)">${b.je_gere?'Impayé':'À régler'} : ${formatPrice(b.impaye,b.devise)}</div>`:'<div style="font-size:10px;color:#22c55e">À jour</div>'}</div>
+    </div>`).join('');
+}
+async function compteBail(id){
+  const z = _zone(); if(!z) return;
+  const b = await apiCompte(`/location/baux/${id}`);
+  z.innerHTML = `
+    <button class="btn btn-outline btn-sm" onclick="compteLocations()" style="margin-bottom:10px">← Mes locations</button>
+    <div style="font-weight:800;font-size:15px">${esc(b.bien?.titre||b.reference||'')}</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px">${esc([b.bien?.adresse,b.bien?.ville].filter(Boolean).join(', '))} · Bailleur : ${esc(b.bailleur_nom)} · Locataire : ${esc(b.locataire_nom)}</div>
+    <div class="dash-grid" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="dash-kpi"><div class="k-val" style="font-size:14px">${formatPrice(b.loyer_mensuel,b.devise)}</div><div class="k-lbl">Loyer</div></div>
+      <div class="dash-kpi"><div class="k-val" style="font-size:14px">${formatPrice(b.soldes?.impaye||0,b.devise)}</div><div class="k-lbl">Reste à payer</div></div>
+      <div class="dash-kpi"><div class="k-val" style="font-size:14px">${Number(b.soldes?.echeances_en_retard||0)}</div><div class="k-lbl">Échéance(s) en retard</div></div>
+    </div>
+    <div class="dash-section"><h3>Échéances</h3>${(b.echeances||[]).slice().reverse().map(e=>`
+      <div class="resa-row"><div style="font-size:12px"><b>${new Date(e.periode).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b>
+        <div style="font-size:10px;color:var(--text-muted)">à payer avant le ${_dateFr(e.date_limite)} · payé ${formatPrice(e.montant_paye,b.devise)} / ${formatPrice(e.montant_du,b.devise)}</div></div>
+        <div style="text-align:right;font-size:11px"><span class="resa-status ${e.statut==='payee'?'confirmee':e.statut==='en_retard'?'annulee':'en_attente'}">${esc(_STATUT_ECH[e.statut]||e.statut)}</span>
+        ${e.quittance_numero?`<br/><a href="#" style="font-size:10px" onclick="event.preventDefault();compteQuittance(${Number(e.id)})">🧾 Quittance</a>`:''}</div></div>`).join('')||'<p style="font-size:12px;color:var(--text-muted)">Aucune échéance.</p>'}</div>
+    ${b.je_gere?`<p style="font-size:11px;color:var(--text-muted)">Encaissements, relances et résiliation : <a href="/pro/locations/${Number(b.id)}">ouvrir dans l'espace agence</a>.</p>`:''}`;
+}
+async function compteQuittance(echeanceId){
+  try {
+    const html = await apiCompte(`/location/echeances/${echeanceId}/quittance`);
+    const url = URL.createObjectURL(new Blob([html], {type:'text/html'}));
+    window.open(url, '_blank'); setTimeout(()=>URL.revokeObjectURL(url), 60000);
+  } catch(e){ showToast('error', e.message); }
+}
+
+async function compteAgence(){
+  const z = _zone(); if(!z) return;
+  const orgs = await apiCompte('/organisations/').catch(()=>[]);
+  const lien = (href, icone, titre, texte)=>`<a href="${href}" class="resa-row" style="text-decoration:none;color:inherit"><div><div style="font-weight:700;font-size:12px">${icone} ${titre}</div><div style="font-size:10px;color:var(--text-muted)">${texte}</div></div><i class="fas fa-arrow-up-right-from-square" style="font-size:10px;color:var(--text-muted)"></i></a>`;
+  if(!orgs.length){
+    z.innerHTML = `<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Vous êtes une agence immobilière, un promoteur ou un gestionnaire ? L'espace agence regroupe vos biens à vendre et à louer, vos prospects, vos dossiers de vente et vos loyers.</p>`
+      + lien('/pro/', '🏢', 'Créer mon agence', 'Gratuit — vos données restent les vôtres');
+    return;
+  }
+  z.innerHTML = orgs.map(o=>`<div style="font-size:11px;color:var(--text-muted);margin:8px 0 4px">${esc(o.nom)} · ${esc(o.mon_role||'')}</div>`).join('')
+    + lien('/pro/', '📊', 'Tableau de bord', 'Indicateurs, prospects, visites, ventes')
+    + lien('/pro/biens', '🏘️', 'Biens et mandats', 'Vente, location, photos, visite 360°, plans, 3D')
+    + lien('/pro/crm', '👥', 'Clients et prospects', 'Demandes reçues du site, relances, rendez-vous')
+    + lien('/pro/transactions', '🤝', 'Ventes en cours', 'Offres, dossier notaire / géomètre / banque')
+    + lien('/pro/locations', '🔑', 'Gestion locative', 'Baux, loyers, quittances, impayés')
+    + lien('/pro/carte', '🗺️', 'Carte', 'Biens et zones')
+    + lien('/pro/patrimoine', '🏗️', 'Patrimoine', 'Bâtiments, étages, équipements, interventions');
+}
+
+async function basculerDisponibilite(id, bouton){
+  const r = state.residences.find(x=>x.id===id); if(!r) return;
+  bouton.disabled = true;
+  try {
+    const f = new FormData(); f.append('disponible', r.disponible ? 'false' : 'true');
+    const maj = await apiCompte(`/residences/${id}`, {method:'PUT', body:f});
+    r.disponible = !!maj.disponible;   // état enregistré par le serveur
+    renderAll(); renderDashboard();
+    showToast('success', r.disponible ? 'Résidence visible sur la carte' : 'Résidence masquée');
+  } catch(e){ showToast('error', e.message); bouton.disabled = false; }
+}
 
 const HISTORIQUE_DEMO= MODE_DEMO ? [
   {id:1,residence:'Villa Prestige Cocody',residence_id:1,photo:'https://images.unsplash.com/photo-1613977257363-707ba9348227?w=100',debut:'22/03/2026',fin:'25/03/2026',nb_nuits:3,total:255000,statut:'confirmee',paiement:'Orange Money',ref:'RZI-20260322-A1B2',date_commande:'21/03/2026',note:0,avis:''},
