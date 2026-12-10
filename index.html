@@ -3805,6 +3805,7 @@ function ouvrirDetailBien(r){
       ${chip('fa-tree',b.surface_terrain_m2!=null?b.surface_terrain_m2+' m² terrain':null)}
     </div>
     ${b.description?`<p style="font-size:13px;line-height:1.6;color:var(--text);white-space:pre-line">${esc(b.description)}</p>`:''}
+    <div id="environnement-b${b.id}"></div>
     <div class="bien-actions">
       ${a360||b.luxe?`<a class="btn btn-primary" href="/pro/luxe/${b.id}" style="text-decoration:none"><i class="fas fa-vr-cardboard"></i> Visite 360° / 3D</a>`:''}
       <button class="btn btn-outline" onclick="closeModal('modal-bien');afficherItineraire(${r.id})"><i class="fas fa-route"></i> Itinéraire</button>
@@ -3834,6 +3835,26 @@ function ouvrirDetailBien(r){
   openModal('modal-bien');
   const visites=(b.medias||[]).filter(m=>m.type==='visite_360'&&m.url.startsWith('/uploads/'));
   if(visites.length)afficherVisite('immersion-b'+b.id, visites, visites[0].id);
+  chargerEnvironnement(b.id);
+}
+
+// « Autour du bien » : zones à risque et points d'intérêt proches (couches importées avec leur source)
+const _CAT_POI = {ecole:'🏫 École', sante:'🏥 Santé', commerce:'🛒 Commerce', marche:'🧺 Marché', transport:'🚌 Transport', lieu_culte:'🕌 Lieu de culte', banque:'🏦 Banque', loisirs:'🌳 Loisirs', administration:'🏛️ Administration', securite:'🚓 Sécurité', autre:'📍 Autre'};
+async function chargerEnvironnement(bienId){
+  const z = document.getElementById('environnement-b'+bienId); if(!z) return;
+  try {
+    const r = await fetch(`${API}/sig/biens/${bienId}/environnement?rayon_m=1500`, {headers: state.token?{'Authorization':`Bearer ${state.token}`}:{} , signal: AbortSignal.timeout(8000)});
+    if(!r.ok) return;
+    const e = await r.json();
+    const cats = Object.entries(e.plus_proches||{});
+    if(!cats.length && !(e.zones||[]).length) return;   // aucune couche importée autour : rien à afficher
+    const dist = m => m < 1000 ? `${m} m` : `${(m/1000).toFixed(1)} km`;
+    z.innerHTML = `<div class="dash-section" style="margin:12px 0"><h3>Autour du bien <span style="font-weight:400;font-size:10px;color:var(--text-muted)">(rayon 1,5 km)</span></h3>
+      ${(e.alertes||[]).length?`<div class="alert alert-error" style="font-size:12px">⚠️ Le bien est situé dans : ${[...new Set(e.alertes)].map(esc).join(', ')}</div>`:''}
+      ${cats.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">${cats.map(([c,p])=>`<div style="background:var(--surface2);border-radius:8px;padding:6px 8px;font-size:11px"><div style="font-weight:700">${esc(_CAT_POI[c]||c)}</div><div>${esc(p.nom||'')} · <b>${dist(p.distance_m)}</b></div><div style="font-size:10px;color:var(--text-muted)">${(e.points_interet[c]||[]).length} à proximité</div></div>`).join('')}</div>`:''}
+      ${(e.zones||[]).filter(x=>!(e.alertes||[]).includes(x.nom)).length?`<div style="font-size:11px;margin-top:6px">Zones : ${e.zones.filter(x=>!(e.alertes||[]).includes(x.nom)).map(x=>esc(x.nom)).join(', ')}</div>`:''}
+      <div style="font-size:9px;color:var(--text-muted);margin-top:6px">Sources : ${[...new Set((e.zones||[]).map(x=>x.source).filter(Boolean))].map(esc).join(', ')||'couches importées'}. ${esc(e.avertissement||'')}</div></div>`;
+  } catch(err){ /* pas de données d'environnement : la fiche reste complète */ }
 }
 
 async function faireOffre(bienId, form){
@@ -10661,7 +10682,17 @@ let _carteAgence = null;
 
 async function agenceCarte(a){
   a.innerHTML = `<div id="carte-agence" style="height:min(60vh,480px);border-radius:12px;overflow:hidden"></div>
-    <p style="font-size:10px;color:var(--text-muted);margin-top:4px">Tous les biens de l'agence ayant des coordonnées GPS (brouillons compris, en gris), ses bâtiments (🏢) et les zones importées (inondables, non aedificandi…).</p>`;
+    <p style="font-size:10px;color:var(--text-muted);margin-top:4px">Tous les biens de l'agence ayant des coordonnées GPS (brouillons compris, en gris), ses bâtiments (🏢) et les zones importées (inondables, non aedificandi…).</p>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Importer une couche (GeoJSON ou KML)</summary>
+      <form onsubmit="event.preventDefault();agenceImporterCouche(this)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin-top:8px">
+        <select name="couche" class="form-input" onchange="agenceTypesCouche(this.form)">
+          <option value="poi">Points d'intérêt (écoles, santé, commerces…)</option><option value="zones">Zones (inondables, non aedificandi, quartiers…)</option><option value="parcelles">Parcelles</option></select>
+        <select name="type" class="form-input">${_optionsCouche('poi')}</select>
+        <input name="source" class="form-input" placeholder="Source des données (obligatoire, ex. OpenStreetMap, mairie…)" required minlength="3" maxlength="300"/>
+        <input name="champ_nom" class="form-input" value="name" title="Propriété qui contient le nom de chaque objet"/>
+        <input name="fichier" type="file" class="form-input" accept=".geojson,.json,.kml" required/>
+        <button class="btn btn-primary btn-sm" type="submit">Importer</button></form>
+      <p style="font-size:10px;color:var(--text-muted)">Coordonnées en WGS84. Les points d'intérêt alimentent « Autour du bien » sur les fiches ; les zones inondables / non aedificandi y déclenchent une alerte.</p></details>`;
   const [biens, bats, zones] = await Promise.all([apiCompte('/biens/?mes_biens=true&limit=200'), apiCompte(`/biens/structure/batiments?organisation_id=${_orgId}`).catch(()=>[]),
     fetch(`${API}/sig/export?couche=zones`).then(r=>r.ok?r.json():null).catch(()=>null)]);
   if(_carteAgence){ try{ _carteAgence.remove(); }catch(e){} }
@@ -10688,6 +10719,21 @@ async function agenceCarte(a){
   });
   if(points.length) m.fitBounds(points, {padding:[30,30], maxZoom:15});
   setTimeout(()=>m.invalidateSize(), 200);
+}
+
+const _TYPES_ZONE = {quartier:'Quartier', commune:'Commune', zone_inondable:'Zone inondable', zone_lotie:'Zone lotie', zone_non_aedificandi:'Zone non aedificandi', zone_commerciale:'Zone commerciale', perimetre_projet:'Périmètre de projet', autre:'Autre'};
+function _optionsCouche(c){
+  if(c==='parcelles') return '<option value="">—</option>';
+  const l = c==='poi' ? _CAT_POI : _TYPES_ZONE;
+  return `<option value="">${c==='poi'?'Catégorie lue dans le fichier (« categorie »)':'Type lu dans le fichier (« type »)'}</option>` + Object.entries(l).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+}
+function agenceTypesCouche(f){ f.type.innerHTML = _optionsCouche(f.couche.value); }
+async function agenceImporterCouche(f){
+  const c = new FormData(); c.append('couche', f.couche.value); c.append('source', f.source.value.trim()); c.append('organisation_id', _orgId);
+  if(f.type.value.trim()) c.append('type_ou_categorie', f.type.value.trim()); c.append('champ_nom', f.champ_nom.value.trim()||'name'); c.append('fichier', f.fichier.files[0]);
+  f.querySelector('button').disabled = true;
+  try { const r = await apiCompte('/sig/import', {method:'POST', body:c}); const rej = (r.rejetees||[]).length; showToast(rej?'error':'success', `Import : ${r.crees} objet(s) créé(s)${rej?`, ${rej} rejeté(s)`:''}`); compteAgence(); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
 }
 
 async function agenceMembres(a){

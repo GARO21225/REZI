@@ -66,6 +66,22 @@ def test_couches_d_organisation_privees(client, carte):
     assert client.get("/api/sig/export?couche=parcelles").status_code == 401
 
 
+
+def test_couches_de_l_agence_visibles_sur_ses_biens_seulement(client, carte):
+    """Une couche privée de l'agence décrit ses annonces : visible sur SES biens (même sans compte), nulle part ailleurs."""
+    admin, agent, org, bien = carte
+    assert _importer(client, agent, "poi", "ecoles.kml", KML, organisation_id=str(org), type_ou_categorie="ecole").json()["crees"] == 2
+    env = client.get(f"/api/sig/biens/{bien}/environnement?rayon_m=1000").json()          # visiteur sans compte
+    assert env["plus_proches"]["ecole"]["nom"] == "Ecole test A"
+    assert client.get("/api/sig/export?couche=poi").json()["features"] == []               # export public : rien
+    _, autre = creer_utilisateur(email="autre@y.ci")
+    org2 = client.post("/api/organisations/", headers=autre, json={"nom": "Autre agence"}).json()["id"]
+    b2 = client.post("/api/biens/", headers=autre, json={"titre": "Voisin", "type_bien": "maison", "mode": "vente", "prix_vente": "1",
+                                                         "latitude": 5.3705, "longitude": -3.9605, "organisation_id": org2}).json()["id"]
+    client.post(f"/api/biens/{b2}/statut", headers=autre, json={"statut": "disponible"})
+    assert client.get(f"/api/sig/biens/{b2}/environnement?rayon_m=1000").json()["points_interet"] == {}   # bien d'une autre agence
+
+
 def test_import_parcelles_et_securite(client, carte):
     admin, agent, org, bien = carte
     parcelles = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"reference_cadastrale": "LOT 12 ILOT 3"},

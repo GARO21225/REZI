@@ -12,13 +12,13 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 
 | # | Point du cahier des charges | Où dans l'application | Statut | Reste à faire |
 |---|---|---|---|---|
-| 1 | Commercialisation | Site : Séjourner / Louer / Acheter sur la carte, fiche du bien, demande de visite ; Agence → Biens (statut, médias, vitrine Luxury) | FONCTIONNEL | **Faire une offre depuis la fiche** : l'API existe, le bouton manque côté acheteur |
+| 1 | Commercialisation | Site : Séjourner / Louer / Acheter sur la carte, fiche du bien, demande de visite, **offre d'achat** ; Agence → Biens (statut, médias, vitrine Luxury) | FONCTIONNEL | — |
 | 2 | Location et gestion locative | Agence → Loyers (baux, paiements, quittances, impayés) ; Compte → Mes locations (locataire) ; rappels automatiques (Celery) | FONCTIONNEL | — |
 | 3 | Propriétaires, clients, agences | Agence → Clients, Membres ; création d'agence ; demande « devenir propriétaire » | FONCTIONNEL | — |
 | 4 | CRM | Agence → Demandes (du site), Clients (fiche + historique), Affaires, Agenda (comptes rendus), Tableau de bord | FONCTIONNEL | Relances : créées par les tâches automatiques, pas encore d'écran de saisie |
 | 5 | Transactions | Agence → Ventes (offres, dossier) ; Compte → Mes achats & ventes | FONCTIONNEL | Modèles de déroulé personnalisés : API seulement |
 | 6 | Collaboration entre intervenants | Dossier : notaire, géomètre, expert, banque invités ; documents par rôle ; validation des étapes par le bon rôle ; discussion ; tâches | FONCTIONNEL | — |
-| 7 | Cartographie / SIG | Carte du site (fond auto-hébergé prêt), carte de l'agence, PostGIS, export GeoJSON/KML | PARTIEL | **Analyse de l'environnement d'un bien** (API prête, non affichée) ; import GeoJSON/KML (API seulement) ; fond de carte : `scripts/fond-de-carte.sh` à lancer sur le serveur |
+| 7 | Cartographie / SIG | Carte du site (fond auto-hébergé prêt), carte de l'agence, PostGIS ; fiche du bien : « Autour du bien » (zones à risque, écoles, santé… avec distance et source) ; Agence → Carte : import GeoJSON / KML | FONCTIONNEL | Données à importer (aucune inventée) ; fond de carte : `scripts/fond-de-carte.sh` à lancer sur le serveur |
 | 8 | Visualisation 3D | Maquette GLB du bien (vitrine Luxury) et du bâtiment (Agence → Patrimoine) | FONCTIONNEL | Maquettes à fournir (relevé, architecte) : aucune générée artificiellement |
 | 9 | Visites 360° | Fiche du bien / de la résidence : plusieurs pièces, passages ; ajout par le propriétaire ou l'agence | FONCTIONNEL (web) | Application mobile Flutter : pas encore de 360° |
 | 10 | Digital Twin | Agence → Patrimoine : bâtiment, niveaux, lots, équipements, interventions, coûts, maquette 3D | FONCTIONNEL | Plans par niveau : API seulement |
@@ -48,8 +48,7 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 
 ## Prochaines étapes, dans l'ordre
 
-1. Bouton **« Faire une offre »** sur la fiche d'un bien à vendre (acheteur) + suivi de ses offres dans « Mes achats & ventes ».
-2. **Environnement du bien** sur la fiche (écoles, santé, commerces, transports à proximité — données importées, avec leur source).
-3. **Expérience tablette** : panneaux carte + fiche côte à côte, mode présentation client, inspections.
-4. Application mobile : 360° et offres.
-5. Messagerie : conversations de groupe et recherche dans le site.
+1. ~~Faire une offre~~ et ~~Autour du bien~~ : faits (10/12/2026).
+2. **Expérience tablette** : panneaux carte + fiche côte à côte, mode présentation client, inspections.
+3. Application mobile : 360° et offres.
+4. Messagerie : conversations de groupe et recherche dans le site.
