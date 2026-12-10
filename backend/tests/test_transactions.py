@@ -169,3 +169,19 @@ def test_cloture_marque_le_bien_vendu(client, acteurs):
     tdb = client.get(f"/api/crm/{org}/tableau-de-bord", headers=h["agent"]).json()
     assert tdb["transactions_finalisees"] == 1 and tdb["transactions_en_cours"] == 0
     assert client.post(f"/api/transactions/{tx}/annuler", headers=h["acheteur"], json={"motif": "trop tard"}).status_code == 400
+
+
+def test_document_reserve_jamais_nomme_dans_le_fil_commun(client, acteurs):
+    """Le fil du dossier est lu par tous : le nom d'un document réservé à certains rôles n'y apparaît pas."""
+    h, org, bien_id = acteurs
+    tx = client.post("/api/transactions/", headers=h["agent"], json={"bien_id": bien_id, "acheteur_email": "acheteur@x.ci",
+                                                                      "montant": "95000000"}).json()["id"]
+    client.post(f"/api/transactions/{tx}/participants", headers=h["agent"], json={"email": "notaire@x.ci", "role": "notaire"})
+    client.post(f"/api/transactions/{tx}/documents", headers=h["agent"], data={"type": "titre_foncier", "nom": "TF secret 4321", "roles_autorises": "notaire"},
+                files={"fichier": ("d.pdf", PDF, "application/pdf")})
+    client.post(f"/api/transactions/{tx}/documents", headers=h["agent"], data={"type": "autre", "nom": "Plan public"},
+                files={"fichier": ("d.pdf", PDF, "application/pdf")})
+    fil = " ".join(m["contenu"] for m in client.get(f"/api/transactions/{tx}/messages", headers=h["acheteur"]).json())
+    assert "TF secret 4321" not in fil and "Document réservé déposé (visible : agence, notaire)" in fil
+    assert "Document déposé : Plan public" in fil
+    assert [d["nom"] for d in client.get(f"/api/transactions/{tx}", headers=h["acheteur"]).json()["documents"]] == ["Plan public"]
