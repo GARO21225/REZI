@@ -9923,23 +9923,199 @@ async function compteQuittance(echeanceId){
   } catch(e){ showToast('error', e.message); }
 }
 
+// ══ ESPACE AGENCE (dans le site) : agence, tableau de bord, demandes, clients, affaires, agenda ══
+// Mêmes routes que l'ancien espace /pro/ ; transféré ici pour une seule application REZI.
+let _orgs = [], _orgId = Number(localStorage.getItem('rezi_org')) || null, _sousOnglet = 'tdb';
+const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['agenda','📅 Agenda'],['autres','🧰 Biens, ventes, loyers…']];
+const _STATUT_LEAD = {nouveau:'Nouvelle', contacte:'Contacté', qualifie:'Qualifié', converti:'Convertie', perdu:'Perdue'};
+const _ETAPES_OPP = [['decouverte','Découverte'],['visite','Visite'],['offre','Offre'],['negociation','Négociation'],['accord','Accord'],['gagnee','Gagnée'],['perdue','Perdue']];
+const _cleEnvoi = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+const _nomClient = c => c ? (c.raison_sociale || [c.prenom, c.nom].filter(Boolean).join(' ') || c.email || c.telephone || 'Client') : '—';
+async function _envoyerJson(chemin, corps, methode='POST', cle){
+  return apiCompte(chemin, {method: methode, headers: {'Content-Type':'application/json', ...(cle?{'Idempotency-Key':cle}:{})}, body: JSON.stringify(corps)});
+}
+
 async function compteAgence(){
   const z = _zone(); if(!z) return;
-  const orgs = await apiCompte('/organisations/').catch(()=>[]);
+  _orgs = await apiCompte('/organisations/').catch(()=>[]);
+  if(!_orgs.length) return agenceCreer(z);
+  if(!_orgs.find(o=>o.id===_orgId)) _orgId = _orgs[0].id;
+  localStorage.setItem('rezi_org', _orgId);
+  const org = _orgs.find(o=>o.id===_orgId);
+  z.innerHTML = `
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      ${_orgs.length>1?`<select class="form-input" style="max-width:260px" onchange="_orgId=Number(this.value);compteAgence()">${_orgs.map(o=>`<option value="${o.id}" ${o.id===_orgId?'selected':''}>${esc(o.nom)}</option>`).join('')}</select>`:`<b style="font-size:14px">${esc(org.nom)}</b>`}
+      <span style="font-size:11px;color:var(--text-muted)">${esc(org.type||'')} · votre rôle : ${esc(org.mon_role||'')}</span>
+    </div>
+    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px">${_SOUS_ONGLETS.map(([id,l])=>`<button class="btn btn-sm ${_sousOnglet===id?'btn-primary':'btn-outline'}" style="white-space:nowrap;font-size:11px" onclick="_sousOnglet='${id}';compteAgence()">${l}</button>`).join('')}</div>
+    <div id="agence-zone"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i></div></div>`;
+  const a = document.getElementById('agence-zone');
+  try {
+    if(_sousOnglet==='tdb') await agenceTdb(a);
+    else if(_sousOnglet==='demandes') await agenceDemandes(a);
+    else if(_sousOnglet==='clients') await agenceClients(a);
+    else if(_sousOnglet==='affaires') await agenceAffaires(a);
+    else if(_sousOnglet==='agenda') await agenceAgenda(a);
+    else agenceAutres(a);
+  } catch(e){ a.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`; }
+}
+
+function agenceCreer(z){
+  const cle = _cleEnvoi();   // même clé si on clique deux fois : une seule agence créée
+  z.innerHTML = `<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Vous êtes une agence immobilière, un promoteur, un syndic ou un gestionnaire ? Créez votre espace : vos biens à vendre et à louer, les demandes reçues du site, vos clients, vos ventes et vos loyers. Vous pourrez y inviter vos agents.</p>
+    <form onsubmit="event.preventDefault();agenceCreerEnvoyer(this,'${cle}')" style="display:grid;gap:8px;max-width:380px">
+      <input name="nom" class="form-input" placeholder="Nom de l'agence" minlength="2" maxlength="200" required/>
+      <select name="type" class="form-input">${['agence','promoteur','syndic','gestionnaire','independant','notaire','geometre','expert','banque'].map(t=>`<option>${t}</option>`).join('')}</select>
+      <button class="btn btn-primary" type="submit">Créer mon espace</button></form>`;
+}
+async function agenceCreerEnvoyer(f, cle){
+  f.querySelector('button').disabled = true;
+  try { const o = await _envoyerJson('/organisations/', {nom: f.nom.value.trim(), type: f.type.value}, 'POST', cle); _orgId = o.id; _sousOnglet='tdb'; showToast('success','Espace créé'); compteAgence(); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+
+async function agenceTdb(a){
+  const d = await apiCompte(`/crm/${_orgId}/tableau-de-bord`);
+  const k = (v,l,o)=>`<div class="dash-kpi" ${o?`style="cursor:pointer" onclick="_sousOnglet='${o}';compteAgence()"`:''}><div class="k-val">${v}</div><div class="k-lbl">${l}</div></div>`;
+  a.innerHTML = `<div class="dash-grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">
+      ${k(d.prospects,'Prospects actifs','demandes')}${k(d.prospects_qualifies,'Prospects qualifiés','demandes')}
+      ${k(d.visites_programmees,'Visites programmées','agenda')}${k(d.visites_realisees,'Visites réalisées','agenda')}
+      ${k(d.offres_en_cours,'Offres en cours','affaires')}${k(d.transactions_en_cours,'Ventes en cours')}
+      ${k(d.transactions_finalisees,'Ventes finalisées')}${k(d.taux_conversion_pct==null?'—':d.taux_conversion_pct+' %','Taux de conversion')}</div>
+    <div class="dash-section"><h3>Chiffre d'affaires</h3><div style="font-size:20px;font-weight:800">${formatPrice(d.chiffre_affaires_commissions)}</div>
+      <div style="font-size:11px;color:var(--text-muted)">commissions · volume d'affaires ${formatPrice(d.volume_affaires)}</div>
+      ${d.relances_en_retard>0?`<div class="alert alert-error" style="margin-top:8px">${d.relances_en_retard} relance(s) en retard</div>`:''}</div>
+    <div class="dash-section"><h3>Performance des agents</h3>${d.agents.length?`<div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;color:var(--text-muted);font-size:10px"><th>Agent</th><th>Prospects</th><th>Visites</th><th>Affaires</th><th style="text-align:right">Commissions</th></tr>${d.agents.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px 0">${esc(x.nom)}</td><td>${x.leads}</td><td>${x.visites_realisees}</td><td>${x.affaires_gagnees}</td><td style="text-align:right">${formatPrice(x.commissions)}</td></tr>`).join('')}</table></div>`:'<p style="font-size:12px;color:var(--text-muted)">Aucune activité enregistrée.</p>'}</div>`;
+}
+
+async function agenceDemandes(a){
+  const [leads, clients, biens] = await Promise.all([apiCompte(`/crm/${_orgId}/leads`), apiCompte(`/crm/${_orgId}/clients`), apiCompte(`/biens/?organisation_id=${_orgId}&mes_biens=true&limit=200`).catch(()=>[])]);
+  const cl = Object.fromEntries(clients.map(c=>[c.id,c])), bi = Object.fromEntries(biens.map(b=>[b.id,b]));
+  const ouverts = leads.filter(l=>!['converti','perdu'].includes(l.statut));
+  if(!leads.length){ a.innerHTML = _vide('fa-inbox','Aucune demande','Les demandes de visite et de contact envoyées depuis les fiches de vos biens arrivent ici.'); return; }
+  const ligne = l => { const c = cl[l.client_id], b = bi[l.bien_id];
+    return `<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12px">${esc(_nomClient(c))}</b><span class="resa-status ${l.statut==='perdu'?'annulee':l.statut==='converti'?'confirmee':'en_attente'}">${esc(_STATUT_LEAD[l.statut]||l.statut)}</span></div>
+      <div style="font-size:11px;color:var(--text-muted)">${b?`🏠 ${esc(b.reference)} — ${esc(b.titre)} · `:''}${esc(c?.telephone||'')} ${esc(c?.email||'')} · ${_dateFr(l.created_at)}${l.source?` · ${esc(l.source)}`:''}</div>
+      ${l.besoin?.visite?`<div style="font-size:11px">📅 Souhaite visiter${l.besoin.date_souhaitee?` le ${_dateFr(l.besoin.date_souhaitee)}`:''}</div>`:''}
+      ${l.message?`<div style="font-size:11px;font-style:italic">« ${esc(l.message)} »</div>`:''}
+      ${['converti','perdu'].includes(l.statut)?'':`<div style="display:flex;gap:5px;flex-wrap:wrap">
+        ${c?.telephone?`<a class="btn btn-outline btn-sm" style="font-size:10px" href="tel:${esc(c.telephone)}">📞 Appeler</a><a class="btn btn-outline btn-sm" style="font-size:10px" target="_blank" rel="noopener" href="https://wa.me/${esc(String(c.telephone).replace(/\D/g,''))}">WhatsApp</a>`:''}
+        ${l.statut==='nouveau'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceLeadStatut(${l.id},'contacte')">Contacté</button>`:''}
+        ${l.statut!=='qualifie'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceLeadStatut(${l.id},'qualifie')">Qualifié</button>`:''}
+        ${l.besoin?.visite&&l.bien_id?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceRdv(${l.client_id},${l.bien_id})">Planifier la visite</button>`:''}
+        <button class="btn btn-primary btn-sm" style="font-size:10px" onclick="agenceConvertir(${l.id},'${esc(b?b.titre:'Affaire '+_nomClient(c))}','${b&&b.mode&&b.mode.startsWith('location')?'location':'vente'}',${b?Number((b.mode||'').startsWith('location')?(b.loyer_mensuel||b.prix_nuit):b.prix_vente)||0:0})">Ouvrir une affaire</button>
+        <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceLeadStatut(${l.id},'perdu')">Perdue</button></div>`}
+    </div>`; };
+  a.innerHTML = `<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">${ouverts.length} demande(s) à traiter</div>` + leads.map(ligne).join('');
+}
+async function agenceLeadStatut(id, statut){
+  const corps = {statut};
+  if(statut==='perdu'){ const m = prompt('Motif (ex. budget, déjà trouvé, injoignable) :'); if(!m) return; corps.motif_perte = m.trim(); }
+  try { await _envoyerJson(`/crm/${_orgId}/leads/${id}/statut`, corps); compteAgence(); } catch(e){ showToast('error', e.message); }
+}
+async function agenceConvertir(id, titre, type, prix){
+  const t = prompt("Intitulé de l'affaire :", titre); if(!t) return;
+  try { await _envoyerJson(`/crm/${_orgId}/leads/${id}/convertir`, {titre: t.trim(), type_operation: type, montant_estime: prix || null});
+        showToast('success','Affaire ouverte'); _sousOnglet='affaires'; compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function agenceRdv(clientId, bienId){
+  const quand = prompt('Date et heure de la visite (AAAA-MM-JJ HH:MM) :', new Date(Date.now()+86400000).toISOString().slice(0,10)+' 10:00');
+  if(!quand) return;
+  const d = new Date(quand.replace(' ','T'));
+  if(isNaN(d)) return showToast('error','Date invalide');
+  const lieu = prompt('Lieu de rendez-vous (facultatif) :') || null;
+  try { await _envoyerJson(`/crm/${_orgId}/rendez-vous`, {client_id: clientId, bien_id: bienId, type:'visite', debut: d.toISOString(), lieu});
+        showToast('success','Visite planifiée'); _sousOnglet='agenda'; compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+
+async function agenceClients(a, q=''){
+  const clients = await apiCompte(`/crm/${_orgId}/clients${q?`?q=${encodeURIComponent(q)}`:''}`);
+  const cle = _cleEnvoi();
+  a.innerHTML = `
+    <input class="form-input" placeholder="Rechercher un client (nom, téléphone, e-mail)…" value="${esc(q)}" onchange="agenceClients(document.getElementById('agence-zone'), this.value)" style="margin-bottom:8px"/>
+    ${clients.length?clients.map(c=>`<div class="resa-row" style="cursor:pointer" onclick="agenceFiche(${c.id})"><div><b style="font-size:12px">${esc(_nomClient(c))}</b><div style="font-size:10px;color:var(--text-muted)">${esc(c.telephone||'')} ${esc(c.email||'')}</div></div><div style="font-size:10px;color:var(--text-muted)">${esc((c.types||[]).join(', '))}</div></div>`).join(''):_vide('fa-users','Aucun client','Ajoutez-en un ci-dessous ; les demandes du site en créent automatiquement.')}
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Nouveau client</summary>
+      <form onsubmit="event.preventDefault();agenceClientCreer(this,'${cle}')" style="display:grid;gap:6px;margin-top:8px;max-width:380px">
+        <input name="nom" class="form-input" placeholder="Nom" required maxlength="120"/><input name="prenom" class="form-input" placeholder="Prénom" maxlength="120"/>
+        <input name="telephone" class="form-input" type="tel" placeholder="Téléphone" maxlength="40"/><input name="email" class="form-input" type="email" placeholder="E-mail"/>
+        <select name="type" class="form-input">${['prospect','acheteur','locataire','vendeur','proprietaire','investisseur'].map(t=>`<option>${t}</option>`).join('')}</select>
+        <label style="font-size:11px"><input type="checkbox" name="consentement" checked/> Le client accepte d'être recontacté</label>
+        <button class="btn btn-primary btn-sm" type="submit">Ajouter</button></form></details>`;
+}
+async function agenceClientCreer(f, cle){
+  f.querySelector('button').disabled = true;
+  try { await _envoyerJson(`/crm/${_orgId}/clients`, {nom: f.nom.value.trim(), prenom: f.prenom.value.trim()||null, telephone: f.telephone.value.trim()||null,
+          email: f.email.value.trim()||null, types: [f.type.value], source: 'saisie', consentement_contact: f.consentement.checked}, 'POST', cle);
+        showToast('success','Client ajouté'); agenceClients(document.getElementById('agence-zone')); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+async function agenceFiche(id){
+  const a = document.getElementById('agence-zone');
+  const f = await apiCompte(`/crm/${_orgId}/clients/${id}/fiche`);
+  const c = f.client;
+  a.innerHTML = `<button class="btn btn-outline btn-sm" onclick="agenceClients(document.getElementById('agence-zone'))" style="margin-bottom:8px">← Clients</button>
+    <div style="font-weight:800;font-size:15px">${esc(_nomClient(c))}</div>
+    <div style="font-size:11px;color:var(--text-muted)">${esc((c.types||[]).join(', '))} · ${esc(c.telephone||'')} ${esc(c.email||'')} ${esc(c.ville||'')}</div>
+    <form onsubmit="event.preventDefault();agenceNote(${c.id},this)" style="display:flex;gap:6px;margin:10px 0">
+      <select name="type" class="form-input" style="max-width:110px">${['note','appel','whatsapp','sms','email','reunion'].map(t=>`<option>${t}</option>`).join('')}</select>
+      <input name="contenu" class="form-input" placeholder="Compte rendu, échange…" required maxlength="10000" style="flex:1"/>
+      <button class="btn btn-primary btn-sm" type="submit">Noter</button></form>
+    <div class="dash-section"><h3>Historique</h3>${f.chronologie.length?f.chronologie.map(e=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="font-size:10px;color:var(--text-muted)">${_dateFr(e.date)} · ${esc(e.type.replace('.',' · '))}</span><div>${esc(e.texte||'')}</div></div>`).join(''):'<p style="font-size:12px;color:var(--text-muted)">Aucun échange.</p>'}</div>`;
+}
+async function agenceNote(clientId, f){
+  try { await _envoyerJson(`/crm/${_orgId}/interactions`, {client_id: clientId, type: f.type.value, contenu: f.contenu.value.trim()}); agenceFiche(clientId); }
+  catch(e){ showToast('error', e.message); }
+}
+
+async function agenceAffaires(a){
+  const opps = await apiCompte(`/crm/${_orgId}/opportunites`);
+  if(!opps.length){ a.innerHTML = _vide('fa-chart-line','Aucune affaire','Ouvrez une affaire depuis une demande reçue.'); return; }
+  a.innerHTML = _ETAPES_OPP.map(([cle,lib],i)=>{ const items = opps.filter(o=>o.etape===cle); if(!items.length) return '';
+    return `<div class="dash-section"><h3>${lib} · ${items.length}</h3>${items.map(o=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+      <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(o.titre)}</b><span style="font-size:12px;color:var(--accent);font-weight:700">${formatPrice(o.montant_final??o.montant_estime??0,o.devise)}</span></div>
+      ${['gagnee','perdue'].includes(o.etape)?(o.motif_perte?`<div style="font-size:10px;color:var(--text-muted)">${esc(o.motif_perte)}</div>`:''):`<div style="display:flex;gap:5px;flex-wrap:wrap">
+        ${i<4?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'${_ETAPES_OPP[i+1][0]}')">→ ${_ETAPES_OPP[i+1][1]}</button>`:''}
+        <button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'gagnee')">Gagnée</button>
+        <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'perdue')">Perdue</button></div>`}
+    </div>`).join('')}</div>`; }).join('');
+}
+async function agenceEtape(id, etape){
+  const corps = {etape};
+  if(etape==='gagnee'){ const m = prompt('Montant final (FCFA) :'); if(!m) return; corps.montant_final = Number(m.replace(/\s/g,'')); const com = prompt('Commission (facultatif) :'); if(com) corps.commission = Number(com.replace(/\s/g,'')); }
+  if(etape==='perdue'){ const m = prompt('Motif de perte :'); if(!m) return; corps.motif_perte = m.trim(); }
+  try { await _envoyerJson(`/crm/${_orgId}/opportunites/${id}/etape`, corps); compteAgence(); } catch(e){ showToast('error', e.message); }
+}
+
+async function agenceAgenda(a){
+  const rdvs = await apiCompte(`/crm/${_orgId}/rendez-vous?debut=${encodeURIComponent(new Date(Date.now()-86400000).toISOString())}`);
+  if(!rdvs.length){ a.innerHTML = _vide('fa-calendar','Aucun rendez-vous à venir','Planifiez une visite depuis une demande reçue.'); return; }
+  a.innerHTML = rdvs.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+    <div style="display:flex;justify-content:space-between"><b style="font-size:12px;text-transform:capitalize">${esc(r.type)}</b><span class="resa-status ${r.statut==='realise'?'confirmee':r.statut==='annule'?'annulee':'en_attente'}">${esc(r.statut)}</span></div>
+    <div style="font-size:11px;color:var(--text-muted)">📅 ${new Date(r.debut).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${r.lieu?' · 📍 '+esc(r.lieu):''}</div>
+    ${r.compte_rendu?`<div style="font-size:11px;font-style:italic">${esc(r.compte_rendu)}</div>`:''}
+    ${r.statut==='planifie'?`<div style="display:flex;gap:5px"><button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'realise')">Réalisée</button><button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'absent')">Client absent</button><button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'annule')">Annulée</button></div>`:''}
+  </div>`).join('');
+}
+async function agenceCompteRendu(id, statut){
+  const corps = {statut};
+  if(statut==='realise'){ const cr = prompt('Compte rendu de la visite :'); if(cr===null) return; corps.compte_rendu = cr.trim()||null;
+    const i = prompt("Intérêt du client (fort, moyen, faible, aucun) :", 'moyen'); if(i && ['fort','moyen','faible','aucun'].includes(i.trim())) corps.interet_client = i.trim(); }
+  try { await _envoyerJson(`/crm/${_orgId}/rendez-vous/${id}/compte-rendu`, corps); compteAgence(); } catch(e){ showToast('error', e.message); }
+}
+
+function agenceAutres(a){
+  // Modules pas encore transférés dans le site : ouverts dans l'espace d'origine (même compte, mêmes données)
   const lien = (href, icone, titre, texte)=>`<a href="${href}" class="resa-row" style="text-decoration:none;color:inherit"><div><div style="font-weight:700;font-size:12px">${icone} ${titre}</div><div style="font-size:10px;color:var(--text-muted)">${texte}</div></div><i class="fas fa-arrow-up-right-from-square" style="font-size:10px;color:var(--text-muted)"></i></a>`;
-  if(!orgs.length){
-    z.innerHTML = `<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Vous êtes une agence immobilière, un promoteur ou un gestionnaire ? L'espace agence regroupe vos biens à vendre et à louer, vos prospects, vos dossiers de vente et vos loyers.</p>`
-      + lien('/pro/', '🏢', 'Créer mon agence', 'Gratuit — vos données restent les vôtres');
-    return;
-  }
-  z.innerHTML = orgs.map(o=>`<div style="font-size:11px;color:var(--text-muted);margin:8px 0 4px">${esc(o.nom)} · ${esc(o.mon_role||'')}</div>`).join('')
-    + lien('/pro/', '📊', 'Tableau de bord', 'Indicateurs, prospects, visites, ventes')
+  a.innerHTML = `<p style="font-size:11px;color:var(--text-muted);margin-bottom:8px">Ces écrans arrivent ici dans les prochaines mises à jour ; en attendant ils s'ouvrent dans l'espace agence d'origine (même compte, mêmes données).</p>`
     + lien('/pro/biens', '🏘️', 'Biens et mandats', 'Vente, location, photos, visite 360°, plans, 3D')
-    + lien('/pro/crm', '👥', 'Clients et prospects', 'Demandes reçues du site, relances, rendez-vous')
     + lien('/pro/transactions', '🤝', 'Ventes en cours', 'Offres, dossier notaire / géomètre / banque')
     + lien('/pro/locations', '🔑', 'Gestion locative', 'Baux, loyers, quittances, impayés')
+    + lien('/pro/patrimoine', '🏗️', 'Patrimoine', 'Bâtiments, étages, équipements, interventions')
     + lien('/pro/carte', '🗺️', 'Carte', 'Biens et zones')
-    + lien('/pro/patrimoine', '🏗️', 'Patrimoine', 'Bâtiments, étages, équipements, interventions');
+    + lien('/pro/agence', '👤', 'Membres', 'Inviter ou retirer des agents');
 }
 
 async function basculerDisponibilite(id, bouton){
