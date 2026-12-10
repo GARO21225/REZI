@@ -3810,6 +3810,17 @@ function ouvrirDetailBien(r){
       <button class="btn btn-outline" onclick="closeModal('modal-bien');afficherItineraire(${r.id})"><i class="fas fa-route"></i> Itinéraire</button>
       <button class="btn btn-outline" onclick="commanderYango(${r.latitude},${r.longitude},'${esc(b.titre).replace(/'/g,"\\'")}')"><i class="fas fa-taxi"></i> Y aller (Yango)</button>
     </div>
+    ${['vente','vente_location'].includes(b.mode)&&state.offre==='vente'?`<details class="bien-contact" style="margin-bottom:10px">
+      <summary style="cursor:pointer;font-weight:700;margin:6px 0">💰 Faire une offre d'achat</summary>
+      ${state.user?`<form onsubmit="event.preventDefault();faireOffre(${b.id},this)" style="margin-top:8px">
+        <input name="montant" required inputmode="decimal" placeholder="Votre prix (${esc(b.devise||'XOF')})" value="${b.prix_vente?esc(String(Math.round(Number(b.prix_vente)))):''}"/>
+        <select name="financement"><option value="comptant">Paiement comptant</option><option value="credit">Crédit bancaire</option><option value="mixte">Apport + crédit</option></select>
+        <input name="valable" type="date" title="Offre valable jusqu'au (facultatif)"/>
+        <textarea name="conditions" rows="2" placeholder="Conditions (ex. sous réserve d'obtention du prêt)" maxlength="5000"></textarea>
+        <p style="font-size:10px;color:var(--text-muted);margin:4px 0 8px">Le vendeur ou l'agence accepte, refuse ou vous fait une contre-offre ; vous suivez la négociation dans votre compte → « Mes achats & ventes ».</p>
+        <button class="btn btn-primary" type="submit" style="width:100%;padding:12px">Envoyer mon offre</button></form>`
+      :`<p style="font-size:12px;margin-top:6px">Une offre engage la négociation : <a href="#" onclick="event.preventDefault();closeModal('modal-bien');openModal('modal-auth')">connectez-vous</a> pour la faire.</p>`}
+    </details>`:''}
     <form class="bien-contact" onsubmit="event.preventDefault();contacterAgence(${b.id},this)">
       <div style="font-weight:700;margin:6px 0 8px">Contacter le conseiller</div>
       <input name="nom" required minlength="2" placeholder="Votre nom" autocomplete="name" value="${esc(state.user?[state.user.prenom,state.user.nom].filter(Boolean).join(' '):'')}"/>
@@ -3823,6 +3834,17 @@ function ouvrirDetailBien(r){
   openModal('modal-bien');
   const visites=(b.medias||[]).filter(m=>m.type==='visite_360'&&m.url.startsWith('/uploads/'));
   if(visites.length)afficherVisite('immersion-b'+b.id, visites, visites[0].id);
+}
+
+async function faireOffre(bienId, form){
+  const btn = form.querySelector('button[type=submit]'); if(btn.disabled) return; btn.disabled = true;
+  try {
+    await apiCompte('/transactions/offres', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      bien_id: bienId, montant: Number(form.montant.value.replace(/\s/g,'').replace(',','.')), financement: form.financement.value,
+      conditions: form.conditions.value.trim()||null, valable_jusqu_au: form.valable.value||null})});
+    showToast('success', 'Offre envoyée — suivez-la dans « Mes achats & ventes »');
+    form.closest('details').innerHTML = '<p style="font-size:12px;padding:8px 0">✅ Offre envoyée. Le vendeur est prévenu.</p>';
+  } catch(e){ showToast('error', e.message); btn.disabled = false; }
 }
 
 async function contacterAgence(bienId, form){
@@ -9830,14 +9852,42 @@ async function compteTransactions(id){
   const z = _zone(); if(!z) return;
   _retourDossier = null;
   if(id) return compteDossier(id);
-  const txs = await apiCompte('/transactions/');
-  if(!txs.length){ z.innerHTML = _vide('fa-handshake','Aucun dossier','Quand vous achetez ou vendez un bien avec une agence, le dossier (étapes, documents, échanges avec le notaire, le géomètre, la banque…) apparaît ici.'); return; }
-  z.innerHTML = txs.map(t=>`
+  const [txs, offres] = await Promise.all([apiCompte('/transactions/'), apiCompte('/transactions/offres').catch(()=>[])]);
+  const mesOffres = await compteOffres(offres);
+  if(!txs.length){ z.innerHTML = mesOffres + _vide('fa-handshake','Aucun dossier','Quand vous achetez ou vendez un bien avec une agence, le dossier (étapes, documents, échanges avec le notaire, le géomètre, la banque…) apparaît ici.'); return; }
+  z.innerHTML = mesOffres + `<div class="dash-section"><h3>Dossiers</h3></div>` + txs.map(t=>`
     <div class="resa-row" style="cursor:pointer;flex-direction:column;align-items:stretch;gap:6px" onclick="compteDossier(${Number(t.id)})">
       <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(t.reference)}</b><span class="resa-status">${esc(_STATUT_TX[t.statut]||t.statut)}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--surface2)"><div style="height:6px;border-radius:3px;background:var(--accent);width:${Math.min(100,Number(t.progression_pct)||0)}%"></div></div>
       <div style="font-size:10px;color:var(--text-muted)">${Number(t.progression_pct)||0} % · votre rôle : ${esc((t.mes_roles||[]).map(r=>_ROLE_TX[r]||r).join(', '))}</div>
     </div>`).join('');
+}
+
+// Mes offres d'achat : la dernière proposition de chaque négociation, avec l'action attendue de moi
+async function compteOffres(offres){
+  if(!offres.length) return '';
+  const remplacees = new Set(offres.map(o=>o.parent_id).filter(Boolean));
+  const fils = offres.filter(o=>!remplacees.has(o.id)).reverse();
+  const biens = Object.fromEntries(await Promise.all([...new Set(fils.map(o=>o.bien_id))].map(id=>apiCompte(`/biens/${id}`).then(b=>[id,b]).catch(()=>[id,null]))));
+  return `<div class="dash-section"><h3>Mes offres d'achat</h3>${fils.map(o=>{ const b = biens[o.bien_id];
+    const aMoi = o.statut==='contre_offre' && o.cote==='vendeur';
+    return `<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+      <div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">${esc(b?b.titre:'Bien en cours de vente (n° '+o.bien_id+')')}</b><span class="resa-status ${o.statut==='acceptee'?'confirmee':['refusee','retiree','expiree'].includes(o.statut)?'annulee':'en_attente'}">${aMoi?'Contre-offre reçue':esc(_STATUT_OFFRE[o.statut]||o.statut)}</span></div>
+      <div style="font-size:12px">${o.cote==='vendeur'?'Proposition du vendeur':'Votre offre'} : <b style="color:var(--accent)">${formatPrice(o.montant,o.devise)}</b>${o.conditions?` <span style="font-size:10px;font-style:italic">« ${esc(o.conditions)} »</span>`:''}</div>
+      ${aMoi?`<div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn btn-success btn-sm" style="font-size:10px" onclick="repondreOffre(${o.id},'accepter')">Accepter</button><button class="btn btn-outline btn-sm" style="font-size:10px" onclick="repondreOffre(${o.id},'contre_offre')">Contre-offre</button><button class="btn btn-danger btn-sm" style="font-size:10px" onclick="repondreOffre(${o.id},'refuser')">Refuser</button></div>`
+        :o.statut==='soumise'?`<button class="btn btn-outline btn-sm" style="font-size:10px;align-self:flex-start" onclick="repondreOffre(${o.id},'retirer')">Retirer mon offre</button>`
+        :o.statut==='acceptee'?'<div style="font-size:10px;color:var(--text-muted)">Le vendeur ou l\'agence ouvre le dossier de vente : il apparaîtra ci-dessous.</div>':''}
+    </div>`; }).join('')}</div>`;
+}
+async function repondreOffre(id, action){
+  try {
+    if(action==='retirer'){ if(!confirm('Retirer cette offre ?')) return; await apiCompte(`/transactions/offres/${id}/retirer`, {method:'POST'}); }
+    else { const corps = {action};
+      if(action==='contre_offre'){ const m = prompt('Votre nouveau prix :'); if(!m) return; corps.montant = Number(m.replace(/\s/g,'')); }
+      if(action==='refuser' && !confirm('Refuser cette contre-offre ?')) return;
+      await apiCompte(`/transactions/offres/${id}/repondre`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(corps)}); }
+    showToast('success','Réponse envoyée'); compteTransactions();
+  } catch(e){ showToast('error', e.message); }
 }
 
 async function compteDossier(id){
