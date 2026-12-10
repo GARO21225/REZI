@@ -3911,12 +3911,13 @@ async function afficherVisite(zoneId,scenes,sceneId,extra=''){
       hotSpots:(scene.liens||[]).filter(l=>noms.has(l.vers)).map(l=>({pitch:l.pitch,yaw:l.yaw,type:'info',cssClass:'rezi-passage',
         text:'Aller : '+(l.texte||noms.get(l.vers)),clickHandlerFunc:()=>afficherVisite(zoneId,scenes,l.vers,extra)})),
       strings:{loadButtonLabel:'Charger la visite',loadingLabel:'Chargement…'}});
+    if(_apresVue[zoneId])_apresVue[zoneId](_vueImmersive,scene);   // ex. placement des passages (espace agence)
     if(!g.complet)document.getElementById(zoneId+'-aide').textContent=`Panorama sur ${g.haov}° — faites glisser pour regarder autour.`;
   }catch(e){
     const v=document.getElementById(zoneId+'-vue');if(v)v.innerHTML='<p style="padding:20px;font-size:12px;color:var(--text-muted)">La visite n\'a pas pu être chargée.</p>';
   }
 }
-const _scenes={},_extra={};
+const _scenes={},_extra={},_apresVue={};
 
 async function chargerImmersionResidence(r){
   const zoneId='immersion-r'+r.id;
@@ -9923,23 +9924,398 @@ async function compteQuittance(echeanceId){
   } catch(e){ showToast('error', e.message); }
 }
 
+// ══ ESPACE AGENCE (dans le site) : agence, tableau de bord, demandes, clients, affaires, agenda ══
+// Mêmes routes que l'ancien espace /pro/ ; transféré ici pour une seule application REZI.
+let _orgs = [], _orgId = Number(localStorage.getItem('rezi_org')) || null, _sousOnglet = 'tdb';
+const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['agenda','📅 Agenda'],['autres','🧰 Ventes, loyers…']];
+const _STATUT_LEAD = {nouveau:'Nouvelle', contacte:'Contacté', qualifie:'Qualifié', converti:'Convertie', perdu:'Perdue'};
+const _ETAPES_OPP = [['decouverte','Découverte'],['visite','Visite'],['offre','Offre'],['negociation','Négociation'],['accord','Accord'],['gagnee','Gagnée'],['perdue','Perdue']];
+const _cleEnvoi = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+const _nomClient = c => c ? (c.raison_sociale || [c.prenom, c.nom].filter(Boolean).join(' ') || c.email || c.telephone || 'Client') : '—';
+async function _envoyerJson(chemin, corps, methode='POST', cle){
+  return apiCompte(chemin, {method: methode, headers: {'Content-Type':'application/json', ...(cle?{'Idempotency-Key':cle}:{})}, body: JSON.stringify(corps)});
+}
+
 async function compteAgence(){
   const z = _zone(); if(!z) return;
-  const orgs = await apiCompte('/organisations/').catch(()=>[]);
+  _orgs = await apiCompte('/organisations/').catch(()=>[]);
+  if(!_orgs.length) return agenceCreer(z);
+  if(!_orgs.find(o=>o.id===_orgId)) _orgId = _orgs[0].id;
+  localStorage.setItem('rezi_org', _orgId);
+  const org = _orgs.find(o=>o.id===_orgId);
+  z.innerHTML = `
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      ${_orgs.length>1?`<select class="form-input" style="max-width:260px" onchange="_orgId=Number(this.value);compteAgence()">${_orgs.map(o=>`<option value="${o.id}" ${o.id===_orgId?'selected':''}>${esc(o.nom)}</option>`).join('')}</select>`:`<b style="font-size:14px">${esc(org.nom)}</b>`}
+      <span style="font-size:11px;color:var(--text-muted)">${esc(org.type||'')} · votre rôle : ${esc(org.mon_role||'')}</span>
+    </div>
+    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px">${_SOUS_ONGLETS.map(([id,l])=>`<button class="btn btn-sm ${_sousOnglet===id?'btn-primary':'btn-outline'}" style="white-space:nowrap;font-size:11px" onclick="_sousOnglet='${id}';compteAgence()">${l}</button>`).join('')}</div>
+    <div id="agence-zone"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i></div></div>`;
+  const a = document.getElementById('agence-zone');
+  try {
+    if(_sousOnglet==='tdb') await agenceTdb(a);
+    else if(_sousOnglet==='biens') await agenceBiens(a);
+    else if(_sousOnglet==='demandes') await agenceDemandes(a);
+    else if(_sousOnglet==='clients') await agenceClients(a);
+    else if(_sousOnglet==='affaires') await agenceAffaires(a);
+    else if(_sousOnglet==='agenda') await agenceAgenda(a);
+    else agenceAutres(a);
+  } catch(e){ a.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`; }
+}
+
+function agenceCreer(z){
+  const cle = _cleEnvoi();   // même clé si on clique deux fois : une seule agence créée
+  z.innerHTML = `<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Vous êtes une agence immobilière, un promoteur, un syndic ou un gestionnaire ? Créez votre espace : vos biens à vendre et à louer, les demandes reçues du site, vos clients, vos ventes et vos loyers. Vous pourrez y inviter vos agents.</p>
+    <form onsubmit="event.preventDefault();agenceCreerEnvoyer(this,'${cle}')" style="display:grid;gap:8px;max-width:380px">
+      <input name="nom" class="form-input" placeholder="Nom de l'agence" minlength="2" maxlength="200" required/>
+      <select name="type" class="form-input">${['agence','promoteur','syndic','gestionnaire','independant','notaire','geometre','expert','banque'].map(t=>`<option>${t}</option>`).join('')}</select>
+      <button class="btn btn-primary" type="submit">Créer mon espace</button></form>`;
+}
+async function agenceCreerEnvoyer(f, cle){
+  f.querySelector('button').disabled = true;
+  try { const o = await _envoyerJson('/organisations/', {nom: f.nom.value.trim(), type: f.type.value}, 'POST', cle); _orgId = o.id; _sousOnglet='tdb'; showToast('success','Espace créé'); compteAgence(); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+
+async function agenceTdb(a){
+  const d = await apiCompte(`/crm/${_orgId}/tableau-de-bord`);
+  const k = (v,l,o)=>`<div class="dash-kpi" ${o?`style="cursor:pointer" onclick="_sousOnglet='${o}';compteAgence()"`:''}><div class="k-val">${v}</div><div class="k-lbl">${l}</div></div>`;
+  a.innerHTML = `<div class="dash-grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">
+      ${k(d.prospects,'Prospects actifs','demandes')}${k(d.prospects_qualifies,'Prospects qualifiés','demandes')}
+      ${k(d.visites_programmees,'Visites programmées','agenda')}${k(d.visites_realisees,'Visites réalisées','agenda')}
+      ${k(d.offres_en_cours,'Offres en cours','affaires')}${k(d.transactions_en_cours,'Ventes en cours')}
+      ${k(d.transactions_finalisees,'Ventes finalisées')}${k(d.taux_conversion_pct==null?'—':d.taux_conversion_pct+' %','Taux de conversion')}</div>
+    <div class="dash-section"><h3>Chiffre d'affaires</h3><div style="font-size:20px;font-weight:800">${formatPrice(d.chiffre_affaires_commissions)}</div>
+      <div style="font-size:11px;color:var(--text-muted)">commissions · volume d'affaires ${formatPrice(d.volume_affaires)}</div>
+      ${d.relances_en_retard>0?`<div class="alert alert-error" style="margin-top:8px">${d.relances_en_retard} relance(s) en retard</div>`:''}</div>
+    <div class="dash-section"><h3>Performance des agents</h3>${d.agents.length?`<div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;color:var(--text-muted);font-size:10px"><th>Agent</th><th>Prospects</th><th>Visites</th><th>Affaires</th><th style="text-align:right">Commissions</th></tr>${d.agents.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px 0">${esc(x.nom)}</td><td>${x.leads}</td><td>${x.visites_realisees}</td><td>${x.affaires_gagnees}</td><td style="text-align:right">${formatPrice(x.commissions)}</td></tr>`).join('')}</table></div>`:'<p style="font-size:12px;color:var(--text-muted)">Aucune activité enregistrée.</p>'}</div>`;
+}
+
+async function agenceDemandes(a){
+  const [leads, clients, biens] = await Promise.all([apiCompte(`/crm/${_orgId}/leads`), apiCompte(`/crm/${_orgId}/clients`), apiCompte(`/biens/?organisation_id=${_orgId}&mes_biens=true&limit=200`).catch(()=>[])]);
+  const cl = Object.fromEntries(clients.map(c=>[c.id,c])), bi = Object.fromEntries(biens.map(b=>[b.id,b]));
+  const ouverts = leads.filter(l=>!['converti','perdu'].includes(l.statut));
+  if(!leads.length){ a.innerHTML = _vide('fa-inbox','Aucune demande','Les demandes de visite et de contact envoyées depuis les fiches de vos biens arrivent ici.'); return; }
+  const ligne = l => { const c = cl[l.client_id], b = bi[l.bien_id];
+    return `<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12px">${esc(_nomClient(c))}</b><span class="resa-status ${l.statut==='perdu'?'annulee':l.statut==='converti'?'confirmee':'en_attente'}">${esc(_STATUT_LEAD[l.statut]||l.statut)}</span></div>
+      <div style="font-size:11px;color:var(--text-muted)">${b?`🏠 ${esc(b.reference)} — ${esc(b.titre)} · `:''}${esc(c?.telephone||'')} ${esc(c?.email||'')} · ${_dateFr(l.created_at)}${l.source?` · ${esc(l.source)}`:''}</div>
+      ${l.besoin?.visite?`<div style="font-size:11px">📅 Souhaite visiter${l.besoin.date_souhaitee?` le ${_dateFr(l.besoin.date_souhaitee)}`:''}</div>`:''}
+      ${l.message?`<div style="font-size:11px;font-style:italic">« ${esc(l.message)} »</div>`:''}
+      ${['converti','perdu'].includes(l.statut)?'':`<div style="display:flex;gap:5px;flex-wrap:wrap">
+        ${c?.telephone?`<a class="btn btn-outline btn-sm" style="font-size:10px" href="tel:${esc(c.telephone)}">📞 Appeler</a><a class="btn btn-outline btn-sm" style="font-size:10px" target="_blank" rel="noopener" href="https://wa.me/${esc(String(c.telephone).replace(/\D/g,''))}">WhatsApp</a>`:''}
+        ${l.statut==='nouveau'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceLeadStatut(${l.id},'contacte')">Contacté</button>`:''}
+        ${l.statut!=='qualifie'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceLeadStatut(${l.id},'qualifie')">Qualifié</button>`:''}
+        ${l.besoin?.visite&&l.bien_id?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceRdv(${l.client_id},${l.bien_id})">Planifier la visite</button>`:''}
+        <button class="btn btn-primary btn-sm" style="font-size:10px" onclick="agenceConvertir(${l.id},'${esc(b?b.titre:'Affaire '+_nomClient(c))}','${b&&b.mode&&b.mode.startsWith('location')?'location':'vente'}',${b?Number((b.mode||'').startsWith('location')?(b.loyer_mensuel||b.prix_nuit):b.prix_vente)||0:0})">Ouvrir une affaire</button>
+        <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceLeadStatut(${l.id},'perdu')">Perdue</button></div>`}
+    </div>`; };
+  a.innerHTML = `<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">${ouverts.length} demande(s) à traiter</div>` + leads.map(ligne).join('');
+}
+async function agenceLeadStatut(id, statut){
+  const corps = {statut};
+  if(statut==='perdu'){ const m = prompt('Motif (ex. budget, déjà trouvé, injoignable) :'); if(!m) return; corps.motif_perte = m.trim(); }
+  try { await _envoyerJson(`/crm/${_orgId}/leads/${id}/statut`, corps); compteAgence(); } catch(e){ showToast('error', e.message); }
+}
+async function agenceConvertir(id, titre, type, prix){
+  const t = prompt("Intitulé de l'affaire :", titre); if(!t) return;
+  try { await _envoyerJson(`/crm/${_orgId}/leads/${id}/convertir`, {titre: t.trim(), type_operation: type, montant_estime: prix || null});
+        showToast('success','Affaire ouverte'); _sousOnglet='affaires'; compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function agenceRdv(clientId, bienId){
+  const quand = prompt('Date et heure de la visite (AAAA-MM-JJ HH:MM) :', new Date(Date.now()+86400000).toISOString().slice(0,10)+' 10:00');
+  if(!quand) return;
+  const d = new Date(quand.replace(' ','T'));
+  if(isNaN(d)) return showToast('error','Date invalide');
+  const lieu = prompt('Lieu de rendez-vous (facultatif) :') || null;
+  try { await _envoyerJson(`/crm/${_orgId}/rendez-vous`, {client_id: clientId, bien_id: bienId, type:'visite', debut: d.toISOString(), lieu});
+        showToast('success','Visite planifiée'); _sousOnglet='agenda'; compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+
+async function agenceClients(a, q=''){
+  const clients = await apiCompte(`/crm/${_orgId}/clients${q?`?q=${encodeURIComponent(q)}`:''}`);
+  const cle = _cleEnvoi();
+  a.innerHTML = `
+    <input class="form-input" placeholder="Rechercher un client (nom, téléphone, e-mail)…" value="${esc(q)}" onchange="agenceClients(document.getElementById('agence-zone'), this.value)" style="margin-bottom:8px"/>
+    ${clients.length?clients.map(c=>`<div class="resa-row" style="cursor:pointer" onclick="agenceFiche(${c.id})"><div><b style="font-size:12px">${esc(_nomClient(c))}</b><div style="font-size:10px;color:var(--text-muted)">${esc(c.telephone||'')} ${esc(c.email||'')}</div></div><div style="font-size:10px;color:var(--text-muted)">${esc((c.types||[]).join(', '))}</div></div>`).join(''):_vide('fa-users','Aucun client','Ajoutez-en un ci-dessous ; les demandes du site en créent automatiquement.')}
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Nouveau client</summary>
+      <form onsubmit="event.preventDefault();agenceClientCreer(this,'${cle}')" style="display:grid;gap:6px;margin-top:8px;max-width:380px">
+        <input name="nom" class="form-input" placeholder="Nom" required maxlength="120"/><input name="prenom" class="form-input" placeholder="Prénom" maxlength="120"/>
+        <input name="telephone" class="form-input" type="tel" placeholder="Téléphone" maxlength="40"/><input name="email" class="form-input" type="email" placeholder="E-mail"/>
+        <select name="type" class="form-input">${['prospect','acheteur','locataire','vendeur','proprietaire','investisseur'].map(t=>`<option>${t}</option>`).join('')}</select>
+        <label style="font-size:11px"><input type="checkbox" name="consentement" checked/> Le client accepte d'être recontacté</label>
+        <button class="btn btn-primary btn-sm" type="submit">Ajouter</button></form></details>`;
+}
+async function agenceClientCreer(f, cle){
+  f.querySelector('button').disabled = true;
+  try { await _envoyerJson(`/crm/${_orgId}/clients`, {nom: f.nom.value.trim(), prenom: f.prenom.value.trim()||null, telephone: f.telephone.value.trim()||null,
+          email: f.email.value.trim()||null, types: [f.type.value], source: 'saisie', consentement_contact: f.consentement.checked}, 'POST', cle);
+        showToast('success','Client ajouté'); agenceClients(document.getElementById('agence-zone')); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+async function agenceFiche(id){
+  const a = document.getElementById('agence-zone');
+  const f = await apiCompte(`/crm/${_orgId}/clients/${id}/fiche`);
+  const c = f.client;
+  a.innerHTML = `<button class="btn btn-outline btn-sm" onclick="agenceClients(document.getElementById('agence-zone'))" style="margin-bottom:8px">← Clients</button>
+    <div style="font-weight:800;font-size:15px">${esc(_nomClient(c))}</div>
+    <div style="font-size:11px;color:var(--text-muted)">${esc((c.types||[]).join(', '))} · ${esc(c.telephone||'')} ${esc(c.email||'')} ${esc(c.ville||'')}</div>
+    <form onsubmit="event.preventDefault();agenceNote(${c.id},this)" style="display:flex;gap:6px;margin:10px 0">
+      <select name="type" class="form-input" style="max-width:110px">${['note','appel','whatsapp','sms','email','reunion'].map(t=>`<option>${t}</option>`).join('')}</select>
+      <input name="contenu" class="form-input" placeholder="Compte rendu, échange…" required maxlength="10000" style="flex:1"/>
+      <button class="btn btn-primary btn-sm" type="submit">Noter</button></form>
+    <div class="dash-section"><h3>Historique</h3>${f.chronologie.length?f.chronologie.map(e=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="font-size:10px;color:var(--text-muted)">${_dateFr(e.date)} · ${esc(e.type.replace('.',' · '))}</span><div>${esc(e.texte||'')}</div></div>`).join(''):'<p style="font-size:12px;color:var(--text-muted)">Aucun échange.</p>'}</div>`;
+}
+async function agenceNote(clientId, f){
+  try { await _envoyerJson(`/crm/${_orgId}/interactions`, {client_id: clientId, type: f.type.value, contenu: f.contenu.value.trim()}); agenceFiche(clientId); }
+  catch(e){ showToast('error', e.message); }
+}
+
+async function agenceAffaires(a){
+  const opps = await apiCompte(`/crm/${_orgId}/opportunites`);
+  if(!opps.length){ a.innerHTML = _vide('fa-chart-line','Aucune affaire','Ouvrez une affaire depuis une demande reçue.'); return; }
+  a.innerHTML = _ETAPES_OPP.map(([cle,lib],i)=>{ const items = opps.filter(o=>o.etape===cle); if(!items.length) return '';
+    return `<div class="dash-section"><h3>${lib} · ${items.length}</h3>${items.map(o=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+      <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(o.titre)}</b><span style="font-size:12px;color:var(--accent);font-weight:700">${formatPrice(o.montant_final??o.montant_estime??0,o.devise)}</span></div>
+      ${['gagnee','perdue'].includes(o.etape)?(o.motif_perte?`<div style="font-size:10px;color:var(--text-muted)">${esc(o.motif_perte)}</div>`:''):`<div style="display:flex;gap:5px;flex-wrap:wrap">
+        ${i<4?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'${_ETAPES_OPP[i+1][0]}')">→ ${_ETAPES_OPP[i+1][1]}</button>`:''}
+        <button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'gagnee')">Gagnée</button>
+        <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'perdue')">Perdue</button></div>`}
+    </div>`).join('')}</div>`; }).join('');
+}
+async function agenceEtape(id, etape){
+  const corps = {etape};
+  if(etape==='gagnee'){ const m = prompt('Montant final (FCFA) :'); if(!m) return; corps.montant_final = Number(m.replace(/\s/g,'')); const com = prompt('Commission (facultatif) :'); if(com) corps.commission = Number(com.replace(/\s/g,'')); }
+  if(etape==='perdue'){ const m = prompt('Motif de perte :'); if(!m) return; corps.motif_perte = m.trim(); }
+  try { await _envoyerJson(`/crm/${_orgId}/opportunites/${id}/etape`, corps); compteAgence(); } catch(e){ showToast('error', e.message); }
+}
+
+async function agenceAgenda(a){
+  const rdvs = await apiCompte(`/crm/${_orgId}/rendez-vous?debut=${encodeURIComponent(new Date(Date.now()-86400000).toISOString())}`);
+  if(!rdvs.length){ a.innerHTML = _vide('fa-calendar','Aucun rendez-vous à venir','Planifiez une visite depuis une demande reçue.'); return; }
+  a.innerHTML = rdvs.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+    <div style="display:flex;justify-content:space-between"><b style="font-size:12px;text-transform:capitalize">${esc(r.type)}</b><span class="resa-status ${r.statut==='realise'?'confirmee':r.statut==='annule'?'annulee':'en_attente'}">${esc(r.statut)}</span></div>
+    <div style="font-size:11px;color:var(--text-muted)">📅 ${new Date(r.debut).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${r.lieu?' · 📍 '+esc(r.lieu):''}</div>
+    ${r.compte_rendu?`<div style="font-size:11px;font-style:italic">${esc(r.compte_rendu)}</div>`:''}
+    ${r.statut==='planifie'?`<div style="display:flex;gap:5px"><button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'realise')">Réalisée</button><button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'absent')">Client absent</button><button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'annule')">Annulée</button></div>`:''}
+  </div>`).join('');
+}
+async function agenceCompteRendu(id, statut){
+  const corps = {statut};
+  if(statut==='realise'){ const cr = prompt('Compte rendu de la visite :'); if(cr===null) return; corps.compte_rendu = cr.trim()||null;
+    const i = prompt("Intérêt du client (fort, moyen, faible, aucun) :", 'moyen'); if(i && ['fort','moyen','faible','aucun'].includes(i.trim())) corps.interet_client = i.trim(); }
+  try { await _envoyerJson(`/crm/${_orgId}/rendez-vous/${id}/compte-rendu`, corps); compteAgence(); } catch(e){ showToast('error', e.message); }
+}
+
+function agenceAutres(a){
+  // Modules pas encore transférés dans le site : ouverts dans l'espace d'origine (même compte, mêmes données)
   const lien = (href, icone, titre, texte)=>`<a href="${href}" class="resa-row" style="text-decoration:none;color:inherit"><div><div style="font-weight:700;font-size:12px">${icone} ${titre}</div><div style="font-size:10px;color:var(--text-muted)">${texte}</div></div><i class="fas fa-arrow-up-right-from-square" style="font-size:10px;color:var(--text-muted)"></i></a>`;
-  if(!orgs.length){
-    z.innerHTML = `<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Vous êtes une agence immobilière, un promoteur ou un gestionnaire ? L'espace agence regroupe vos biens à vendre et à louer, vos prospects, vos dossiers de vente et vos loyers.</p>`
-      + lien('/pro/', '🏢', 'Créer mon agence', 'Gratuit — vos données restent les vôtres');
-    return;
-  }
-  z.innerHTML = orgs.map(o=>`<div style="font-size:11px;color:var(--text-muted);margin:8px 0 4px">${esc(o.nom)} · ${esc(o.mon_role||'')}</div>`).join('')
-    + lien('/pro/', '📊', 'Tableau de bord', 'Indicateurs, prospects, visites, ventes')
-    + lien('/pro/biens', '🏘️', 'Biens et mandats', 'Vente, location, photos, visite 360°, plans, 3D')
-    + lien('/pro/crm', '👥', 'Clients et prospects', 'Demandes reçues du site, relances, rendez-vous')
+  a.innerHTML = `<p style="font-size:11px;color:var(--text-muted);margin-bottom:8px">Ces écrans arrivent ici dans les prochaines mises à jour ; en attendant ils s'ouvrent dans l'espace agence d'origine (même compte, mêmes données).</p>`
     + lien('/pro/transactions', '🤝', 'Ventes en cours', 'Offres, dossier notaire / géomètre / banque')
     + lien('/pro/locations', '🔑', 'Gestion locative', 'Baux, loyers, quittances, impayés')
+    + lien('/pro/patrimoine', '🏗️', 'Patrimoine', 'Bâtiments, étages, équipements, interventions')
     + lien('/pro/carte', '🗺️', 'Carte', 'Biens et zones')
-    + lien('/pro/patrimoine', '🏗️', 'Patrimoine', 'Bâtiments, étages, équipements, interventions');
+    + lien('/pro/agence', '👤', 'Membres', 'Inviter ou retirer des agents');
+}
+
+// ══ ESPACE AGENCE · BIENS ET MANDATS (transféré de /pro/ ; mêmes routes /api/biens) ══
+const _MODE_BIEN = {vente:'Vente', location:'Location', location_saisonniere:'Séjour', vente_location:'Vente / location'};
+const _STATUT_BIEN = {brouillon:'Brouillon', disponible:'Disponible', sous_mandat:'Sous mandat', sous_offre:'Sous offre', en_transaction:'En transaction', vendu:'Vendu', loue:'Loué', indisponible:'Indisponible'};
+const _MEDIA = {photo:'Photo', visite_360:'Visite 360°', modele_3d:'Maquette 3D', video:'Vidéo', plan:'Plan'};
+const _AIDE_MEDIA = {
+  photo:{accept:'image/jpeg,image/png,image/webp', aide:'Photo JPEG, PNG ou WebP.', url:false},
+  visite_360:{accept:'image/jpeg,image/png,image/webp', aide:"Photo 360° (caméra 360° ou mode « Photo Sphere », format 2:1) ou panorama pris au téléphone. Ou lien https d'une visite déjà hébergée.", url:true},
+  modele_3d:{accept:'.glb', aide:"Maquette 3D .glb (fournie par un architecte ou un relevé 3D), ou lien https vers un .glb.", url:true},
+  video:{accept:'', aide:'Lien https de la vidéo (YouTube, Vimeo…).', url:true},
+  plan:{accept:'image/jpeg,image/png,application/pdf', aide:'Plan en image ou PDF.', url:false},
+};
+const _DOCS_BIEN = {titre_foncier:'Titre foncier', acd:'ACD', attestation_villageoise:'Attestation villageoise', plan_cadastral:'Plan cadastral', permis_construire:'Permis de construire', certificat_urbanisme:"Certificat d'urbanisme", diagnostic:'Diagnostic', reglement_copropriete:'Règlement de copropriété', bail:'Bail', autre:'Autre'};
+const _prixBien = b => b.mode==='location' ? b.loyer_mensuel : b.mode==='location_saisonniere' ? b.prix_nuit : b.prix_vente;
+const _suffixeBien = b => b.mode==='location' ? ' / mois' : b.mode==='location_saisonniere' ? ' / nuit' : '';
+
+async function agenceBiens(a, q=''){
+  const biens = await apiCompte(`/biens/?mes_biens=true&limit=200${q?`&q=${encodeURIComponent(q)}`:''}`);
+  const ici = biens.filter(b=>!b.organisation_id || b.organisation_id===_orgId);
+  a.innerHTML = `<div style="display:flex;gap:6px;margin-bottom:8px">
+      <input class="form-input" placeholder="Titre, référence, quartier…" value="${esc(q)}" style="flex:1" onchange="agenceBiens(document.getElementById('agence-zone'), this.value)"/>
+      <button class="btn btn-primary btn-sm" onclick="agenceBienNouveau()">+ Nouveau bien</button></div>
+    ${ici.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${ici.map(b=>{ const ph=(b.medias||[]).find(m=>m.type==='photo');
+      return `<div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--surface2)" onclick="agenceBien(${b.id})">
+        <div style="aspect-ratio:16/10;background:var(--surface)">${ph?`<img src="${esc(ph.url)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover"/>`:''}</div>
+        <div style="padding:8px 10px"><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted)"><span>${esc(b.reference)}</span><span>${esc(_STATUT_BIEN[b.statut]||b.statut)}</span></div>
+        <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.titre)}</div>
+        <div style="font-size:10px;color:var(--text-muted)">${esc(_MODE_BIEN[b.mode]||b.mode)} · ${esc([b.quartier,b.ville].filter(Boolean).join(', ')||'—')}</div>
+        <div style="font-size:12px;font-weight:700;color:var(--accent)">${_prixBien(b)!=null?formatPrice(_prixBien(b),b.devise)+_suffixeBien(b):'Prix à définir'}</div></div></div>`; }).join('')}</div>`
+      : _vide('fa-building','Aucun bien','Ajoutez votre premier bien à vendre ou à louer.')}`;
+}
+
+function agenceBienNouveau(){
+  const a = document.getElementById('agence-zone'); const cle = _cleEnvoi();
+  const types = ['appartement','maison','villa','studio','duplex','chambre','terrain','bureau','commerce','entrepot','immeuble','hotel','autre'];
+  a.innerHTML = `<button class="btn btn-outline btn-sm" onclick="agenceBiens(document.getElementById('agence-zone'))" style="margin-bottom:8px">← Biens</button>
+    <form onsubmit="event.preventDefault();agenceBienCreer(this,'${cle}')" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
+      <input name="titre" class="form-input" placeholder="Titre (ex. Villa 4 pièces Cocody)" required minlength="3" maxlength="200" style="grid-column:1/-1"/>
+      <label style="font-size:11px">Type<select name="type_bien" class="form-input">${types.map(t=>`<option ${t==='villa'?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label style="font-size:11px">Proposé en<select name="mode" class="form-input">${Object.entries(_MODE_BIEN).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+      <label style="font-size:11px">Prix<input name="prix" class="form-input" inputmode="decimal" placeholder="FCFA"/></label>
+      <label style="font-size:11px">Devise<select name="devise" class="form-input"><option>XOF</option><option>EUR</option><option>USD</option></select></label>
+      <label style="font-size:11px">Ville<input name="ville" class="form-input" value="Abidjan"/></label>
+      <label style="font-size:11px">Quartier<input name="quartier" class="form-input"/></label>
+      <label style="font-size:11px">Chambres<input name="nb_chambres" class="form-input" inputmode="numeric"/></label>
+      <label style="font-size:11px">Surface bâtie (m²)<input name="surface_batie_m2" class="form-input" inputmode="decimal"/></label>
+      <label style="font-size:11px">Latitude<input name="latitude" class="form-input" inputmode="decimal"/></label>
+      <label style="font-size:11px">Longitude<input name="longitude" class="form-input" inputmode="decimal"/></label>
+      <div style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn btn-outline btn-sm" onclick="navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{this.form.latitude.value=p.coords.latitude.toFixed(6);this.form.longitude.value=p.coords.longitude.toFixed(6)},()=>showToast('error','Position indisponible'))">📍 Ma position (sur le terrain)</button>
+        <label style="font-size:11px"><input type="checkbox" name="luxe"/> Vitrine REZI Luxury 360</label></div>
+      <textarea name="description" class="form-input" rows="4" placeholder="Description" maxlength="10000" style="grid-column:1/-1"></textarea>
+      <button class="btn btn-primary" type="submit" style="grid-column:1/-1">Enregistrer en brouillon</button></form>`;
+}
+async function agenceBienCreer(f, cle){
+  const champPrix = f.mode.value==='location' ? 'loyer_mensuel' : f.mode.value==='location_saisonniere' ? 'prix_nuit' : 'prix_vente';
+  const n = v => v.trim()==='' ? null : Number(v.replace(',', '.'));
+  f.querySelector('button[type=submit]').disabled = true;
+  try {
+    const b = await _envoyerJson('/biens/', {titre:f.titre.value.trim(), type_bien:f.type_bien.value, mode:f.mode.value, devise:f.devise.value,
+      ville:f.ville.value.trim()||null, quartier:f.quartier.value.trim()||null, description:f.description.value.trim()||null, luxe:f.luxe.checked,
+      organisation_id:_orgId, [champPrix]: n(f.prix.value.replace(/\s/g,'')), nb_chambres:n(f.nb_chambres.value), surface_batie_m2:n(f.surface_batie_m2.value),
+      latitude:n(f.latitude.value), longitude:n(f.longitude.value)}, 'POST', cle);
+    showToast('success','Bien enregistré'); agenceBien(b.id);
+  } catch(e){ showToast('error', e.message); f.querySelector('button[type=submit]').disabled = false; }
+}
+
+let _bienCourant = null;
+async function agenceBien(id){
+  const a = document.getElementById('agence-zone');
+  const b = _bienCourant = await apiCompte(`/biens/${id}`);
+  const [docs, mandats] = b.peut_modifier ? await Promise.all([apiCompte(`/biens/${id}/documents`).catch(()=>[]), apiCompte(`/biens/${id}/mandats`).catch(()=>[])]) : [[],[]];
+  const scenes = (b.medias||[]).filter(m=>m.type==='visite_360' && m.url.startsWith('/uploads/'));
+  const pieces = [...new Set([...(b.medias||[]).map(m=>m.piece).filter(Boolean),'Entrée','Salon','Salle à manger','Cuisine','Chambre 1','Chambre 2','Salle d\'eau','Terrasse','Jardin','Piscine','Façade'])];
+  const prix = _prixBien(b);
+  a.innerHTML = `<button class="btn btn-outline btn-sm" onclick="agenceBiens(document.getElementById('agence-zone'))" style="margin-bottom:8px">← Biens</button>
+    <div style="font-size:11px;color:var(--text-muted)">${esc(b.reference)} · ${esc(_MODE_BIEN[b.mode]||b.mode)} · ${esc(b.type_bien)}</div>
+    <div style="font-weight:800;font-size:16px">${esc(b.titre)}</div>
+    <div style="color:var(--accent);font-weight:700">${prix!=null?formatPrice(prix,b.devise)+_suffixeBien(b):'Prix à définir'}</div>
+    ${b.peut_modifier?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
+      <select class="form-input" style="max-width:180px" onchange="agenceBienAgir(()=>_envoyerJson('/biens/${b.id}/statut',{statut:this.value}),'Statut mis à jour')">${Object.entries(_STATUT_BIEN).map(([k,v])=>`<option value="${k}" ${k===b.statut?'selected':''}>${v}</option>`).join('')}</select>
+      <label class="btn btn-outline btn-sm" style="font-size:11px"><input type="checkbox" ${b.luxe?'checked':''} onchange="agenceBienLuxe()"/> Vitrine Luxury 360</label>
+      ${b.luxe?`<a class="btn btn-sm" style="font-size:11px;background:#0b0f1a;color:#f5a623" href="/pro/luxe/${b.id}" target="_blank">Voir la vitrine ↗</a>`:''}
+      <button class="btn btn-danger btn-sm" style="font-size:11px" onclick="agenceBienRetirer()">Retirer ce bien</button></div>
+      <p style="font-size:10px;color:var(--text-muted)">Le bien apparaît sur la carte du site (Louer / Acheter) dès qu'il est « Disponible », « Sous mandat » ou « Sous offre », avec ses coordonnées GPS.</p>`:''}
+    <div id="bien-immersion" style="margin:8px 0"></div>
+    <div class="dash-section"><h3>Médias</h3>
+      ${(b.medias||[]).length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px">${b.medias.map(m=>`<div style="position:relative">
+        ${m.type==='photo'?`<img src="${esc(m.url)}" alt="${esc(m.piece||'')}" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px"/>`
+          :`<a href="${esc(m.url)}" target="_blank" rel="noopener" style="display:grid;place-items:center;aspect-ratio:4/3;border-radius:8px;background:var(--surface2);font-size:11px;text-align:center;color:inherit;text-decoration:none">${esc(_MEDIA[m.type]||m.type)}${m.titre?`<br/><span style="font-size:10px;color:var(--text-muted)">${esc(m.titre)}</span>`:''}</a>`}
+        ${m.piece?`<span style="position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;padding:1px 6px;border-radius:4px">${esc(m.piece)}</span>`:''}
+        ${b.peut_modifier?`<button aria-label="Retirer ce média" onclick="agenceMediaRetirer(${m.id})" style="position:absolute;right:4px;top:4px;width:26px;height:26px;border-radius:50%;border:none;background:rgba(255,255,255,.9);color:#dc2626;cursor:pointer">×</button>`:''}</div>`).join('')}</div>`
+        :'<p style="font-size:12px;color:var(--text-muted)">Aucun média.</p>'}
+      ${b.peut_modifier?`<form onsubmit="event.preventDefault();agenceMediaAjouter(this)" style="display:grid;gap:6px;margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
+        <div style="display:flex;gap:5px;flex-wrap:wrap">${Object.entries(_MEDIA).map(([k,v])=>`<label class="btn btn-outline btn-sm" style="font-size:11px"><input type="radio" name="type" value="${k}" ${k==='photo'?'checked':''} onchange="agenceMediaType(this.form)"/> ${v}</label>`).join('')}</div>
+        <div class="media-aide" style="font-size:10px;color:var(--text-muted)">${_AIDE_MEDIA.photo.aide}</div>
+        <input type="file" name="fichier" class="form-input" accept="${_AIDE_MEDIA.photo.accept}" capture="environment"/>
+        <input type="url" name="url" class="form-input" placeholder="… ou lien https" style="display:none"/>
+        <input name="piece" class="form-input" list="pieces-bien" placeholder="Pièce (Salon, Cuisine, Chambre 1…)"/><datalist id="pieces-bien">${pieces.map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+        <input name="titre" class="form-input" placeholder="Titre (facultatif)" maxlength="200"/>
+        <button class="btn btn-primary btn-sm" type="submit">Ajouter</button></form>`:''}
+    </div>
+    ${b.peut_modifier&&scenes.length>1?`<div class="dash-section"><h3>Visite à plusieurs pièces : passages</h3>
+      <p style="font-size:11px;color:var(--text-muted)">1. Affichez la pièce de départ (boutons sous la visite). 2. Choisissez la pièce d'arrivée. 3. Cliquez dans l'image à l'endroit de la porte : une flèche dorée y est placée.</p>
+      <select id="passage-cible" class="form-input" style="max-width:260px"><option value="">— pièce d'arrivée —</option>${scenes.map((s,i)=>`<option value="${s.id}">${esc(nomPiece(s,i))}</option>`).join('')}</select>
+      <div id="passages-liste" style="margin-top:6px"></div></div>`:''}
+    <div class="dash-section"><h3>Caractéristiques</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px">
+      <span style="color:var(--text-muted)">Chambres</span><span>${b.nb_chambres??'—'}</span><span style="color:var(--text-muted)">Pièces</span><span>${b.nb_pieces??'—'}</span>
+      <span style="color:var(--text-muted)">Surface bâtie</span><span>${b.surface_batie_m2?esc(b.surface_batie_m2)+' m²':'—'}</span><span style="color:var(--text-muted)">Terrain</span><span>${b.surface_terrain_m2?esc(b.surface_terrain_m2)+' m²':'—'}</span>
+      <span style="color:var(--text-muted)">Localisation</span><span>${esc([b.quartier,b.commune,b.ville].filter(Boolean).join(', ')||'—')}</span><span style="color:var(--text-muted)">GPS</span><span>${b.latitude!=null?`${Number(b.latitude).toFixed(5)}, ${Number(b.longitude).toFixed(5)}`:'—'}</span></div>
+      ${b.description?`<p style="font-size:12px;white-space:pre-line;margin-top:8px">${esc(b.description)}</p>`:''}</div>
+    ${b.peut_modifier?`<div class="dash-section"><h3>Documents fonciers et techniques</h3>
+      ${docs.length?docs.map(d=>`<div style="font-size:12px;padding:3px 0"><a href="#" onclick="event.preventDefault();compteTelecharger('/biens/${b.id}/documents/${d.id}/fichier','${esc(d.nom)}')">📄 ${esc(d.nom)}</a> <span style="font-size:10px;color:var(--text-muted)">${esc(_DOCS_BIEN[d.type]||d.type)}${d.public?' · visible des acheteurs':' · privé'}</span></div>`).join(''):'<p style="font-size:12px;color:var(--text-muted)">Aucun document.</p>'}
+      <form onsubmit="event.preventDefault();agenceDocAjouter(this)" style="display:grid;gap:6px;margin-top:8px;max-width:420px">
+        <select name="type" class="form-input">${Object.entries(_DOCS_BIEN).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+        <input name="nom" class="form-input" placeholder="Nom du document" required maxlength="200"/>
+        <input type="file" name="fichier" class="form-input" accept="application/pdf,image/jpeg,image/png" required/>
+        <label style="font-size:11px"><input type="checkbox" name="public"/> Visible des acheteurs intéressés</label>
+        <button class="btn btn-outline btn-sm" type="submit">Déposer</button></form></div>
+    <div class="dash-section"><h3>Mandats</h3>
+      ${mandats.length?mandats.map(m=>`<div style="font-size:12px;padding:3px 0">${esc(m.type)} ${m.numero?'n° '+esc(m.numero):''} · du ${_dateFr(m.date_debut)}${m.date_fin?' au '+_dateFr(m.date_fin):''}${m.commission_pct!=null?' · '+esc(m.commission_pct)+' %':''} · <b>${esc(m.statut)}</b></div>`).join(''):'<p style="font-size:12px;color:var(--text-muted)">Aucun mandat.</p>'}
+      <form onsubmit="event.preventDefault();agenceMandatAjouter(this)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-top:8px">
+        <select name="type" class="form-input"><option value="simple">Simple</option><option value="exclusif">Exclusif</option><option value="gestion_locative">Gestion locative</option></select>
+        <input name="numero" class="form-input" placeholder="N° (facultatif)" maxlength="50"/>
+        <input name="date_debut" type="date" class="form-input" required value="${new Date().toISOString().slice(0,10)}"/>
+        <input name="date_fin" type="date" class="form-input"/>
+        <input name="commission_pct" class="form-input" inputmode="decimal" placeholder="Commission %"/>
+        <button class="btn btn-outline btn-sm" type="submit">Ajouter le mandat</button></form></div>`:''}`;
+  // Visite 360 (même visionneuse que la fiche publique) + placement des passages
+  if(scenes.length){
+    _apresVue['bien-immersion'] = (vue, scene) => {
+      const liste = document.getElementById('passages-liste');
+      if(liste) liste.innerHTML = (scene.liens||[]).map((l,i)=>`<span style="display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border-radius:14px;padding:2px 4px 2px 10px;font-size:11px;margin:2px">→ ${esc(l.texte||'Pièce')}<button aria-label="Retirer ce passage" style="border:none;background:none;color:#dc2626;cursor:pointer" onclick="agencePassage(${scene.id},${i})">×</button></span>`).join('');
+      if(!b.peut_modifier || scenes.length<2) return;
+      vue.on('mousedown', ev => {
+        const sel = document.getElementById('passage-cible'); if(!sel || !sel.value) return;
+        const [pitch, yaw] = vue.mouseEventToCoords(ev);
+        const cible = scenes.find(s=>s.id===Number(sel.value)); if(!cible || cible.id===scene.id) return;
+        const liens = [...(scene.liens||[]), {vers: cible.id, pitch, yaw, texte: nomPiece(cible, scenes.indexOf(cible))}];
+        sel.value = '';
+        agenceBienAgir(()=>_envoyerJson(`/biens/${b.id}/medias/${scene.id}`, {liens}, 'PATCH'), `Passage vers « ${nomPiece(cible, scenes.indexOf(cible))} » placé`, scene.id);
+      });
+    };
+    afficherVisite('bien-immersion', scenes, _sceneBien || scenes[0].id);
+  }
+  _sceneBien = null;
+}
+let _sceneBien = null;
+async function agencePassage(sceneId, i){
+  const s = (_bienCourant.medias||[]).find(m=>m.id===sceneId); if(!s) return;
+  const liens = (s.liens||[]).filter((_,j)=>j!==i);
+  agenceBienAgir(()=>_envoyerJson(`/biens/${_bienCourant.id}/medias/${sceneId}`, {liens}, 'PATCH'), 'Passage retiré', sceneId);
+}
+async function agenceBienAgir(f, ok, sceneId){
+  try { await f(); showToast('success', ok); _sceneBien = sceneId || null; agenceBien(_bienCourant.id); } catch(e){ showToast('error', e.message); }
+}
+function agenceBienLuxe(){
+  const b = _bienCourant;
+  const champs = ['titre','description','type_bien','categorie','mode','organisation_id','prix_vente','loyer_mensuel','prix_nuit','devise','surface_terrain_m2','surface_batie_m2','nb_pieces','nb_chambres','nb_salles_eau','equipements','adresse','ville','commune','quartier','latitude','longitude','parcelle_id','batiment_id','lot_id','video_url','visite_360_url','modele_3d_url'];
+  const corps = Object.fromEntries(champs.map(k=>[k, b[k]??null])); corps.luxe = !b.luxe;
+  agenceBienAgir(()=>_envoyerJson(`/biens/${b.id}`, corps, 'PUT'), b.luxe ? 'Vitrine Luxury 360 désactivée' : 'Vitrine Luxury 360 activée');
+}
+async function agenceBienRetirer(){
+  if(!confirm(`Retirer « ${_bienCourant.titre} » des listes ? Rien n'est effacé : il reste dans l'historique.`)) return;
+  try { await apiCompte(`/biens/${_bienCourant.id}`, {method:'DELETE'}); showToast('success','Bien retiré'); agenceBiens(document.getElementById('agence-zone')); }
+  catch(e){ showToast('error', e.message); }
+}
+async function agenceMediaRetirer(id){
+  if(!confirm('Retirer ce média ?')) return;
+  agenceBienAgir(()=>apiCompte(`/biens/${_bienCourant.id}/medias/${id}`, {method:'DELETE'}), 'Média retiré');
+}
+function agenceMediaType(f){
+  const t = f.type.value, info = _AIDE_MEDIA[t];
+  f.querySelector('.media-aide').textContent = info.aide;
+  f.fichier.style.display = info.accept ? '' : 'none'; f.fichier.accept = info.accept; f.fichier.value = '';
+  f.url.style.display = info.url ? '' : 'none';
+  f.piece.style.display = (t==='photo'||t==='visite_360') ? '' : 'none';
+}
+async function agenceMediaAjouter(f){
+  const corps = new FormData(); const t = f.type.value;
+  corps.append('type', t);
+  if(f.titre.value.trim()) corps.append('titre', f.titre.value.trim());
+  if(f.piece.value.trim() && (t==='photo'||t==='visite_360')) corps.append('piece', f.piece.value.trim());
+  if(f.fichier.files[0]) corps.append('fichier', f.fichier.files[0]);
+  else if(f.url.value.trim()) corps.append('url', f.url.value.trim());
+  else return showToast('error', _AIDE_MEDIA[t].accept ? 'Choisissez un fichier ou indiquez un lien https.' : 'Indiquez un lien https.');
+  const btn = f.querySelector('button[type=submit]'); if(btn.disabled) return; btn.disabled = true; btn.textContent = 'Envoi…';
+  agenceBienAgir(()=>apiCompte(`/biens/${_bienCourant.id}/medias`, {method:'POST', body:corps}), `${_MEDIA[t]} ajoutée`);
+}
+async function agenceDocAjouter(f){
+  const corps = new FormData(); corps.append('type', f.type.value); corps.append('nom', f.nom.value.trim()); corps.append('public', f.public.checked ? 'true' : 'false'); corps.append('fichier', f.fichier.files[0]);
+  f.querySelector('button').disabled = true;
+  agenceBienAgir(()=>apiCompte(`/biens/${_bienCourant.id}/documents`, {method:'POST', body:corps}), 'Document déposé');
+}
+async function agenceMandatAjouter(f){
+  const n = v => v.trim()==='' ? null : v.trim();
+  agenceBienAgir(()=>_envoyerJson(`/biens/${_bienCourant.id}/mandats`, {organisation_id:_orgId, type:f.type.value, numero:n(f.numero.value),
+    date_debut:f.date_debut.value, date_fin:n(f.date_fin.value), commission_pct: f.commission_pct.value.trim() ? Number(f.commission_pct.value.replace(',','.')) : null}), 'Mandat enregistré');
 }
 
 async function basculerDisponibilite(id, bouton){
