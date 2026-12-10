@@ -309,6 +309,12 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .form-group label{display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
 .form-group input,.form-group select,.form-group textarea{width:100%;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:10px 12px;font-size:13px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s;}
 .form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);}
+/* Champs des espaces compte / agence : même apparence que les formulaires du site */
+.form-input{width:100%;box-sizing:border-box;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:9px 12px;font-size:13px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--text-muted)}
+textarea.form-input{resize:vertical;line-height:1.5}
+input[type=file].form-input{padding:7px 10px}
 .form-group textarea{min-height:80px;resize:vertical;}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .form-hint{font-size:11px;color:var(--text-muted);margin-top:4px;}
@@ -2365,6 +2371,39 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   /* Démobanner en haut sur mobile */
   .demo-banner{top:52px;bottom:auto;}
 }
+
+/* Onglets de l'espace agence sur plusieurs lignes dès qu'on n'est plus sur téléphone */
+@media (min-width:769px){#compte-onglet > div:nth-child(2){flex-wrap:wrap;overflow:visible!important}}
+/* ══ REZI TABLETTE (écran tactile de 769 à 1366 px : iPad, tablettes Android) ══
+   Espace de travail plein écran, cibles tactiles de 44 px, onglets sur plusieurs lignes,
+   grilles plus larges. Le bureau (> 1366 px) et le téléphone (≤ 768 px) ne changent pas. */
+@media (min-width:769px) and (max-width:1366px) and (pointer:coarse){
+  #modal-profile .modal{max-width:none!important;width:100vw;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
+  #modal-profile .dash-sidebar{width:210px}
+  #modal-profile .dash-nav-item{min-height:44px;font-size:13px}
+  #modal-profile .dash-content{padding:26px 30px}
+  #modal-profile .btn-sm{min-height:40px;padding-left:14px;padding-right:14px}
+  #modal-profile .form-input,#modal-profile select,#modal-profile input:not([type=checkbox]):not([type=radio]){min-height:42px;font-size:14px}
+  #modal-profile .resa-row{min-height:52px}
+  #modal-bien .modal{max-width:min(980px,96vw)!important}
+}
+@media (min-width:1025px) and (max-width:1366px) and (pointer:coarse){
+  #agence-zone [style*="minmax(210px,1fr)"]{grid-template-columns:repeat(3,1fr)!important}
+}
+/* Présentation au client : plein écran, lisible à un mètre, navigation par glissement ou flèches */
+#presentation{position:fixed;inset:0;z-index:10050;background:#05070d;color:#fff;display:none;flex-direction:column}
+#presentation.ouvert{display:flex}
+#presentation .pr-haut{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;padding-top:max(14px,env(safe-area-inset-top))}
+#presentation .pr-scene{flex:1;position:relative;overflow:hidden;display:grid;place-items:center}
+#presentation .pr-scene img{max-width:100%;max-height:100%;object-fit:contain}
+#presentation .pr-bas{display:flex;gap:8px;overflow-x:auto;padding:12px 20px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#presentation .pr-bas button{flex-shrink:0;min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;padding:0 16px;font-weight:600;font-size:14px;cursor:pointer}
+#presentation .pr-bas button[aria-current="true"]{background:#f5a623;color:#0b0f1a;border-color:#f5a623}
+#presentation .immersion-vue{height:min(70vh,760px)!important}
+#presentation .immersion-titre,#presentation .immersion-aide{color:rgba(255,255,255,.8)}
+#presentation .pr-fleche{position:absolute;top:50%;transform:translateY(-50%);width:56px;height:56px;border-radius:50%;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:22px;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){#presentation .pr-scene>*{animation:prEntree .25s cubic-bezier(.23,1,.32,1)}}
+@keyframes prEntree{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -3376,6 +3415,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 </div>
 
 <!-- ══ MODAL DASHBOARD ══ -->
+<div id="presentation" role="dialog" aria-modal="true" aria-label="Présentation du bien"></div>
 <div class="modal-overlay" id="modal-profile">
   <div class="modal modal-lg" style="max-width:820px;padding:0;overflow:hidden;border-radius:18px;height:90vh;max-height:90vh;display:flex;flex-direction:column">
     <div id="dashboard-root"></div>
@@ -3808,6 +3848,7 @@ function ouvrirDetailBien(r){
     <div id="environnement-b${b.id}"></div>
     <div class="bien-actions">
       ${a360||b.luxe?`<a class="btn btn-primary" href="/pro/luxe/${b.id}" style="text-decoration:none"><i class="fas fa-vr-cardboard"></i> Visite 360° / 3D</a>`:''}
+      <button class="btn btn-outline" onclick="presenterBien(${b.id})"><i class="fas fa-expand"></i> Plein écran</button>
       <button class="btn btn-outline" onclick="closeModal('modal-bien');afficherItineraire(${r.id})"><i class="fas fa-route"></i> Itinéraire</button>
       <button class="btn btn-outline" onclick="commanderYango(${r.latitude},${r.longitude},'${esc(b.titre).replace(/'/g,"\\'")}')"><i class="fas fa-taxi"></i> Y aller (Yango)</button>
     </div>
@@ -10279,6 +10320,7 @@ async function agenceBien(id){
       <label class="btn btn-outline btn-sm" style="font-size:11px"><input type="checkbox" ${b.luxe?'checked':''} onchange="agenceBienLuxe()"/> Vitrine Luxury 360</label>
       ${b.luxe?`<a class="btn btn-sm" style="font-size:11px;background:#0b0f1a;color:#f5a623" href="/pro/luxe/${b.id}" target="_blank">Voir la vitrine ↗</a>`:''}
       <button class="btn btn-danger btn-sm" style="font-size:11px" onclick="agenceBienRetirer()">Retirer ce bien</button></div>
+    <button class="btn btn-primary" style="margin:4px 0 8px" onclick="presenterBien(${b.id})">📽️ Présenter au client (plein écran)</button>
       <p style="font-size:10px;color:var(--text-muted)">Le bien apparaît sur la carte du site (Louer / Acheter) dès qu'il est « Disponible », « Sous mandat » ou « Sous offre », avec ses coordonnées GPS.</p>`:''}
     <div id="bien-immersion" style="margin:8px 0"></div>
     <div class="dash-section"><h3>Médias</h3>
@@ -10768,6 +10810,79 @@ async function agenceSupprimer(f){
   try { const r = await _envoyerJson(`/organisations/${_orgId}`, {confirmation: f.confirmation.value.trim()}, 'DELETE');
         showToast('success', r.message || 'Organisation supprimée'); localStorage.removeItem('rezi_org'); _orgId = null; _sousOnglet = 'tdb'; compteAgence(); }
   catch(e){ showToast('error', e.message); }
+}
+
+
+// ══ PRÉSENTATION AU CLIENT (tablette) : fiche, photos, visite 360°, plans, maquette 3D, en plein écran ══
+let _pres = null;
+async function presenterBien(bienId){
+  const el = document.getElementById('presentation');
+  let b;
+  try { b = await (await fetch(`${API}/biens/${bienId}`, {headers: state.token?{'Authorization':`Bearer ${state.token}`}:{}})).json(); }
+  catch(e){ return showToast('error', 'Bien introuvable'); }
+  if(!b || !b.id) return showToast('error', 'Bien introuvable');
+  const m = b.medias || [];
+  const scenes = m.filter(x=>x.type==='visite_360' && x.url.startsWith('/uploads/'));
+  const diapos = [{t:'fiche', titre:'Le bien'}];
+  m.filter(x=>x.type==='photo').forEach((x,i)=>diapos.push({t:'photo', titre:x.piece||`Photo ${i+1}`, url:x.url}));
+  if(scenes.length) diapos.push({t:'360', titre:'Visite 360°'});
+  m.filter(x=>x.type==='plan').forEach((x,i)=>diapos.push({t:'plan', titre:x.titre||`Plan ${i+1}`, url:x.url}));
+  const m3d = m.find(x=>x.type==='modele_3d') || (b.modele_3d_url?{url:b.modele_3d_url}:null);
+  if(m3d) diapos.push({t:'3d', titre:'Maquette 3D', url:m3d.url});
+  _pres = {b, diapos, scenes, i:0};
+  el.innerHTML = `<div class="pr-haut"><div><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#f5a623">${esc(b.reference)} · ${esc(_MODE_BIEN[b.mode]||b.mode)}</div>
+      <div style="font-family:'Playfair Display',serif;font-size:22px">${esc(b.titre)}</div></div>
+      <button onclick="fermerPresentation()" aria-label="Fermer la présentation" style="min-width:48px;min-height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:22px;cursor:pointer">×</button></div>
+    <div class="pr-scene" id="pr-scene"></div>
+    <div class="pr-bas" id="pr-bas">${diapos.map((d,i)=>`<button onclick="diapo(${i})">${esc(d.titre)}</button>`).join('')}</div>`;
+  el.classList.add('ouvert'); document.body.style.overflow = 'hidden';
+  // glisser du doigt pour changer de vue (sauf dans la visite 360° et la 3D, qui utilisent le glissement)
+  let x0 = null;
+  el.querySelector('#pr-scene').addEventListener('touchstart', e=>{ x0 = ['photo','plan','fiche'].includes(_pres.diapos[_pres.i].t) ? e.touches[0].clientX : null; }, {passive:true});
+  el.querySelector('#pr-scene').addEventListener('touchend', e=>{ if(x0===null) return; const dx = e.changedTouches[0].clientX - x0; if(Math.abs(dx)>60) diapo(_pres.i + (dx<0?1:-1)); x0 = null; }, {passive:true});
+  document.addEventListener('keydown', _clavierPresentation);
+  diapo(0);
+}
+function _clavierPresentation(e){
+  if(!_pres) return;
+  if(e.key==='Escape') fermerPresentation();
+  else if(e.key==='ArrowRight') diapo(_pres.i+1);
+  else if(e.key==='ArrowLeft') diapo(_pres.i-1);
+}
+function fermerPresentation(){
+  document.getElementById('presentation').classList.remove('ouvert'); document.getElementById('presentation').innerHTML = '';
+  document.body.style.overflow = ''; document.removeEventListener('keydown', _clavierPresentation); _pres = null;
+  // une seule visionneuse 360° à la fois : la remettre dans la page restée en dessous
+  Object.keys(_scenes).filter(id=>id!=='pr-360' && document.getElementById(id)).forEach(id=>afficherVisite(id, _scenes[id], _scenes[id][0].id, _extra[id]));
+}
+function diapo(i){
+  const p = _pres; if(!p) return;
+  p.i = Math.max(0, Math.min(p.diapos.length-1, i));
+  const d = p.diapos[p.i], b = p.b, z = document.getElementById('pr-scene');
+  document.querySelectorAll('#pr-bas button').forEach((x,j)=>x.setAttribute('aria-current', j===p.i));
+  document.querySelectorAll('#pr-bas button')[p.i]?.scrollIntoView({inline:'center', block:'nearest'});
+  const fleches = `${p.i>0?'<button class="pr-fleche" style="left:14px" aria-label="Précédent" onclick="diapo(_pres.i-1)">‹</button>':''}${p.i<p.diapos.length-1?'<button class="pr-fleche" style="right:14px" aria-label="Suivant" onclick="diapo(_pres.i+1)">›</button>':''}`;
+  if(d.t==='fiche'){
+    const prix = _prixBien(b);
+    const ligne = (l,v)=>v==null||v===''?'':`<div style="display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)"><span style="color:rgba(255,255,255,.6)">${l}</span><b>${esc(String(v))}</b></div>`;
+    z.innerHTML = `<div style="width:min(760px,92vw);max-height:100%;overflow:auto;padding:10px 0">
+      <div style="font-family:'Playfair Display',serif;font-size:clamp(28px,4vw,44px);color:#f5a623">${prix!=null?formatPrice(prix,b.devise)+_suffixeBien(b):''}</div>
+      <div style="font-size:16px;color:rgba(255,255,255,.75);margin:6px 0 18px">${esc([b.quartier,b.commune,b.ville].filter(Boolean).join(', '))}</div>
+      <div style="font-size:16px">${ligne('Type',b.type_bien)}${ligne('Pièces',b.nb_pieces)}${ligne('Chambres',b.nb_chambres)}${ligne("Salles d'eau",b.nb_salles_eau)}${ligne('Surface bâtie',b.surface_batie_m2?b.surface_batie_m2+' m²':null)}${ligne('Terrain',b.surface_terrain_m2?b.surface_terrain_m2+' m²':null)}</div>
+      ${b.description?`<p style="font-size:16px;line-height:1.7;white-space:pre-line;color:rgba(255,255,255,.85);margin-top:18px">${esc(b.description)}</p>`:''}
+      <div id="environnement-b${b.id}" style="margin-top:14px"></div></div>${fleches}`;
+    chargerEnvironnement(b.id);
+  } else if(d.t==='photo' || (d.t==='plan' && !/\.pdf($|\?)/i.test(d.url))){
+    z.innerHTML = `<img src="${esc(d.url)}" alt="${esc(d.titre)}"/>${fleches}`;
+  } else if(d.t==='plan'){
+    z.innerHTML = `<iframe src="${esc(d.url)}" title="${esc(d.titre)}" style="width:100%;height:100%;border:0;background:#fff"></iframe>${fleches}`;
+  } else if(d.t==='360'){
+    z.innerHTML = `<div id="pr-360" style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 10px"></div>${fleches}`;
+    afficherVisite('pr-360', p.scenes, p.scenes[0].id);
+  } else if(d.t==='3d'){
+    z.innerHTML = `<div id="pr-3d" style="width:100%;height:100%"></div>${fleches}`;
+    afficherMaquette3D('pr-3d', d.url);
+  }
 }
 
 async function basculerDisponibilite(id, bouton){

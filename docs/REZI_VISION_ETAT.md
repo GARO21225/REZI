@@ -33,7 +33,7 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 |---|---|
 | Web (site) | Une seule application ; espace client et espace agence dans le compte ; adaptée au téléphone (vérifié 390 px) |
 | Mobile (Flutter) | Recherche, fiches, favoris, réservations, messagerie, dossiers, locations, prospects / agenda / photos pour les agents. **Manque** : 360°, offres |
-| Tablette | **ABSENT** : pas d'organisation en panneaux spécifique (le site s'affiche, mais sans disposition pensée pour la tablette) |
+| Tablette | PARTIEL : sur écran tactile de 769 à 1366 px, espace de travail plein écran (cibles tactiles 44 px, onglets visibles) ; **présentation au client** plein écran (fiche, photos, 360°, plans, 3D, glisser / flèches). Reste : mode inspection / relevés terrain hors ligne |
 | Luxury 360 | `/pro/luxe/<id>` : vitrine premium, 360°, 3D, quartier, demande de visite privée |
 
 ## Infrastructure
@@ -49,6 +49,6 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 ## Prochaines étapes, dans l'ordre
 
 1. ~~Faire une offre~~ et ~~Autour du bien~~ : faits (10/12/2026).
-2. **Expérience tablette** : panneaux carte + fiche côte à côte, mode présentation client, inspections.
+2. **Tablette** : mode inspection / relevé terrain (check-list par pièce, photos, hors ligne).
 3. Application mobile : 360° et offres.
 4. Messagerie : conversations de groupe et recherche dans le site.
