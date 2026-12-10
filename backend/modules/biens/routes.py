@@ -646,6 +646,20 @@ def creer_batiment(data: BatimentIn, request: Request, user: User = Depends(get_
     return batiment_dict(db, bat)
 
 
+@router.get("/structure/batiments")
+def lister_batiments(organisation_id: Optional[int] = None, user: User = Depends(get_current_active_user),
+                     db: Session = Depends(get_db)):
+    """Bâtiments d'une organisation (membres, y compris lecteurs) ou, sans organisation, ceux que j'ai créés."""
+    q = db.query(Batiment)
+    if organisation_id:
+        if not role_dans(db, user, organisation_id) and user.role != "admin":
+            raise HTTPException(403, "Réservé aux membres de l'organisation")
+        q = q.filter(Batiment.organisation_id == organisation_id)
+    else:
+        q = q.filter(Batiment.cree_par == user.id)
+    return [batiment_dict(db, b) for b in q.order_by(Batiment.nom).limit(500).all()]
+
+
 @router.get("/structure/batiments/{batiment_id}")
 def lire_batiment(batiment_id: int, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
     return batiment_dict(db, _batiment_modifiable(db, user, batiment_id))
