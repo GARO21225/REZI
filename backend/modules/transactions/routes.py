@@ -523,7 +523,9 @@ def deposer(tx_id: int, request: Request, type: str = Form(...), nom: str = Form
     d = DocumentTransaction(transaction_id=tx.id, etape_code=etape_code, type=type, nom=nom[:200], chemin=chemin,
                             taille=taille, roles_autorises=autorises or None, depose_par=user.id)
     db.add(d)
-    _message_systeme(db, tx, f"Document déposé : {nom[:200]}" + (f" (visible : {', '.join(autorises)})" if autorises else ""))
+    # Fil visible de TOUS les participants : le nom d'un document réservé n'y figure pas
+    _message_systeme(db, tx, f"Document réservé déposé (visible : {', '.join(autorises)})" if autorises
+                     else f"Document déposé : {nom[:200]}")
     db.commit()
     journaliser(db, user, "transaction.document_depose", "transaction", tx.id, {"document_id": d.id, "type": type}, request)
     return {"id": d.id, "type": d.type, "nom": d.nom, "roles_autorises": d.roles_autorises or []}

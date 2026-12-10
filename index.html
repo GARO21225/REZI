@@ -9819,6 +9819,7 @@ async function compteSejours(){
 
 async function compteTransactions(id){
   const z = _zone(); if(!z) return;
+  _retourDossier = null;
   if(id) return compteDossier(id);
   const txs = await apiCompte('/transactions/');
   if(!txs.length){ z.innerHTML = _vide('fa-handshake','Aucun dossier','Quand vous achetez ou vendez un bien avec une agence, le dossier (étapes, documents, échanges avec le notaire, le géomètre, la banque…) apparaît ici.'); return; }
@@ -9835,7 +9836,7 @@ async function compteDossier(id){
   const [d, fil] = await Promise.all([apiCompte(`/transactions/${id}`), apiCompte(`/transactions/${id}/messages`).catch(()=>[])]);
   const pastille = s => ({validee:'#22c55e', en_cours:'var(--accent)', sautee:'#94a3b8'}[s] || 'var(--border)');
   z.innerHTML = `
-    <button class="btn btn-outline btn-sm" onclick="compteTransactions()" style="margin-bottom:10px">← Mes dossiers</button>
+    <button class="btn btn-outline btn-sm" onclick="${_retourDossier==='agence'?'_retourDossier=null;compteAgence()':'compteTransactions()'}" style="margin-bottom:10px">← ${_retourDossier==='agence'?'Ventes':'Mes dossiers'}</button>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
       <div><div style="font-size:11px;color:var(--text-muted)">${esc(d.reference)} · ${esc(d.bien?.reference||'')}</div>
         <div style="font-weight:800;font-size:15px">${esc(d.bien?.titre||'')}</div>
@@ -9859,7 +9860,7 @@ async function compteDossier(id){
       <form onsubmit="event.preventDefault();compteEnvoyerMessage(${Number(d.id)},this)" style="display:flex;gap:6px;margin-top:8px">
         <input name="contenu" class="form-input" placeholder="Écrire aux participants…" maxlength="5000" required style="flex:1"/>
         <button class="btn btn-primary btn-sm" type="submit">Envoyer</button></form>
-    </div>`;
+    </div>${outilsDossier(d)}`;
 }
 async function compteValiderEtape(id, code){
   const commentaire = prompt('Commentaire (facultatif) — laisser vide si aucun :');
@@ -9886,6 +9887,7 @@ async function compteTelecharger(chemin, nom){
 
 async function compteLocations(id){
   const z = _zone(); if(!z) return;
+  _retourBail = null;
   if(id) return compteBail(id);
   const baux = await apiCompte('/location/baux');
   if(!baux.length){ z.innerHTML = _vide('fa-key','Aucune location','Vos baux (comme locataire ou comme bailleur) apparaîtront ici, avec les loyers et les quittances.'); return; }
@@ -9901,7 +9903,7 @@ async function compteBail(id){
   const z = _zone(); if(!z) return;
   const b = await apiCompte(`/location/baux/${id}`);
   z.innerHTML = `
-    <button class="btn btn-outline btn-sm" onclick="compteLocations()" style="margin-bottom:10px">← Mes locations</button>
+    <button class="btn btn-outline btn-sm" onclick="${_retourBail==='agence'?'_retourBail=null;compteAgence()':'compteLocations()'}" style="margin-bottom:10px">← ${_retourBail==='agence'?'Loyers':'Mes locations'}</button>
     <div style="font-weight:800;font-size:15px">${esc(b.bien?.titre||b.reference||'')}</div>
     <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px">${esc([b.bien?.adresse,b.bien?.ville].filter(Boolean).join(', '))} · Bailleur : ${esc(b.bailleur_nom)} · Locataire : ${esc(b.locataire_nom)}</div>
     <div class="dash-grid" style="grid-template-columns:1fr 1fr 1fr">
@@ -9914,7 +9916,7 @@ async function compteBail(id){
         <div style="font-size:10px;color:var(--text-muted)">à payer avant le ${_dateFr(e.date_limite)} · payé ${formatPrice(e.montant_paye,b.devise)} / ${formatPrice(e.montant_du,b.devise)}</div></div>
         <div style="text-align:right;font-size:11px"><span class="resa-status ${e.statut==='payee'?'confirmee':e.statut==='en_retard'?'annulee':'en_attente'}">${esc(_STATUT_ECH[e.statut]||e.statut)}</span>
         ${e.quittance_numero?`<br/><a href="#" style="font-size:10px" onclick="event.preventDefault();compteQuittance(${Number(e.id)})">🧾 Quittance</a>`:''}</div></div>`).join('')||'<p style="font-size:12px;color:var(--text-muted)">Aucune échéance.</p>'}</div>
-    ${b.je_gere?`<p style="font-size:11px;color:var(--text-muted)">Encaissements, relances et résiliation : <a href="/pro/locations/${Number(b.id)}">ouvrir dans l'espace agence</a>.</p>`:''}`;
+    ${outilsBail(b)}`;
 }
 async function compteQuittance(echeanceId){
   try {
@@ -9927,7 +9929,7 @@ async function compteQuittance(echeanceId){
 // ══ ESPACE AGENCE (dans le site) : agence, tableau de bord, demandes, clients, affaires, agenda ══
 // Mêmes routes que l'ancien espace /pro/ ; transféré ici pour une seule application REZI.
 let _orgs = [], _orgId = Number(localStorage.getItem('rezi_org')) || null, _sousOnglet = 'tdb';
-const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['agenda','📅 Agenda'],['autres','🧰 Ventes, loyers…']];
+const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['ventes','🤝 Ventes'],['loyers','🔑 Loyers'],['agenda','📅 Agenda'],['autres','🧰 Patrimoine, carte…']];
 const _STATUT_LEAD = {nouveau:'Nouvelle', contacte:'Contacté', qualifie:'Qualifié', converti:'Convertie', perdu:'Perdue'};
 const _ETAPES_OPP = [['decouverte','Découverte'],['visite','Visite'],['offre','Offre'],['negociation','Négociation'],['accord','Accord'],['gagnee','Gagnée'],['perdue','Perdue']];
 const _cleEnvoi = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
@@ -9958,6 +9960,8 @@ async function compteAgence(){
     else if(_sousOnglet==='clients') await agenceClients(a);
     else if(_sousOnglet==='affaires') await agenceAffaires(a);
     else if(_sousOnglet==='agenda') await agenceAgenda(a);
+    else if(_sousOnglet==='ventes') await agenceVentes(a);
+    else if(_sousOnglet==='loyers') await agenceLoyers(a);
     else agenceAutres(a);
   } catch(e){ a.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`; }
 }
@@ -10112,8 +10116,6 @@ function agenceAutres(a){
   // Modules pas encore transférés dans le site : ouverts dans l'espace d'origine (même compte, mêmes données)
   const lien = (href, icone, titre, texte)=>`<a href="${href}" class="resa-row" style="text-decoration:none;color:inherit"><div><div style="font-weight:700;font-size:12px">${icone} ${titre}</div><div style="font-size:10px;color:var(--text-muted)">${texte}</div></div><i class="fas fa-arrow-up-right-from-square" style="font-size:10px;color:var(--text-muted)"></i></a>`;
   a.innerHTML = `<p style="font-size:11px;color:var(--text-muted);margin-bottom:8px">Ces écrans arrivent ici dans les prochaines mises à jour ; en attendant ils s'ouvrent dans l'espace agence d'origine (même compte, mêmes données).</p>`
-    + lien('/pro/transactions', '🤝', 'Ventes en cours', 'Offres, dossier notaire / géomètre / banque')
-    + lien('/pro/locations', '🔑', 'Gestion locative', 'Baux, loyers, quittances, impayés')
     + lien('/pro/patrimoine', '🏗️', 'Patrimoine', 'Bâtiments, étages, équipements, interventions')
     + lien('/pro/carte', '🗺️', 'Carte', 'Biens et zones')
     + lien('/pro/agence', '👤', 'Membres', 'Inviter ou retirer des agents');
@@ -10316,6 +10318,178 @@ async function agenceMandatAjouter(f){
   const n = v => v.trim()==='' ? null : v.trim();
   agenceBienAgir(()=>_envoyerJson(`/biens/${_bienCourant.id}/mandats`, {organisation_id:_orgId, type:f.type.value, numero:n(f.numero.value),
     date_debut:f.date_debut.value, date_fin:n(f.date_fin.value), commission_pct: f.commission_pct.value.trim() ? Number(f.commission_pct.value.replace(',','.')) : null}), 'Mandat enregistré');
+}
+
+// ══ ESPACE AGENCE · VENTES (offres + dossiers) — transféré de /pro/ ; mêmes routes /api/transactions ══
+const _STATUT_OFFRE = {soumise:'À traiter', contre_offre:'Contre-offre', acceptee:'Acceptée', refusee:'Refusée', retiree:'Retirée', expiree:'Expirée'};
+const _DOCS_TX = {titre_foncier:'Titre foncier', acd:'ACD', plan_bornage:'Plan de bornage', rapport_expertise:"Rapport d'expertise", accord_pret:'Accord de prêt', offre_signee:'Offre signée', compromis:'Compromis', acte_signe:'Acte signé', piece_identite:"Pièce d'identité", justificatif_paiement:'Justificatif de paiement', autre:'Autre'};
+let _retourDossier = null;   // 'agence' : le bouton retour du dossier ramène à l'onglet Ventes
+
+async function agenceVentes(a){
+  const [dossiers, biens] = await Promise.all([apiCompte('/transactions/'), apiCompte(`/biens/?mes_biens=true&limit=200`)]);
+  const aVendre = biens.filter(b=>(!b.organisation_id||b.organisation_id===_orgId) && ['vente','vente_location'].includes(b.mode));
+  const offres = (await Promise.all(aVendre.filter(b=>['disponible','sous_mandat','sous_offre','en_transaction'].includes(b.statut))
+    .map(b=>apiCompte(`/transactions/offres?bien_id=${b.id}`).then(l=>l.map(o=>({...o, bien:b}))).catch(()=>[])))).flat();
+  const avecDossier = new Set(dossiers.map(d=>d.bien_id));
+  const aTraiter = offres.filter(o=>o.statut==='soumise' || (o.statut==='contre_offre' && o.cote==='acheteur'));
+  const acceptees = offres.filter(o=>o.statut==='acceptee' && !avecDossier.has(o.bien_id));
+  const ligneOffre = o => `<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+      <div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">${esc(o.bien.reference)} — ${esc(o.bien.titre)}</b><span class="resa-status ${o.statut==='acceptee'?'confirmee':'en_attente'}">${esc(_STATUT_OFFRE[o.statut]||o.statut)}</span></div>
+      <div style="font-size:12px"><b style="color:var(--accent)">${formatPrice(o.montant,o.devise)}</b> <span style="font-size:10px;color:var(--text-muted)">· prix affiché ${formatPrice(o.bien.prix_vente,o.bien.devise)}${o.financement?' · financement : '+esc(o.financement):''}${o.valable_jusqu_au?' · valable jusqu\'au '+_dateFr(o.valable_jusqu_au):''}</span></div>
+      ${o.conditions?`<div style="font-size:11px;font-style:italic">« ${esc(o.conditions)} »</div>`:''}
+      <div style="display:flex;gap:5px;flex-wrap:wrap">${o.statut==='acceptee'
+        ?`<button class="btn btn-primary btn-sm" style="font-size:10px" onclick="agenceOuvrirDossier({offre_id:${o.id}})">Ouvrir le dossier de vente</button>`
+        :`<button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceOffre(${o.id},'accepter')">Accepter</button>
+          <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceOffre(${o.id},'contre_offre')">Contre-offre</button>
+          <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceOffre(${o.id},'refuser')">Refuser</button>`}</div></div>`;
+  const cle = _cleEnvoi();
+  a.innerHTML = `
+    <div class="dash-section"><h3>Offres à traiter · ${aTraiter.length + acceptees.length}</h3>${[...acceptees, ...aTraiter].map(ligneOffre).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucune offre en attente.</p>'}</div>
+    <div class="dash-section"><h3>Dossiers de vente</h3>${dossiers.length ? dossiers.map(t=>`
+      <div class="resa-row" style="cursor:pointer;flex-direction:column;align-items:stretch;gap:5px" onclick="_retourDossier='agence';compteDossier(${Number(t.id)})">
+        <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(t.reference)}</b><span class="resa-status">${esc(_STATUT_TX[t.statut]||t.statut)}</span></div>
+        <div style="height:6px;border-radius:3px;background:var(--surface2)"><div style="height:6px;border-radius:3px;background:var(--accent);width:${Math.min(100,Number(t.progression_pct)||0)}%"></div></div>
+        <div style="font-size:10px;color:var(--text-muted)">${Number(t.progression_pct)||0} % · rôle : ${esc((t.mes_roles||[]).map(r=>_ROLE_TX[r]||r).join(', '))}</div></div>`).join('') : '<p style="font-size:12px;color:var(--text-muted)">Aucun dossier.</p>'}</div>
+    <details><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Ouvrir un dossier (accord conclu hors du site)</summary>
+      <form onsubmit="event.preventDefault();agenceOuvrirDossier({bien_id:Number(this.bien.value),acheteur_email:this.email.value.trim(),montant:Number(this.montant.value.replace(/\\s/g,''))},'${cle}')" style="display:grid;gap:6px;margin-top:8px;max-width:420px">
+        <select name="bien" class="form-input" required>${aVendre.filter(b=>!avecDossier.has(b.id)).map(b=>`<option value="${b.id}">${esc(b.reference)} — ${esc(b.titre)}</option>`).join('')}</select>
+        <input name="email" type="email" class="form-input" placeholder="E-mail du compte REZI de l'acheteur" required/>
+        <input name="montant" class="form-input" inputmode="decimal" placeholder="Prix convenu (FCFA)" required/>
+        <button class="btn btn-primary btn-sm" type="submit">Ouvrir le dossier</button></form></details>`;
+}
+async function agenceOffre(id, action){
+  const corps = {action};
+  if(action==='contre_offre'){ const m = prompt('Montant de la contre-offre (FCFA) :'); if(!m) return; corps.montant = Number(m.replace(/\s/g,''));
+    const c = prompt('Conditions (facultatif) :'); if(c) corps.conditions = c.trim(); }
+  if(action==='refuser' && !confirm('Refuser cette offre ? L\'acheteur est prévenu.')) return;
+  try { await _envoyerJson(`/transactions/offres/${id}/repondre`, corps); showToast('success', action==='accepter'?'Offre acceptée — le bien passe « sous offre »':'Réponse envoyée'); compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function agenceOuvrirDossier(corps, cle){
+  try { const d = await _envoyerJson('/transactions/', corps, 'POST', cle || _cleEnvoi()); showToast('success','Dossier ouvert'); _retourDossier='agence';
+        document.getElementById('agence-zone').innerHTML = '<div id="compte-onglet"></div>'; compteDossier(d.id); }
+  catch(e){ showToast('error', e.message); }
+}
+
+// Outils du coordinateur (agence / vendeur) ajoutés sous le dossier : intervenants, documents, tâches, annulation
+function outilsDossier(d){
+  const roles = new Set(d.mes_roles||[]);
+  if(!['agence','vendeur'].some(r=>roles.has(r)) || d.statut!=='en_cours') return '';
+  const codes = d.etapes.map(e=>`<option value="${esc(e.code)}">${esc(e.libelle)}</option>`).join('');
+  return `
+    <div class="dash-section"><h3>Tâches</h3>
+      ${(d.taches||[]).map(t=>`<div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;padding:3px 0"><span style="${t.statut==='faite'?'text-decoration:line-through;color:var(--text-muted)':''}">${esc(t.titre)}${t.role_assigne?' · '+esc(_ROLE_TX[t.role_assigne]||t.role_assigne):''}${t.echeance?' · avant le '+_dateFr(t.echeance):''}</span>${t.statut!=='faite'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="dossierAgir(${d.id},()=>_envoyerJson('/transactions/${d.id}/taches/${t.id}/faite',{}),'Tâche faite')">Faite</button>`:''}</div>`).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucune tâche.</p>'}
+      <form onsubmit="event.preventDefault();dossierAgir(${d.id},()=>_envoyerJson('/transactions/${d.id}/taches',{titre:this.titre.value.trim(),role_assigne:this.role.value||null,echeance:this.echeance.value||null}),'Tâche ajoutée')" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:5px;margin-top:6px">
+        <input name="titre" class="form-input" placeholder="Ex. Fournir le titre foncier" required minlength="2" maxlength="200"/>
+        <select name="role" class="form-input"><option value="">Pour…</option>${Object.entries(_ROLE_TX).filter(([k])=>k!=='plateforme').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+        <input name="echeance" type="date" class="form-input"/><button class="btn btn-outline btn-sm" type="submit">+</button></form></div>
+    <div class="dash-section"><h3>Inviter un intervenant</h3>
+      <p style="font-size:10px;color:var(--text-muted)">Notaire, expert-géomètre, expert immobilier, banque : ils doivent avoir un compte REZI. Chacun ne voit que les documents autorisés pour son rôle.</p>
+      <form onsubmit="event.preventDefault();dossierAgir(${d.id},()=>_envoyerJson('/transactions/${d.id}/participants',{email:this.email.value.trim(),role:this.role.value}),'Intervenant ajouté')" style="display:grid;grid-template-columns:2fr 1fr auto;gap:5px">
+        <input name="email" type="email" class="form-input" placeholder="E-mail" required/>
+        <select name="role" class="form-input">${['notaire','geometre','expert','banque','agence','observateur'].map(r=>`<option value="${r}">${_ROLE_TX[r]}</option>`).join('')}</select>
+        <button class="btn btn-outline btn-sm" type="submit">Inviter</button></form></div>
+    <div class="dash-section"><h3>Déposer un document</h3>
+      <form onsubmit="event.preventDefault();dossierDocument(${d.id},this)" style="display:grid;gap:5px;max-width:460px">
+        <select name="type" class="form-input">${Object.entries(_DOCS_TX).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+        <input name="nom" class="form-input" placeholder="Nom du document" required maxlength="200"/>
+        <select name="etape" class="form-input"><option value="">Étape (facultatif)</option>${codes}</select>
+        <input type="file" name="fichier" class="form-input" required/>
+        <div style="font-size:11px">Visible par : ${['acheteur','vendeur','agence','notaire','geometre','expert','banque'].map(r=>`<label style="margin-right:6px"><input type="checkbox" name="roles" value="${r}"/> ${_ROLE_TX[r]}</label>`).join('')}<br/><span style="font-size:10px;color:var(--text-muted)">Rien de coché : tous les participants.</span></div>
+        <button class="btn btn-outline btn-sm" type="submit">Déposer</button></form></div>
+    <button class="btn btn-danger btn-sm" style="margin-top:6px" onclick="dossierAnnuler(${d.id})">Annuler la transaction</button>`;
+}
+async function dossierAgir(id, f, ok){ try { await f(); showToast('success', ok); compteDossier(id); } catch(e){ showToast('error', e.message); } }
+function dossierDocument(id, f){
+  const c = new FormData(); c.append('type', f.type.value); c.append('nom', f.nom.value.trim()); if(f.etape.value) c.append('etape_code', f.etape.value);
+  const roles = [...f.querySelectorAll('input[name=roles]:checked')].map(x=>x.value); if(roles.length) c.append('roles_autorises', roles.join(','));
+  c.append('fichier', f.fichier.files[0]); f.querySelector('button').disabled = true;
+  dossierAgir(id, ()=>apiCompte(`/transactions/${id}/documents`, {method:'POST', body:c}), 'Document déposé');
+}
+function dossierAnnuler(id){
+  const m = prompt("Motif de l'annulation (visible des participants) :"); if(!m || m.trim().length<3) return;
+  dossierAgir(id, ()=>_envoyerJson(`/transactions/${id}/annuler`, {motif: m.trim()}), 'Transaction annulée');
+}
+
+// ══ ESPACE AGENCE · GESTION LOCATIVE — transféré de /pro/ ; mêmes routes /api/location ══
+let _retourBail = null;   // 'agence' : le retour du bail ramène à l'onglet Loyers
+
+async function agenceLoyers(a){
+  const q = `?organisation_id=${_orgId}`;
+  const [baux, t, biens] = await Promise.all([apiCompte(`/location/baux${q}`), apiCompte(`/location/tableau-de-bord${q}`), apiCompte('/biens/?mes_biens=true&limit=200').catch(()=>[])]);
+  const dev = (t.devises||[])[0] || 'XOF';
+  const k = (v,l,aide)=>`<div class="dash-kpi"><div class="k-val" style="font-size:15px">${v}</div><div class="k-lbl">${l}</div>${aide?`<div style="font-size:9px;color:var(--text-muted)">${aide}</div>`:''}</div>`;
+  const aLouer = biens.filter(b=>(!b.organisation_id||b.organisation_id===_orgId) && ['location','vente_location'].includes(b.mode));
+  const cle = _cleEnvoi();
+  a.innerHTML = `<div class="dash-grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">
+      ${k(t.baux_actifs,'Baux actifs')}${k(formatPrice(t.attendu_mois,dev),'Attendu ce mois')}
+      ${k(formatPrice(t.encaisse_mois,dev),'Encaissé ce mois', t.taux_recouvrement_mois!=null?t.taux_recouvrement_mois+' % recouvré':'')}
+      ${k(formatPrice(t.impaye_total,dev),'Impayés cumulés', (t.echeances_en_retard||0)+' échéance(s) en retard')}</div>
+    ${t.avertissement?`<p style="font-size:11px;color:#b45309">${esc(t.avertissement)}</p>`:''}
+    <div class="dash-section"><h3>Baux</h3>${baux.length?baux.map(b=>`
+      <div class="resa-row" style="cursor:pointer" onclick="_retourBail='agence';document.getElementById('agence-zone').innerHTML='<div id=&quot;compte-onglet&quot;></div>';compteBail(${Number(b.id)})">
+        <div><b style="font-size:12px">${esc(b.bien_titre||'Bien '+b.bien_id)}</b><div style="font-size:10px;color:var(--text-muted)">${esc(b.reference||'')} · ${esc(b.locataire_nom)} · ${esc(b.statut)}</div></div>
+        <div style="text-align:right;font-size:12px"><b>${formatPrice(Number(b.loyer_mensuel)+Number(b.charges_mensuelles||0),b.devise)}</b>/mois
+          ${Number(b.impaye)>0?`<div style="font-size:10px;color:var(--danger)">Impayé ${formatPrice(b.impaye,b.devise)}${b.echeances_en_retard?' · '+b.echeances_en_retard+' en retard':''}</div>`:'<div style="font-size:10px;color:#22c55e">À jour</div>'}</div></div>`).join('')
+      :'<p style="font-size:12px;color:var(--text-muted)">Aucun bail.</p>'}</div>
+    <details><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Nouveau bail</summary>
+      ${aLouer.length?`<form onsubmit="event.preventDefault();agenceBailCreer(this,'${cle}')" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin-top:8px">
+        <label style="font-size:11px;grid-column:1/-1">Bien loué *<select name="bien" class="form-input" required>${aLouer.map(b=>`<option value="${b.id}" data-loyer="${esc(b.loyer_mensuel??'')}">${esc(b.reference)} — ${esc(b.titre)}</option>`).join('')}</select></label>
+        <label style="font-size:11px">Locataire (nom complet) *<input name="locataire_nom" class="form-input" required minlength="2" maxlength="200"/></label>
+        <label style="font-size:11px">Téléphone<input name="locataire_telephone" type="tel" class="form-input" maxlength="40"/></label>
+        <label style="font-size:11px">E-mail (relie son compte REZI)<input name="locataire_email" type="email" class="form-input"/></label>
+        <label style="font-size:11px">Bailleur (si différent)<input name="bailleur_nom" class="form-input" maxlength="200"/></label>
+        <label style="font-size:11px">Loyer mensuel *<input name="loyer_mensuel" class="form-input" inputmode="decimal" required/></label>
+        <label style="font-size:11px">Charges mensuelles<input name="charges_mensuelles" class="form-input" inputmode="decimal"/></label>
+        <label style="font-size:11px">Dépôt de garantie<input name="depot_garantie" class="form-input" inputmode="decimal"/></label>
+        <label style="font-size:11px">Début *<input name="date_debut" type="date" class="form-input" required value="${new Date().toISOString().slice(0,10)}"/></label>
+        <label style="font-size:11px">Fin (vide : indéterminée)<input name="date_fin" type="date" class="form-input"/></label>
+        <label style="font-size:11px">Jour limite de paiement<input name="jour_echeance" type="number" min="1" max="28" value="5" class="form-input"/></label>
+        <button class="btn btn-primary btn-sm" type="submit" style="grid-column:1/-1">Créer le bail</button></form>`
+      :'<p style="font-size:12px;color:var(--text-muted);margin-top:6px">Aucun bien « Location » dans l\'agence : créez-en un dans l\'onglet Biens.</p>'}</details>`;
+}
+async function agenceBailCreer(f, cle){
+  const n = v => v.trim()==='' ? null : Number(v.replace(/\s/g,'').replace(',','.'));
+  f.querySelector('button[type=submit]').disabled = true;
+  try {
+    const b = await _envoyerJson('/location/baux', {bien_id:Number(f.bien.value), organisation_id:_orgId, locataire_nom:f.locataire_nom.value.trim(),
+      locataire_telephone:f.locataire_telephone.value.trim()||null, locataire_email:f.locataire_email.value.trim()||null, bailleur_nom:f.bailleur_nom.value.trim()||null,
+      loyer_mensuel:n(f.loyer_mensuel.value), charges_mensuelles:n(f.charges_mensuelles.value)||0, depot_garantie:n(f.depot_garantie.value),
+      date_debut:f.date_debut.value, date_fin:f.date_fin.value||null, jour_echeance:Number(f.jour_echeance.value)||5}, 'POST', cle);
+    showToast('success','Bail créé — échéancier généré'); _retourBail='agence';
+    document.getElementById('agence-zone').innerHTML = '<div id="compte-onglet"></div>'; compteBail(b.id);
+  } catch(e){ showToast('error', e.message); f.querySelector('button[type=submit]').disabled = false; }
+}
+
+// Outils du gestionnaire sous le bail : encaissement, résiliation
+function outilsBail(b){
+  if(!b.je_gere) return '';
+  const ouvertes = (b.echeances||[]).filter(e=>Number(e.reste)>0);
+  const cle = _cleEnvoi();
+  return `<div class="dash-section"><h3>Enregistrer un paiement</h3>
+      <form onsubmit="event.preventDefault();bailEncaisser(${b.id},this,'${cle}')" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px">
+        <input name="montant" class="form-input" inputmode="decimal" placeholder="Montant *" required value="${ouvertes[0]?Number(ouvertes[0].reste):''}"/>
+        <input name="date_paiement" type="date" class="form-input" required value="${new Date().toISOString().slice(0,10)}"/>
+        <select name="mode" class="form-input"><option value="mobile_money">Mobile Money</option><option value="especes">Espèces</option><option value="virement">Virement</option><option value="cheque">Chèque</option><option value="autre">Autre</option></select>
+        <select name="echeance" class="form-input"><option value="">Échéances les plus anciennes</option>${ouvertes.map(e=>`<option value="${e.id}">${new Date(e.periode).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})} — reste ${formatPrice(e.reste,b.devise)}</option>`).join('')}</select>
+        <input name="reference" class="form-input" placeholder="Référence (n° de transaction…)" maxlength="100"/>
+        <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button></form>
+      <p style="font-size:10px;color:var(--text-muted)">La quittance est émise automatiquement quand l'échéance est entièrement payée.</p></div>
+    ${(b.encaissements||[]).length?`<div class="dash-section"><h3>Paiements reçus</h3>${b.encaissements.slice().reverse().map(x=>`<div style="font-size:12px;padding:2px 0">${_dateFr(x.date_paiement)} · <b>${formatPrice(x.montant,b.devise)}</b> · ${esc(x.mode)}${x.reference?' · '+esc(x.reference):''}</div>`).join('')}</div>`:''}
+    ${b.statut==='actif'?`<button class="btn btn-danger btn-sm" onclick="bailResilier(${b.id})">Résilier le bail</button>`:''}`;
+}
+async function bailEncaisser(id, f, cle){
+  f.querySelector('button').disabled = true;
+  try { await _envoyerJson(`/location/baux/${id}/encaissements`, {montant:Number(f.montant.value.replace(/\s/g,'').replace(',','.')), date_paiement:f.date_paiement.value,
+          mode:f.mode.value, reference:f.reference.value.trim()||null, echeance_id:f.echeance.value?Number(f.echeance.value):null}, 'POST', cle);
+        showToast('success','Paiement enregistré'); compteBail(id); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+async function bailResilier(id){
+  const fin = prompt('Date de fin du bail (AAAA-MM-JJ) :', new Date().toISOString().slice(0,10)); if(!fin) return;
+  const motif = prompt('Motif de la résiliation :'); if(!motif || motif.trim().length<3) return;
+  try { await _envoyerJson(`/location/baux/${id}/resilier`, {date_fin: fin, motif: motif.trim()}); showToast('success','Bail résilié'); compteBail(id); }
+  catch(e){ showToast('error', e.message); }
 }
 
 async function basculerDisponibilite(id, bouton){
