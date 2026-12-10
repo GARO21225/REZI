@@ -1,11 +1,10 @@
-# REZI — HTTPS sur SON PROPRE PORT (8443 par défaut, REZI_PORT_HTTPS dans .env) : le serveur est partagé
-# (ERP en 8080, rzi-camp en 5173…), REZI ne prend ni le port 443 ni le port 80.
+# REZI — HTTPS sur le port habituel de REZI : https://IP:8081 (le serveur est partagé : ERP en 8080,
+# rzi-camp en 5173… ; REZI ne prend ni le 443 ni le 80). Le port 8081 pointe sur le serveur HTTPS du conteneur
+# grâce à REZI_PORT_CIBLE=443 dans .env.
 # Certificat Let's Encrypt gratuit pour l'adresse IP (reconnu par tous les navigateurs, rien à installer
 # sur les téléphones). Activé par scripts/activer-https.sh, qui ajoute ce fichier à COMPOSE_FILE dans .env.
 services:
   frontend:
-    ports:
-      - "${REZI_PORT_HTTPS:-8443}:443"
     environment:
       REZI_ANCIENNE_ORIGINE: ${REZI_ANCIENNE_ORIGINE:-}
 

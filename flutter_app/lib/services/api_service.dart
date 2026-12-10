@@ -7,7 +7,7 @@ import '../models/extra_models.dart';
 import '../models/pro_models.dart';
 
 /// Adresse complète d'un fichier servi par l'API (« /uploads/photos/x.jpg » →
-/// « http://serveur:8081/uploads/photos/x.jpg »). Indispensable dans l'app installée
+/// « https://serveur:8081/uploads/photos/x.jpg »). Indispensable dans l'app installée
 /// (Android / iOS), qui n'a pas d'origine de page pour résoudre un chemin relatif.
 String urlAbsolue(String url) {
   if (url.isEmpty || url.startsWith('http://') || url.startsWith('https://')) return url;
@@ -29,7 +29,7 @@ String urlAbsolue(String url) {
 class ApiService {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://204.168.229.74:8081/api',
+    defaultValue: 'https://204.168.229.74:8081/api',
   );
 
   final _storage = const FlutterSecureStorage();

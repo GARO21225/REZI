@@ -40,7 +40,7 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 
 | Élément | Statut |
 |---|---|
-| HTTPS (port 8443, Let's Encrypt d'adresse IP) | À ACTIVER : `bash scripts/activer-https.sh` |
+| HTTPS sur le port 8081 (Let's Encrypt d'adresse IP) | À ACTIVER : `bash scripts/activer-https.sh` |
 | Fond de carte auto-hébergé | À ACTIVER : `bash scripts/fond-de-carte.sh` |
 | Sauvegardes, supervision (Uptime Kuma) | FONCTIONNEL (supervision : moniteurs à créer, voir la doc) |
 | Paiements Mobile Money | Désactivés tant qu'aucun compte marchand n'est configuré (aucune simulation en production) |

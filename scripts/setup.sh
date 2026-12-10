@@ -55,7 +55,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 0 */2 * * * root /opt/rezi/backup/backup.sh >> /var/log/rezi/backup.log 2>&1
 
 # Vérification santé du service toutes les 5 minutes
-*/5 * * * * root curl -sf http://localhost:8081/api/paiements/operateurs > /dev/null || (cd /opt/rezi && (docker compose up -d || docker-compose up -d)) >> /var/log/rezi/sante.log 2>&1
+*/5 * * * * root { curl -skf https://localhost:8081/api/paiements/operateurs || curl -sf http://localhost:8081/api/paiements/operateurs; } > /dev/null || (cd /opt/rezi && (docker compose up -d || docker-compose up -d)) >> /var/log/rezi/sante.log 2>&1
 
 # Nettoyage logs mensuels
 0 5 1 * * root find /var/log/rezi -name "*.log" -mtime +30 -delete
@@ -94,7 +94,7 @@ if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="do
 $DC up -d --build
 sleep 20
 
-if curl -sf http://localhost:8081/api/paiements/operateurs > /dev/null; then
+if curl -skf https://localhost:8081/api/paiements/operateurs > /dev/null || curl -sf http://localhost:8081/api/paiements/operateurs > /dev/null; then
   log "${GREEN}✅ REZI démarré avec succès !${NC}"
 else
   log "${YELLOW}⚠️  Backend pas encore prêt. Vérifiez : docker-compose logs backend${NC}"

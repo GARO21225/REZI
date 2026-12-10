@@ -29,7 +29,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       # Le port 8000 n'est pas publié : seul nginx joint le backend et pose X-Real-IP
       TRUST_PROXY_HEADERS: "true"
-      # uvicorn croit l'en-tête X-Forwarded-Proto de nginx : redirections en https://IP:8443 (et non http)
+      # uvicorn croit l'en-tête X-Forwarded-Proto de nginx : redirections en https://IP:8081 (et non http)
       FORWARDED_ALLOW_IPS: "*"
       LOG_JSON: ${LOG_JSON:-true}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
@@ -157,7 +157,8 @@ services:
     image: nginx:alpine
     container_name: rezi_frontend
     ports:
-      - "8081:80"
+      # 8081 : site (HTTP, ou HTTPS une fois scripts/activer-https.sh lancé → REZI_PORT_CIBLE=443 dans .env)
+      - "8081:${REZI_PORT_CIBLE:-80}"
     volumes:
       # Seulement les fichiers publics du site historique (jamais la racine du dépôt)
       - ./index.html:/usr/share/nginx/legacy/index.html:ro
