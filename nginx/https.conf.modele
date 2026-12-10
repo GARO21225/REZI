@@ -10,6 +10,8 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 1d;
+    # « http://IP:8081 » tapé alors que le port parle HTTPS (code 497 de nginx) → même adresse en https://
+    error_page 497 =301 https://$http_host$request_uri;
 
     # Anciennes adresses absolues des photos (« http://IP:8081/uploads/… », enregistrées avant le HTTPS) :
     # réécrites en « /uploads/… » à la volée, sans modifier la base (sinon : images bloquées en https).
