@@ -1,6 +1,16 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, Boolean, JSON
+from sqlalchemy import Column, Integer, String, Float, Numeric, DateTime, Text, ForeignKey, Boolean, JSON, Index, text
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database import Base
+
+# Statuts possibles d'une réservation (chaînes stockées en base).
+class StatutReservation:
+    en_attente = "en_attente"
+    confirmee = "confirmee"
+    refusee = "refusee"
+    annulee = "annulee"
+    terminee = "terminee"
+
 
 class Reservation(Base):
     __tablename__ = "reservations"
@@ -10,7 +20,8 @@ class Reservation(Base):
     date_debut = Column(DateTime, nullable=False)
     date_fin = Column(DateTime, nullable=False)
     nb_personnes = Column(Integer, default=1)
-    prix_total = Column(Float, nullable=False)
+    prix_total = Column(Numeric(14, 2), nullable=False)
+    devise = Column(String(3), nullable=False, default="XOF", server_default="XOF")
     statut = Column(String, default="en_attente")
     message = Column(Text)
     note = Column(Integer)
@@ -32,3 +43,13 @@ class Avis(Base):
     verifie      = Column(Boolean, default=False)
     publie       = Column(Boolean, default=True)
     created_at   = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+
+    __table_args__ = (
+        Index("ix_avis_residence", "residence_id"),
+        Index("ix_avis_user", "user_id"),
+        # Un seul avis par séjour
+        Index("ux_avis_reservation", "reservation_id", unique=True,
+              postgresql_where=text("reservation_id IS NOT NULL")),
+    )

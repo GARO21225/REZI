@@ -1,0 +1,86 @@
+import json
+
+import pytest
+
+from conftest import creer_utilisateur
+
+# Petit quartier fictif DE TEST autour de (5.37, -3.96) : sert uniquement aux tests automatiques
+ZONE = {"type": "FeatureCollection", "features": [
+    {"type": "Feature", "properties": {"name": "Quartier test", "type": "quartier"},
+     "geometry": {"type": "Polygon", "coordinates": [[[-3.97, 5.36], [-3.95, 5.36], [-3.95, 5.38], [-3.97, 5.38], [-3.97, 5.36]]]}},
+    {"type": "Feature", "properties": {"name": "Bas-fond test", "type": "zone_inondable"},
+     "geometry": {"type": "Polygon", "coordinates": [[[-3.961, 5.369], [-3.959, 5.369], [-3.959, 5.371], [-3.961, 5.371], [-3.961, 5.369]]]}},
+    {"type": "Feature", "properties": {"name": "Mauvaise"}, "geometry": {"type": "Point", "coordinates": [0, 0]}},
+]}
+KML = b"""<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Placemark><name>Ecole test A</name><Point><coordinates>-3.958,5.371</coordinates></Point></Placemark>
+<Placemark><name>Ecole test B</name><Point><coordinates>-3.90,5.40</coordinates></Point></Placemark>
+</Document></kml>"""
+
+
+@pytest.fixture
+def carte(client):
+    _, admin = creer_utilisateur(email="admin@rezi.ci", role="admin")
+    _, agent = creer_utilisateur(email="agent@x.ci")
+    org = client.post("/api/organisations/", headers=agent, json={"nom": "Agence"}).json()["id"]
+    b = client.post("/api/biens/", headers=agent, json={"titre": "Maison test", "type_bien": "maison", "mode": "vente",
+                                                         "prix_vente": "50000000", "latitude": 5.37, "longitude": -3.96,
+                                                         "organisation_id": org}).json()
+    client.post(f"/api/biens/{b['id']}/statut", headers=agent, json={"statut": "disponible"})
+    return admin, agent, org, b["id"]
+
+
+def _importer(client, h, couche, nom, contenu, **form):
+    return client.post("/api/sig/import", headers=h, data={"couche": couche, "source": "Jeu de test automatique", **form},
+                       files={"fichier": (nom, contenu, "application/octet-stream")})
+
+
+def test_import_export_et_environnement(client, carte):
+    admin, agent, org, bien = carte
+    assert _importer(client, agent, "zones", "z.geojson", json.dumps(ZONE)).status_code == 403   # couche publique : admin
+    r = _importer(client, admin, "zones", "z.geojson", json.dumps(ZONE)).json()
+    assert r["crees"] == 2 and r["rejetees"][0]["index"] == 2
+    r = _importer(client, admin, "poi", "ecoles.kml", KML, type_ou_categorie="ecole").json()
+    assert r["crees"] == 2
+    env = client.get(f"/api/sig/biens/{bien}/environnement?rayon_m=1000").json()
+    assert {z["nom"] for z in env["zones"]} == {"Quartier test", "Bas-fond test"}
+    assert env["alertes"] == ["Bas-fond test"]
+    assert env["plus_proches"]["ecole"]["nom"] == "Ecole test A" and 200 < env["plus_proches"]["ecole"]["distance_m"] < 300
+    assert [p["nom"] for p in env["points_interet"]["ecole"]] == ["Ecole test A"]         # B est à ~7 km
+    geo = client.get("/api/sig/export?couche=zones").json()
+    assert len(geo["features"]) == 2 and geo["features"][0]["properties"]["source"] == "Jeu de test automatique"
+    kml = client.get("/api/sig/export?couche=biens&format=kml")
+    assert kml.headers["content-type"].startswith("application/vnd.google-earth.kml+xml") and b"Maison test" in kml.content
+    # aller-retour : le KML exporté se réimporte
+    reimport = _importer(client, admin, "poi", "biens.kml", kml.content, type_ou_categorie="autre").json()
+    assert reimport["crees"] == 1
+
+
+def test_couches_d_organisation_privees(client, carte):
+    admin, agent, org, bien = carte
+    r = _importer(client, agent, "zones", "z.geojson", json.dumps(ZONE), organisation_id=str(org), type_ou_categorie="perimetre_projet").json()
+    assert r["crees"] == 2
+    _, autre = creer_utilisateur(email="autre@x.ci")
+    assert client.get("/api/sig/export?couche=zones", headers=autre).json()["features"] == []
+    assert len(client.get("/api/sig/export?couche=zones", headers=agent).json()["features"]) == 2
+    assert client.get("/api/sig/export?couche=parcelles").status_code == 401
+
+
+def test_import_parcelles_et_securite(client, carte):
+    admin, agent, org, bien = carte
+    parcelles = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"reference_cadastrale": "LOT 12 ILOT 3"},
+                 "geometry": ZONE["features"][1]["geometry"]}]}
+    assert _importer(client, agent, "parcelles", "p.json", json.dumps(parcelles), organisation_id=str(org)).json()["crees"] == 1
+    exp = client.get("/api/sig/export?couche=parcelles", headers=agent).json()["features"]
+    assert exp[0]["properties"]["reference_cadastrale"] == "LOT 12 ILOT 3" and exp[0]["geometry"]["type"] == "MultiPolygon"
+    # KML piégé (entité externe) : refusé sans rien lire sur le serveur
+    piege = b'<?xml version="1.0"?><!DOCTYPE k [<!ENTITY x SYSTEM "file:///etc/passwd">]><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><name>&x;</name></Placemark></kml>'
+    assert _importer(client, admin, "poi", "p.kml", piege).status_code == 400
+    assert _importer(client, admin, "poi", "p.txt", b"x").status_code == 400
+    assert _importer(client, admin, "poi", "p.json", b"{}").status_code == 400
+
+
+def test_mesure_de_distance(client):
+    r = client.get("/api/sig/distance?de=5.3197,-4.0167&a=5.36,-3.98").json()   # Plateau → Cocody
+    assert 5500 < r["distance_m"] < 6500
+    assert client.get("/api/sig/distance?de=95,0&a=0,0").status_code == 400

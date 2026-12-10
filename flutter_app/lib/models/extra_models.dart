@@ -67,15 +67,21 @@ class Conversation {
     this.nonLus = 0,
   });
 
-  factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
-        id: json['id'].toString(),
-        autreUtilisateur: json['autre_utilisateur'] ?? json['nom'] ?? '',
-        dernierMessage: json['dernier_message'],
-        dernierMessageDate: json['dernier_message_date'] != null
-            ? DateTime.tryParse(json['dernier_message_date'])
-            : null,
-        nonLus: (json['non_lus'] ?? 0).toInt(),
-      );
+  factory Conversation.fromJson(Map<String, dynamic> json) {
+    // L'API renvoie l'interlocuteur dans « other_user » et la date dans « derniere_activite ».
+    final autre = json['other_user'];
+    final nom = autre is Map
+        ? '${autre['prenom'] ?? ''} ${autre['nom'] ?? ''}'.trim()
+        : (json['autre_utilisateur'] ?? json['nom'] ?? '').toString();
+    final date = json['derniere_activite'] ?? json['dernier_message_date'];
+    return Conversation(
+      id: json['id'].toString(),
+      autreUtilisateur: nom,
+      dernierMessage: json['dernier_message'],
+      dernierMessageDate: date != null ? DateTime.tryParse(date.toString()) : null,
+      nonLus: (json['non_lus'] ?? 0).toInt(),
+    );
+  }
 }
 
 class ChatMessage {
@@ -95,7 +101,7 @@ class ChatMessage {
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
         id: json['id'].toString(),
-        expediteurId: (json['expediteur_id'] ?? '').toString(),
+        expediteurId: (json['sender_id'] ?? json['expediteur_id'] ?? '').toString(),
         contenu: json['contenu'] ?? '',
         date: DateTime.tryParse(json['date'] ?? json['created_at'] ?? '') ?? DateTime.now(),
         lu: json['lu'] ?? false,

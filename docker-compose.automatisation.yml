@@ -1,0 +1,101 @@
+# ═══════════════════════════════════════════════════════
+# REZI — automatisation (Activepieces, édition communautaire, licence MIT ; les dossiers « ee/ »
+# de l'image ne s'activent qu'avec une clé de licence payante : non utilisés ici).
+#
+# FACULTATIF et séparé du reste : ~2 Go d'images. Vérifier l'espace disque AVANT (df -h /).
+#   docker compose -f docker-compose.yml -f docker-compose.automatisation.yml up -d
+#
+# Données et file de messages PROPRES (ap-db, ap-valkey) : jamais la base de REZI ni son Valkey.
+# Interface sur 127.0.0.1:8090 seulement (tunnel SSH) — voir docs/SUPERVISION_AUTOMATISATION.md.
+# Variables à ajouter dans .env : AP_ENCRYPTION_KEY, AP_JWT_SECRET, AP_POSTGRES_PASSWORD.
+# ═══════════════════════════════════════════════════════
+x-env-activepieces: &env-ap
+  AP_ENGINE_EXECUTABLE_PATH: dist/packages/engine/main.js
+  AP_ENCRYPTION_KEY: ${AP_ENCRYPTION_KEY:?AP_ENCRYPTION_KEY manquant dans .env (openssl rand -hex 16)}
+  AP_JWT_SECRET: ${AP_JWT_SECRET:?AP_JWT_SECRET manquant dans .env (openssl rand -hex 32)}
+  AP_ENVIRONMENT: prod
+  AP_FRONTEND_URL: http://localhost:8090
+  AP_WEBHOOK_TIMEOUT_SECONDS: "30"
+  AP_TRIGGER_DEFAULT_POLL_INTERVAL: "5"
+  AP_POSTGRES_DATABASE: activepieces
+  AP_POSTGRES_HOST: ap-db
+  AP_POSTGRES_PORT: "5432"
+  AP_POSTGRES_USERNAME: activepieces
+  AP_POSTGRES_PASSWORD: ${AP_POSTGRES_PASSWORD:?AP_POSTGRES_PASSWORD manquant dans .env (openssl rand -hex 24)}
+  AP_EXECUTION_MODE: UNSANDBOXED
+  AP_REDIS_HOST: ap-valkey
+  AP_REDIS_PORT: "6379"
+  AP_FLOW_TIMEOUT_SECONDS: "600"
+  AP_TELEMETRY_ENABLED: "false"
+  AP_TEMPLATES_SOURCE_URL: https://cloud.activepieces.com/api/v1/flow-templates
+
+x-journaux: &journaux
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+services:
+  ap-db:
+    image: pgvector/pgvector:0.8.0-pg14          # image retenue par Activepieces (extension vector)
+    container_name: rezi_ap_db
+    environment:
+      POSTGRES_DB: activepieces
+      POSTGRES_USER: activepieces
+      POSTGRES_PASSWORD: ${AP_POSTGRES_PASSWORD:?AP_POSTGRES_PASSWORD manquant dans .env}
+    volumes:
+      - ap_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U activepieces"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *journaux
+
+  ap-valkey:
+    image: valkey/valkey:8-alpine
+    container_name: rezi_ap_valkey
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - ap_valkey:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *journaux
+
+  activepieces:
+    image: ghcr.io/activepieces/activepieces:0.94.0
+    container_name: rezi_activepieces
+    environment:
+      <<: *env-ap
+      AP_CONTAINER_TYPE: APP
+    ports:
+      - "127.0.0.1:8090:80"
+    volumes:
+      - ap_cache:/usr/src/app/cache
+    depends_on:
+      ap-db: {condition: service_healthy}
+      ap-valkey: {condition: service_healthy}
+    restart: unless-stopped
+    logging: *journaux
+
+  activepieces-worker:
+    image: ghcr.io/activepieces/activepieces:0.94.0
+    container_name: rezi_activepieces_worker
+    environment:
+      <<: *env-ap
+      AP_CONTAINER_TYPE: WORKER
+    volumes:
+      - ap_cache:/usr/src/app/cache
+    depends_on:
+      - activepieces
+    stop_grace_period: 705s       # un worker qui s'arrête termine ses flux en cours (recommandation officielle)
+    restart: unless-stopped
+    logging: *journaux
+
+volumes:
+  ap_db:
+  ap_valkey:
+  ap_cache:

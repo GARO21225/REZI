@@ -42,15 +42,109 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
         residenceId: r.id, debut: range.start, fin: range.end,
       );
       if (!context.mounted) return;
-      final paiement = await _api.initierPaiement(reservation.id);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Réservation créée. Paiement : ${paiement['statut'] ?? 'en attente'}')),
-      );
+      await _proposerPaiement(context, reservation);
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
     }
+  }
+
+  /// Après la réservation : paiement Mobile Money si le serveur en propose un,
+  /// sinon message clair (jamais de faux paiement).
+  Future<void> _proposerPaiement(BuildContext context, Reservation reservation) async {
+    final operateurs = await _api.operateursDisponibles();
+    if (!context.mounted) return;
+    if (operateurs.isEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Réservation enregistrée'),
+          content: const Text(
+            "Le paiement en ligne n'est pas encore ouvert sur REZI. "
+            'Le propriétaire va confirmer votre demande et vous contacter pour le règlement.',
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Compris'))],
+        ),
+      );
+      return;
+    }
+    String operateur = operateurs.first['id'] as String;
+    final numero = TextEditingController();
+    String? erreur;
+    bool envoi = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Payer ${reservation.montant.toStringAsFixed(0)} FCFA (+ frais opérateur)',
+                  style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final o in operateurs)
+                    ChoiceChip(
+                      label: Text(o['nom'] as String),
+                      selected: operateur == o['id'],
+                      onSelected: (_) => setSheet(() => operateur = o['id'] as String),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: numero,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(hintText: 'Numéro Mobile Money (ex. 0700000000)'),
+              ),
+              if (erreur != null) ...[
+                const SizedBox(height: 8),
+                Text(erreur!, style: const TextStyle(color: ReziTokens.danger, fontSize: 12)),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: envoi
+                    ? const Center(child: CircularProgressIndicator())
+                    : ReziPrimaryButton(
+                        label: 'Payer',
+                        onPressed: () async {
+                          setSheet(() { envoi = true; erreur = null; });
+                          try {
+                            final p = await _api.initierPaiement(reservation.id, operateur, numero.text.trim());
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            final lien = p['payment_url'] ?? p['wave_launch_url'];
+                            await showDialog<void>(
+                              context: context,
+                              builder: (d) => AlertDialog(
+                                title: Text(p['simule'] == true ? 'Paiement de TEST (simulation)' : 'Validez le paiement'),
+                                content: SelectableText([
+                                  p['instruction'] ?? '',
+                                  if (lien != null) '\nLien de paiement : $lien',
+                                  'Référence : ${p['reference'] ?? ''}',
+                                ].join('\n')),
+                                actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
+                              ),
+                            );
+                          } catch (e) {
+                            setSheet(() { envoi = false; erreur = e.toString().replaceFirst('Exception: ', ''); });
+                          }
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override

@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* Identité REZI : l'encre et l'or du site public, la carte comme motif. */
+@theme {
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;          /* titres et chiffres, comme le site public */
+  --font-serif: "Cormorant Garamond", "Playfair Display", Georgia, serif;   /* vitrine Luxury 360 */
+  --color-encre-950: #0b0f1a;
+  --color-encre-900: #131929;
+  --color-encre-800: #1c2640;
+  --color-encre-700: #243156;
+  --color-encre-400: #7a8aaa;
+  --color-ambre-50: #fff8ec;
+  --color-ambre-100: #fdecc8;
+  --color-ambre-200: #fbd88f;
+  --color-ambre-300: #f8c25a;
+  --color-ambre-400: #f5a623;
+  --color-ambre-500: #e3920c;
+  --color-ambre-600: #b8740a;
+  --color-ambre-700: #8f5a0b;
+  --color-ambre-800: #6e450d;
+  --color-terre-500: #e8855a;
+  --color-papier: #f6f4ee;
+  --color-or-400: #d9b26f;
+  --color-or-500: #c9a14a;
+  --color-nuit-900: #0c0c0f;
+  --color-nuit-800: #16161b;
+  /* Courbes franches : réponse immédiate (les courbes CSS natives sont trop molles) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Apparition d'une page : discrète et courte (navigation fréquente) */
+.rezi-page { animation: rezi-page 180ms var(--ease-out) both; }
+@keyframes rezi-page { from { opacity: 0; transform: translateY(4px); } }
+
+/* Messages de retour (« Photo ajoutée »…) */
+[role="status"], [role="alert"] { animation: rezi-fondu 160ms var(--ease-out) both; }
+@keyframes rezi-fondu { from { opacity: 0; } }
+
+/* Fenêtre plein écran (agrandissement d'une photo) : rien n'apparaît de nulle part */
+.rezi-dialogue { animation: rezi-fondu 200ms var(--ease-out) both; }
+.rezi-dialogue > * { animation: rezi-zoom 220ms var(--ease-out) both; }
+@keyframes rezi-zoom { from { opacity: 0; transform: scale(0.96); } }
+
+/* Squelette de chargement : la forme du contenu, sans saut de mise en page */
+.rezi-squelette { background: linear-gradient(90deg, #ece8de 25%, #f6f3ec 50%, #ece8de 75%); background-size: 200% 100%;
+  animation: rezi-reflet 1.2s linear infinite; border-radius: 0.75rem; }
+@keyframes rezi-reflet { to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* moins de mouvement, pas zéro : les fondus restent, les déplacements et zooms disparaissent */
+  .rezi-page { animation-name: rezi-fondu; }
+  .rezi-dialogue > * { animation-name: rezi-fondu; }
+  .rezi-squelette { animation: none; }
+}
+
+/* Cibles tactiles confortables sur tablette et mobile */
+@media (pointer: coarse) {
+  button, a, select, input { min-height: 44px; }
+}
+
+/* Visite 360 : passage vers une autre pièce (flèche cliquable dans le panorama) */
+.rezi-passage {
+  width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 9999px; cursor: pointer;
+  background: rgba(12, 12, 16, 0.72); border: 2px solid #d9b26f; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  display: grid; place-items: center; transition: transform 0.2s ease-out, background 0.2s ease-out;
+}
+.rezi-passage::before {
+  content: ""; width: 14px; height: 14px; border-top: 3px solid #d9b26f; border-right: 3px solid #d9b26f;
+  transform: translateY(3px) rotate(-45deg);   /* chevron vers le haut : « avancer » */
+}
+.rezi-passage:hover { transform: scale(1.12); background: rgba(12, 12, 16, 0.9); }
+.rezi-passage span { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .rezi-passage { transition: none; } .rezi-passage:hover { transform: none; } }
+
+/* Motif de courbes de niveau (relevé topographique) : la signature cartographique de REZI */
+.rezi-relief {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23f5a623' stroke-opacity='.07' stroke-width='1'%3E%3Cpath d='M-20 60c40-30 90-30 130 0s90 30 150 0'/%3E%3Cpath d='M-20 90c40-24 90-24 130 0s90 24 150 0'/%3E%3Cpath d='M-20 120c40-18 90-18 130 0s90 18 150 0'/%3E%3Cpath d='M-20 150c40-12 90-12 130 0s90 12 150 0'/%3E%3Cellipse cx='170' cy='200' rx='46' ry='22'/%3E%3Cellipse cx='170' cy='200' rx='28' ry='12'/%3E%3Cellipse cx='60' cy='20' rx='38' ry='16'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Listes : apparition en cascade, courte (40 ms d'écart, 8 éléments au plus) */
+.rezi-cascade > * { animation: rezi-page 260ms var(--ease-out) both; }
+.rezi-cascade > *:nth-child(2) { animation-delay: 40ms; } .rezi-cascade > *:nth-child(3) { animation-delay: 80ms; }
+.rezi-cascade > *:nth-child(4) { animation-delay: 120ms; } .rezi-cascade > *:nth-child(5) { animation-delay: 160ms; }
+.rezi-cascade > *:nth-child(6) { animation-delay: 200ms; } .rezi-cascade > *:nth-child(7) { animation-delay: 240ms; }
+.rezi-cascade > *:nth-child(n+8) { animation-delay: 280ms; }
+
+/* Fenêtres de dialogue (Radix) : fond en fondu, contenu depuis le centre (scale 0.96) ; sortie plus rapide */
+.rezi-voile[data-state="open"] { animation: rezi-fondu 180ms var(--ease-out); }
+.rezi-voile[data-state="closed"] { animation: rezi-fondu 120ms ease-in reverse; }
+.rezi-boite[data-state="open"] { animation: rezi-zoom 220ms var(--ease-out); }
+.rezi-boite[data-state="closed"] { animation: rezi-zoom 120ms ease-in reverse; }
+/* Infobulles (Radix) : depuis leur déclencheur */
+.rezi-bulle[data-state="delayed-open"] { animation: rezi-zoom 140ms var(--ease-out); transform-origin: var(--radix-tooltip-content-transform-origin); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rezi-cascade > * { animation-name: rezi-fondu; }
+  .rezi-boite[data-state] { animation-name: rezi-fondu; }
+  .rezi-bulle[data-state] { animation: none; }
+}
+
+/* Titres de l'espace pro : Playfair Display, comme le site public (la vitrine garde Cormorant via font-serif) */
+h1 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }

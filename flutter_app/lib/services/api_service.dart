@@ -4,6 +4,24 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/residence.dart';
 import '../models/extra_models.dart';
+import '../models/pro_models.dart';
+
+/// Adresse complète d'un fichier servi par l'API (« /uploads/photos/x.jpg » →
+/// « http://serveur:8081/uploads/photos/x.jpg »). Indispensable dans l'app installée
+/// (Android / iOS), qui n'a pas d'origine de page pour résoudre un chemin relatif.
+String urlAbsolue(String url) {
+  if (url.isEmpty || url.startsWith('http://') || url.startsWith('https://')) return url;
+  final base = Uri.tryParse(ApiService.baseUrl);
+  if (base == null || !base.hasScheme) return url; // API sur la même origine (Flutter web)
+  final chemin = Uri.parse(url.startsWith('/') ? url : '/$url');
+  return Uri(
+          scheme: base.scheme,
+          host: base.host,
+          port: base.hasPort ? base.port : null,
+          path: chemin.path,
+          query: chemin.hasQuery ? chemin.query : null)
+      .toString();
+}
 
 /// Client HTTP vers le backend FastAPI existant (docker-compose: rezi_backend).
 /// En prod (Hetzner), l'API tourne derrière le même nginx que le site, port 8081.
@@ -17,6 +35,20 @@ class ApiService {
   final _storage = const FlutterSecureStorage();
 
   Future<String?> get _token async => _storage.read(key: 'jwt_token');
+
+  /// Identifiant de l'utilisateur connecté, lu dans le jeton (champ « sub »).
+  Future<String?> get userId async {
+    final token = await _token;
+    if (token == null) return null;
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      return payload['sub']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
 
   Map<String, String> _headers(String? token) => {
         'Content-Type': 'application/json',
@@ -134,42 +166,28 @@ class ApiService {
     return token;
   }
 
-  /// Inscription directe sans OTP (fallback si l'API OTP est indisponible,
-  /// comme dans le site web — voir index.html registerDirect()).
-  Future<String> registerDirect({
-    required String email,
-    required String motDePasse,
-    required String nom,
-    required String prenom,
-    String telephone = '',
-  }) async {
-    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/auth/register'))
-      ..fields['email'] = email
-      ..fields['mot_de_passe'] = motDePasse
-      ..fields['nom'] = nom
-      ..fields['prenom'] = prenom
-      ..fields['role'] = 'usager'
-      ..fields['telephone'] = telephone;
-    final streamed = await req.send();
-    final res = await http.Response.fromStream(streamed);
-    if (res.statusCode != 200) {
-      final data = jsonDecode(res.body);
-      throw Exception(data['detail'] ?? 'Erreur lors de l\'inscription');
-    }
-    final data = jsonDecode(res.body);
-    final token = data['access_token'] as String;
-    await _storage.write(key: 'jwt_token', value: token);
-    return token;
-  }
-
   // ── Mot de passe ──
+  /// Étape 1 : envoie un code par email (le mot de passe actuel ne change pas).
   Future<void> motDePasseOublie(String email) async {
     final res = await http.post(
       Uri.parse('$baseUrl/auth/forgot-password'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email}),
     );
-    if (res.statusCode != 200) throw Exception('Erreur lors de l\'envoi du lien de réinitialisation');
+    if (res.statusCode != 200) throw Exception('Erreur lors de l\'envoi du code de réinitialisation');
+  }
+
+  /// Étape 2 : code reçu + nouveau mot de passe.
+  Future<void> reinitialiserMotDePasse(String email, String code, String nouveau) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/reset-password'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email, 'code': code, 'nouveau_mot_de_passe': nouveau}),
+    );
+    if (res.statusCode != 200) {
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      throw Exception(data['detail'] is String ? data['detail'] : 'Code invalide');
+    }
   }
 
   Future<void> changerMotDePasse(String ancien, String nouveau) async {
@@ -179,6 +197,11 @@ class ApiService {
       body: jsonEncode({'ancien_mot_de_passe': ancien, 'nouveau_mot_de_passe': nouveau}),
     );
     if (res.statusCode != 200) throw Exception('Erreur lors du changement de mot de passe');
+    // Le serveur ferme les autres sessions et renvoie un nouveau jeton pour cet appareil.
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (data['access_token'] is String) {
+      await _storage.write(key: 'jwt_token', value: data['access_token'] as String);
+    }
   }
 
   // ── Espace propriétaire ──
@@ -196,17 +219,33 @@ class ApiService {
     Map<String, String> champs,
     List<(String, Uint8List)> photos,
   ) async {
+    if (photos.isEmpty) throw Exception('Ajoutez au moins une photo (la première sert de photo de façade).');
+    // L'API exige des coordonnées GPS : on géolocalise l'adresse saisie.
+    final lieux = await suggestionsAdresse(champs['adresse'] ?? '');
+    if (lieux.isEmpty) throw Exception('Adresse introuvable : précisez le quartier et la ville.');
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/residences/'));
     final token = await _token;
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
-    req.fields.addAll(champs);
-    for (final (nom, bytes) in photos) {
-      req.files.add(http.MultipartFile.fromBytes('photos', bytes, filename: nom));
+    req.fields.addAll({
+      'titre': champs['titre'] ?? '',
+      'type_logement': (champs['type'] ?? '').isEmpty ? 'appartement' : champs['type']!,
+      'prix_par_nuit': champs['prix'] ?? '',
+      'adresse': champs['adresse'] ?? '',
+      'ville': (lieux.first['ville'] ?? '').toString().isEmpty ? 'Abidjan' : lieux.first['ville'].toString(),
+      'description': champs['description'] ?? '',
+      'latitude': lieux.first['latitude'].toString(),
+      'longitude': lieux.first['longitude'].toString(),
+    });
+    final (premierNom, premiers) = photos.first;
+    req.files.add(http.MultipartFile.fromBytes('photo_facade', premiers, filename: premierNom));
+    for (final (nom, bytes) in photos.skip(1)) {
+      req.files.add(http.MultipartFile.fromBytes('photos_supplementaires', bytes, filename: nom));
     }
     final streamed = await req.send();
     final res = await http.Response.fromStream(streamed);
     if (res.statusCode != 200 && res.statusCode != 201) {
-      throw Exception('Erreur création résidence (${res.statusCode})');
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      throw Exception(data['detail'] is String ? data['detail'] : 'Erreur création résidence (${res.statusCode})');
     }
     return Residence.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
   }
@@ -224,8 +263,18 @@ class ApiService {
   Future<List<DateTime>> fetchDatesReservees(String residenceId) async {
     final res = await http.get(Uri.parse('$baseUrl/residences/$residenceId/dates-reservees'));
     if (res.statusCode != 200) throw Exception('Erreur chargement disponibilités');
+    // L'API renvoie des périodes {debut, fin} : on liste chaque nuit occupée.
     final data = jsonDecode(utf8.decode(res.bodyBytes)) as List;
-    return data.map((e) => DateTime.parse(e.toString())).toList();
+    final jours = <DateTime>[];
+    for (final p in data) {
+      var jour = DateTime.parse(p['debut'] as String);
+      final fin = DateTime.parse(p['fin'] as String);
+      while (jour.isBefore(fin)) {
+        jours.add(jour);
+        jour = jour.add(const Duration(days: 1));
+      }
+    }
+    return jours;
   }
 
   // ── Favoris ──
@@ -254,13 +303,17 @@ class ApiService {
       Uri.parse('$baseUrl/reservations/'),
       headers: _headers(await _token),
       body: jsonEncode({
-        'residence_id': residenceId,
+        'residence_id': int.parse(residenceId),
         'date_debut': debut.toIso8601String(),
         'date_fin': fin.toIso8601String(),
       }),
     );
     if (res.statusCode != 200 && res.statusCode != 201) {
-      throw Exception('Réservation refusée (${res.statusCode})');
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final detail = data['detail'];
+      throw Exception(detail is String
+          ? detail
+          : (detail is List && detail.isNotEmpty ? detail.first['msg'] : 'Réservation refusée'));
     }
     return Reservation.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
   }
@@ -294,14 +347,29 @@ class ApiService {
   }
 
   // ── Paiement ──
-  Future<Map<String, dynamic>> initierPaiement(String reservationId) async {
+  /// Opérateurs Mobile Money réellement ouverts côté serveur (liste vide = paiement fermé).
+  Future<List<Map<String, dynamic>>> operateursDisponibles() async {
+    final res = await http.get(Uri.parse('$baseUrl/paiements/operateurs'));
+    if (res.statusCode != 200) return [];
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    return ((data['operateurs'] as List?) ?? [])
+        .cast<Map<String, dynamic>>()
+        .where((o) => o['disponible'] == true)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> initierPaiement(String reservationId, String operateur, String numero) async {
     final res = await http.post(
       Uri.parse('$baseUrl/paiements/initier'),
       headers: _headers(await _token),
-      body: jsonEncode({'reservation_id': reservationId}),
+      body:
+          jsonEncode({'reservation_id': int.parse(reservationId), 'operateur': operateur, 'numero_telephone': numero}),
     );
-    if (res.statusCode != 200) throw Exception('Erreur initiation paiement');
-    return jsonDecode(utf8.decode(res.bodyBytes));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (res.statusCode != 200) {
+      throw Exception(data['detail'] is String ? data['detail'] : 'Erreur initiation paiement');
+    }
+    return data;
   }
 
   Future<String> statutPaiement(String paiementId) async {
@@ -347,16 +415,19 @@ class ApiService {
     if (res.statusCode != 200) return [];
     final data = jsonDecode(utf8.decode(res.bodyBytes));
     final features = (data['features'] as List?) ?? [];
-    return features.map((f) {
-      final props = f['properties'] as Map<String, dynamic>;
-      final coords = (f['geometry']['coordinates'] as List);
-      return {
-        'nom': props['name'] ?? props['street'] ?? '',
-        'ville': props['city'] ?? '',
-        'longitude': coords[0],
-        'latitude': coords[1],
-      };
-    }).toList().cast<Map<String, dynamic>>();
+    return features
+        .map((f) {
+          final props = f['properties'] as Map<String, dynamic>;
+          final coords = (f['geometry']['coordinates'] as List);
+          return {
+            'nom': props['name'] ?? props['street'] ?? '',
+            'ville': props['city'] ?? '',
+            'longitude': coords[0],
+            'latitude': coords[1],
+          };
+        })
+        .toList()
+        .cast<Map<String, dynamic>>();
   }
 
   // ── Notifications push ──
@@ -368,15 +439,143 @@ class ApiService {
     final res = await http.post(
       Uri.parse('$baseUrl/notifications/token'),
       headers: _headers(await _token),
-      body: jsonEncode({'token': deviceToken}),
+      body: jsonEncode({'fcm_token': deviceToken}),
     );
     if (res.statusCode >= 400) throw Exception('Erreur enregistrement token notification');
   }
 
+  // ── Espace professionnel (organisations, CRM) et dossiers de transaction ──
+  /// Appel JSON générique : renvoie le corps décodé, ou lève une Exception avec le
+  /// message du backend (« detail »), y compris les erreurs de validation 422.
+  Future<dynamic> _json(String methode, String chemin, {Map<String, String>? query, Object? corps}) async {
+    final uri = Uri.parse('$baseUrl$chemin').replace(queryParameters: query);
+    final h = _headers(await _token);
+    final body = corps == null ? null : jsonEncode(corps);
+    final res = switch (methode) {
+      'POST' => await http.post(uri, headers: h, body: body),
+      'PUT' => await http.put(uri, headers: h, body: body),
+      _ => await http.get(uri, headers: h),
+    };
+    final texte = utf8.decode(res.bodyBytes);
+    if (res.statusCode >= 400) {
+      String message = 'Erreur (${res.statusCode})';
+      try {
+        final d = jsonDecode(texte)['detail'];
+        if (d is String) message = d;
+        if (d is List && d.isNotEmpty)
+          message = (d.first['msg'] ?? message).toString().replaceFirst('Value error, ', '');
+      } catch (_) {}
+      throw Exception(message);
+    }
+    return texte.isEmpty ? null : jsonDecode(texte);
+  }
+
+  Future<List<Organisation>> mesOrganisations() async =>
+      ((await _json('GET', '/organisations/')) as List).map((e) => Organisation.fromJson(e)).toList();
+
+  Future<List<ClientCrm>> clientsCrm(int orgId) async =>
+      ((await _json('GET', '/crm/$orgId/clients')) as List).map((e) => ClientCrm.fromJson(e)).toList();
+
+  Future<List<Prospect>> prospects(int orgId, {String? statut}) async =>
+      ((await _json('GET', '/crm/$orgId/leads', query: {if (statut != null) 'statut': statut}) as List))
+          .map((e) => Prospect.fromJson(e))
+          .toList();
+
+  /// Prospect saisi sur le terrain : crée la fiche client puis le prospect.
+  Future<Prospect> nouveauProspect(int orgId,
+      {required String nom,
+      String? prenom,
+      String? telephone,
+      String? email,
+      String? source,
+      String? message,
+      bool consentement = false}) async {
+    final client = await _json('POST', '/crm/$orgId/clients', corps: {
+      'types': ['prospect'],
+      'nom': nom,
+      'prenom': prenom,
+      'telephone': telephone,
+      'email': email,
+      'source': source,
+      'consentement_contact': consentement,
+    });
+    return Prospect.fromJson(await _json('POST', '/crm/$orgId/leads',
+        corps: {'client_id': client['id'], 'source': source, 'message': message}));
+  }
+
+  Future<void> statutProspect(int orgId, int leadId, String statut, {String? motifPerte}) =>
+      _json('POST', '/crm/$orgId/leads/$leadId/statut', corps: {'statut': statut, 'motif_perte': motifPerte});
+
+  /// Note d'échange (appel, WhatsApp…) ; un prospect « nouveau » passe à « contacté ».
+  Future<void> noterEchange(int orgId, {required int clientId, required String type, String? contenu, int? leadId}) =>
+      _json('POST', '/crm/$orgId/interactions',
+          corps: {'client_id': clientId, 'type': type, 'contenu': contenu, 'lead_id': leadId});
+
+  Future<List<RendezVous>> agenda(int orgId, {DateTime? debut, DateTime? fin}) async =>
+      ((await _json('GET', '/crm/$orgId/rendez-vous', query: {
+        if (debut != null) 'debut': debut.toUtc().toIso8601String(),
+        if (fin != null) 'fin': fin.toUtc().toIso8601String(),
+      })) as List)
+          .map((e) => RendezVous.fromJson(e))
+          .toList();
+
+  Future<void> compteRendu(int orgId, int rdvId, {required String statut, String? texte, String? interet}) =>
+      _json('POST', '/crm/$orgId/rendez-vous/$rdvId/compte-rendu',
+          corps: {'statut': statut, 'compte_rendu': texte, 'interet_client': interet});
+
+  Future<List<BienPro>> biensGeres(int orgId) async => ((await _json(
+        'GET',
+        '/biens/',
+        query: {'mes_biens': 'true', 'organisation_id': '$orgId', 'limit': '200'},
+      )) as List)
+          .map((e) => BienPro.fromJson(e as Map<String, dynamic>, urlAbsolue))
+          .toList();
+
+  Future<BienPro> bienPro(int id) async =>
+      BienPro.fromJson((await _json('GET', '/biens/$id')) as Map<String, dynamic>, urlAbsolue);
+
+  /// Photo prise sur le terrain, envoyée telle quelle (octets : fonctionne aussi sur Flutter web).
+  Future<void> ajouterPhotoBien(int bienId, Uint8List octets, String nomFichier, {String? piece}) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/biens/$bienId/medias'))
+      ..headers.addAll({if (await _token != null) 'Authorization': 'Bearer ${await _token}'})
+      ..fields['type'] = 'photo';
+    if (piece != null) req.fields['piece'] = piece;
+    req.files.add(http.MultipartFile.fromBytes('fichier', octets, filename: nomFichier));
+    final res = await http.Response.fromStream(await req.send());
+    if (res.statusCode >= 400) {
+      String message = 'Envoi impossible (${res.statusCode})';
+      try {
+        final d = jsonDecode(utf8.decode(res.bodyBytes))['detail'];
+        if (d is String) message = d;
+      } catch (_) {}
+      throw Exception(message);
+    }
+  }
+
+  Future<List<Bail>> mesBaux() async =>
+      ((await _json('GET', '/location/baux')) as List).map((e) => Bail.fromJson(e as Map<String, dynamic>)).toList();
+
+  Future<Bail> bail(int id) async => Bail.fromJson((await _json('GET', '/location/baux/$id')) as Map<String, dynamic>);
+
+  Future<List<DossierResume>> mesDossiers() async =>
+      ((await _json('GET', '/transactions/')) as List).map((e) => DossierResume.fromJson(e)).toList();
+
+  Future<Dossier> dossier(int id) async => Dossier.fromJson(await _json('GET', '/transactions/$id'));
+
+  Future<Dossier> validerEtape(int id, String code, {String? commentaire}) async => Dossier.fromJson(
+      await _json('POST', '/transactions/$id/etapes/$code/valider', corps: {'commentaire': commentaire}));
+
+  Future<List<MessageDossier>> messagesDossier(int id) async =>
+      ((await _json('GET', '/transactions/$id/messages')) as List).map((e) => MessageDossier.fromJson(e)).toList();
+
+  Future<void> ecrireDossier(int id, String contenu) =>
+      _json('POST', '/transactions/$id/messages', corps: {'contenu': contenu});
+
   Uri messagesWebSocketUrl(String userId, String token) {
-    final isSecure = baseUrl.startsWith('https');
-    final host = baseUrl.replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'/api/?$'), '');
+    // API sur la même origine (« /api », Flutter web) : hôte et protocole de la page (https → wss)
+    final base = baseUrl.startsWith('http') ? baseUrl : '${Uri.base.origin}$baseUrl';
+    final isSecure = base.startsWith('https');
+    final host = base.replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'/api/?$'), '');
     return Uri.parse('${isSecure ? 'wss' : 'ws'}://$host/api/messages/ws/$userId?token=$token');
   }
 }
-

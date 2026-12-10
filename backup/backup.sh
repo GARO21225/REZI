@@ -1,107 +1,87 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════
-# REZI — Script de sauvegarde automatique PostgreSQL
-# Exécuter via cron : 0 2 * * * /opt/rezi/backup/backup.sh
+# REZI — Sauvegarde de la base PostgreSQL et des fichiers téléversés
+#
+# Tout passe par les conteneurs Docker (la base n'est pas exposée sur l'hôte et les
+# fichiers sont dans le volume Docker « uploads ») :
+#   - base    : pg_dump au format custom, exécuté DANS le conteneur db ;
+#   - fichiers: archive tar du dossier /app/uploads du conteneur backend.
+# Chaque sauvegarde est relue (pg_restore --list) : une archive illisible est signalée.
+# Conservation : toutes les sauvegardes des RETENTION_DAYS derniers jours + la première
+# de chaque mois, gardée sans limite de durée.
+#
+# Cron (lancé par scripts/setup.sh) :  0 2 * * * /opt/rezi/backup/backup.sh
 # ═══════════════════════════════════════════════════════
+set -euo pipefail
 
-set -e
-
-# ── Configuration ──
+DEPLOY_DIR="${DEPLOY_DIR:-/opt/rezi}"
 DB_NAME="${DB_NAME:-rezi}"
 DB_USER="${DB_USER:-postgres}"
-DB_HOST="${DB_HOST:-localhost}"
-DB_PORT="${DB_PORT:-5432}"
-PGPASSWORD="${DB_PASSWORD:-password}"
-export PGPASSWORD
-
-BACKUP_DIR="/opt/rezi/backups/db"
-UPLOADS_DIR="/opt/rezi/uploads"
-BACKUP_REMOTE="${BACKUP_REMOTE:-}"          # ex: user@backup-server:/backups/rezi
-S3_BUCKET="${S3_BUCKET:-}"                  # ex: s3://rezi-backups
-RETENTION_DAYS=30                            # Garder 30 jours
+BACKUP_DIR="${BACKUP_DIR:-$DEPLOY_DIR/backups/db}"
+RETENTION_DAYS="${RETENTION_DAYS:-30}"
+BACKUP_REMOTE="${BACKUP_REMOTE:-}"   # ex : user@serveur-secours:/backups/rezi
+S3_BUCKET="${S3_BUCKET:-}"           # ex : s3://rezi-backups
+ALERT_WEBHOOK="${ALERT_WEBHOOK:-}"
+LOG_FILE="${LOG_FILE:-/var/log/rezi/backup.log}"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
-BACKUP_FILE="${BACKUP_DIR}/rezi_${TIMESTAMP}.sql.gz"
-LOG_FILE="/var/log/rezi/backup.log"
+DUMP_FILE="${BACKUP_DIR}/rezi_${TIMESTAMP}.dump"
+UPLOADS_FILE="${BACKUP_DIR}/uploads_${TIMESTAMP}.tar.gz"
 
-# ── Couleurs ──
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+cd "$DEPLOY_DIR"
+if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
 
-log() { echo -e "[$(date '+%Y-%m-%d %H:%M:%S')] $1" | tee -a "$LOG_FILE"; }
-
-# ── Préparation ──
-mkdir -p "$BACKUP_DIR" "$(dirname $LOG_FILE)"
-log "${GREEN}=== REZI BACKUP START === ${NC}"
-
-# ── 1. Dump PostgreSQL ──
-log "📦 Dump base de données ${DB_NAME}..."
-pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" \
-  --format=custom \
-  --compress=9 \
-  --no-password \
-  | gzip > "$BACKUP_FILE"
-
-SIZE=$(du -sh "$BACKUP_FILE" | cut -f1)
-log "${GREEN}✅ Dump OK → ${BACKUP_FILE} (${SIZE})${NC}"
-
-# ── 2. Sauvegarde des uploads (photos, documents) ──
-UPLOADS_BACKUP="${BACKUP_DIR}/uploads_${TIMESTAMP}.tar.gz"
-if [ -d "$UPLOADS_DIR" ]; then
-  log "📸 Compression des fichiers uploadés..."
-  tar -czf "$UPLOADS_BACKUP" -C "$(dirname $UPLOADS_DIR)" "$(basename $UPLOADS_DIR)"
-  log "${GREEN}✅ Uploads → ${UPLOADS_BACKUP} ($(du -sh $UPLOADS_BACKUP | cut -f1))${NC}"
-fi
-
-# ── 3. Envoi vers serveur de secours (SSH/SCP) ──
-if [ -n "$BACKUP_REMOTE" ]; then
-  log "🔄 Envoi vers serveur de secours ${BACKUP_REMOTE}..."
-  scp -q "$BACKUP_FILE" "$BACKUP_REMOTE/" && \
-    log "${GREEN}✅ Envoi DB OK${NC}" || \
-    log "${RED}❌ Erreur envoi DB${NC}"
-  if [ -f "$UPLOADS_BACKUP" ]; then
-    scp -q "$UPLOADS_BACKUP" "$BACKUP_REMOTE/" && \
-      log "${GREEN}✅ Envoi uploads OK${NC}" || \
-      log "${RED}❌ Erreur envoi uploads${NC}"
-  fi
-fi
-
-# ── 4. Envoi vers S3 / Objet Storage ──
-if [ -n "$S3_BUCKET" ]; then
-  log "☁️  Upload S3 → ${S3_BUCKET}..."
-  aws s3 cp "$BACKUP_FILE" "${S3_BUCKET}/db/" --storage-class STANDARD_IA && \
-    log "${GREEN}✅ S3 DB OK${NC}" || log "${RED}❌ Erreur S3 DB${NC}"
-  [ -f "$UPLOADS_BACKUP" ] && \
-    aws s3 cp "$UPLOADS_BACKUP" "${S3_BUCKET}/uploads/" --storage-class STANDARD_IA
-fi
-
-# ── 5. Nettoyage anciens backups (> RETENTION_DAYS) ──
-log "🗑️  Nettoyage backups > ${RETENTION_DAYS} jours..."
-find "$BACKUP_DIR" -name "rezi_*.sql.gz" -mtime +$RETENTION_DAYS -delete
-find "$BACKUP_DIR" -name "uploads_*.tar.gz" -mtime +$RETENTION_DAYS -delete
-log "${GREEN}✅ Nettoyage OK${NC}"
-
-# ── 6. Vérification intégrité du backup ──
-log "🔍 Vérification intégrité..."
-if gzip -t "$BACKUP_FILE" 2>/dev/null; then
-  log "${GREEN}✅ Backup intègre${NC}"
-else
-  log "${RED}❌ Backup corrompu ! Alerte envoyée.${NC}"
-  # Envoyer alerte email / Slack
-  [ -n "$ALERT_WEBHOOK" ] && curl -s -X POST "$ALERT_WEBHOOK" \
-    -H 'Content-type: application/json' \
-    -d "{\"text\":\"🚨 REZI BACKUP CORROMPU : ${BACKUP_FILE}\"}"
+mkdir -p "$BACKUP_DIR" "$(dirname "$LOG_FILE")"
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" | tee -a "$LOG_FILE"; }
+alerte() {
+  log "❌ $1"
+  [ -n "$ALERT_WEBHOOK" ] && curl -s -X POST "$ALERT_WEBHOOK" -H 'Content-type: application/json' \
+    -d "{\"text\":\"🚨 REZI sauvegarde : $1\"}" >/dev/null || true
   exit 1
+}
+
+log "=== SAUVEGARDE REZI ${TIMESTAMP} ==="
+
+# ── 1. Base de données ──
+$DC exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" --format=custom --compress=9 > "${DUMP_FILE}.part" \
+  || alerte "pg_dump a échoué"
+mv "${DUMP_FILE}.part" "$DUMP_FILE"
+# Relecture de l'archive : une sauvegarde illisible ne vaut rien.
+$DC exec -T db pg_restore --list < "$DUMP_FILE" > /dev/null || alerte "archive illisible : $DUMP_FILE"
+TABLES=$($DC exec -T db pg_restore --list < "$DUMP_FILE" | grep -c " TABLE DATA " || true)
+log "✅ Base → $(basename "$DUMP_FILE") ($(du -h "$DUMP_FILE" | cut -f1), ${TABLES} tables)"
+
+# ── 2. Fichiers téléversés (photos, documents) ──
+if $DC exec -T backend test -d /app/uploads; then
+  $DC exec -T backend tar -czf - -C /app uploads > "${UPLOADS_FILE}.part" || alerte "archive des fichiers échouée"
+  mv "${UPLOADS_FILE}.part" "$UPLOADS_FILE"
+  gzip -t "$UPLOADS_FILE" || alerte "archive des fichiers corrompue"
+  log "✅ Fichiers → $(basename "$UPLOADS_FILE") ($(du -h "$UPLOADS_FILE" | cut -f1))"
+else
+  log "⚠️  Conteneur backend arrêté : fichiers non sauvegardés cette fois"
 fi
 
-# ── 7. Rapport de backup ──
-TOTAL_BACKUPS=$(ls $BACKUP_DIR/rezi_*.sql.gz 2>/dev/null | wc -l)
-TOTAL_SIZE=$(du -sh $BACKUP_DIR 2>/dev/null | cut -f1)
-log "📊 Total backups : ${TOTAL_BACKUPS} | Espace utilisé : ${TOTAL_SIZE}"
-
-# Notification succès vers Slack/Webhook
-if [ -n "$ALERT_WEBHOOK" ]; then
-  curl -s -X POST "$ALERT_WEBHOOK" \
-    -H 'Content-type: application/json' \
-    -d "{\"text\":\"✅ REZI backup OK — ${TIMESTAMP} — ${SIZE} — ${TOTAL_BACKUPS} backups conservés\"}"
+# ── 3. Copie hors du serveur ──
+if [ -n "$BACKUP_REMOTE" ]; then
+  scp -q "$DUMP_FILE" "$BACKUP_REMOTE/" || alerte "copie vers $BACKUP_REMOTE échouée"
+  [ -f "$UPLOADS_FILE" ] && { scp -q "$UPLOADS_FILE" "$BACKUP_REMOTE/" || alerte "copie des fichiers échouée"; }
+  log "✅ Copie distante OK"
+fi
+if [ -n "$S3_BUCKET" ]; then
+  aws s3 cp "$DUMP_FILE" "${S3_BUCKET}/db/" --storage-class STANDARD_IA || alerte "envoi S3 échoué"
+  [ -f "$UPLOADS_FILE" ] && aws s3 cp "$UPLOADS_FILE" "${S3_BUCKET}/uploads/" --storage-class STANDARD_IA
+  log "✅ Copie S3 OK"
 fi
 
-log "${GREEN}=== BACKUP TERMINÉ === ${NC}"
+# ── 4. Conservation : RETENTION_DAYS jours + 1re sauvegarde de chaque mois pour toujours ──
+for prefixe in rezi uploads; do
+  for f in $(find "$BACKUP_DIR" -maxdepth 1 -name "${prefixe}_*" -type f -mtime +"$RETENTION_DAYS" | sort); do
+    mois=$(basename "$f" | grep -oE '[0-9]{6}' | head -1)
+    premiere=$(ls "$BACKUP_DIR"/${prefixe}_${mois}* 2>/dev/null | sort | head -1)
+    [ "$f" != "$premiere" ] && rm -f "$f"
+  done
+done
+
+log "📊 $(ls "$BACKUP_DIR"/rezi_*.dump 2>/dev/null | wc -l) sauvegardes de base conservées ($(du -sh "$BACKUP_DIR" | cut -f1))"
+[ -n "$ALERT_WEBHOOK" ] && curl -s -X POST "$ALERT_WEBHOOK" -H 'Content-type: application/json' \
+  -d "{\"text\":\"✅ REZI sauvegarde OK — ${TIMESTAMP}\"}" >/dev/null || true
+log "=== SAUVEGARDE TERMINÉE ==="

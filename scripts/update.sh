@@ -1,17 +1,19 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════
-# REZI — Script de mise à jour sans interruption
-# Usage: ./update.sh [--branch main] [--skip-backup]
+# REZI — Mise à jour du VPS
+#   1. sauvegarde (obligatoire sauf --skip-backup)
+#   2. récupération du code (branche main par défaut)
+#   3. reconstruction et redémarrage ; les migrations Alembic sont appliquées par le
+#      conteneur backend à son démarrage (alembic upgrade head)
+#   4. contrôle de santé à travers nginx (port 8081)
+# En cas d'échec : AUCUNE restauration automatique de la base (elle effacerait les
+# données écrites depuis la dernière sauvegarde). Le script s'arrête, affiche les
+# journaux et indique la marche à suivre (backup/restore.sh, sans destruction).
 # ═══════════════════════════════════════════════════════
+set -euo pipefail
 
-set -e
-
-BRANCH="${BRANCH:-main}"
-SKIP_BACKUP=false
-DEPLOY_DIR="/opt/rezi"
-BACKUP_BEFORE_UPDATE=true
-GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; RED='\033[0;31m'; NC='\033[0m'
-
+BRANCH="main"; SKIP_BACKUP=false
+DEPLOY_DIR="${DEPLOY_DIR:-/opt/rezi}"
 for arg in "$@"; do
   case $arg in
     --branch=*) BRANCH="${arg#*=}" ;;
@@ -19,110 +21,43 @@ for arg in "$@"; do
   esac
 done
 
-log() { echo -e "[$(date '+%Y-%m-%d %H:%M:%S')] $1"; }
-step() { echo -e "\n${BLUE}━━━ $1 ━━━${NC}"; }
-
-step "🚀 REZI UPDATE — branche : $BRANCH"
-log "Répertoire : $DEPLOY_DIR"
-
-# ── 1. Backup automatique avant toute mise à jour ──
-if [ "$SKIP_BACKUP" = false ]; then
-  step "💾 Sauvegarde préventive"
-  bash "$DEPLOY_DIR/backup/backup.sh" && \
-    log "${GREEN}✅ Backup OK${NC}" || \
-    { log "${RED}❌ Backup échoué. Annulation.${NC}"; exit 1; }
-fi
-
-# ── 2. Récupérer les dernières modifications ──
-step "📥 Récupération des sources"
 cd "$DEPLOY_DIR"
+if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1"; }
+
+if [ "$SKIP_BACKUP" = false ]; then
+  log "💾 Sauvegarde préventive"
+  bash backup/backup.sh || { log "❌ Sauvegarde échouée : mise à jour annulée."; exit 1; }
+fi
+
 git fetch origin "$BRANCH"
-CURRENT=$(git rev-parse HEAD)
-LATEST=$(git rev-parse "origin/$BRANCH")
+ACTUEL=$(git rev-parse HEAD); NOUVEAU=$(git rev-parse "origin/$BRANCH")
+[ "$ACTUEL" = "$NOUVEAU" ] && { log "Déjà à jour."; exit 0; }
+git log --oneline "$ACTUEL..$NOUVEAU"
+read -r -p "Appliquer ces changements ? (oui/non) : " OK
+[ "$OK" = "oui" ] || { log "Annulé."; exit 0; }
+git merge --ff-only "origin/$BRANCH"
 
-if [ "$CURRENT" = "$LATEST" ]; then
-  log "${YELLOW}⚠️  Déjà à jour. Rien à faire.${NC}"
-  exit 0
-fi
+log "🐳 Reconstruction et redémarrage"
+$DC up -d --build
 
-log "Version actuelle : ${CURRENT:0:8}"
-log "Nouvelle version : ${LATEST:0:8}"
-git log --oneline "$CURRENT..$LATEST"
-
-read -p "Confirmer la mise à jour ? (oui/non) : " CONFIRM
-[ "$CONFIRM" != "oui" ] && { log "Annulé."; exit 0; }
-
-git pull origin "$BRANCH"
-log "${GREEN}✅ Sources mises à jour${NC}"
-
-# ── 3. Vérifier les nouvelles migrations ──
-step "🗄️  Migrations base de données"
-if [ -f "backend/alembic.ini" ]; then
-  cd backend
-  source .env 2>/dev/null || true
-  alembic upgrade head && log "${GREEN}✅ Migrations OK${NC}" || \
-    { log "${RED}❌ Migration échouée. Restauration...${NC}"; bash "$DEPLOY_DIR/backup/restore.sh" --latest; exit 1; }
-  cd "$DEPLOY_DIR"
-else
-  log "${YELLOW}⚠️  Pas de migrations Alembic détectées${NC}"
-fi
-
-# ── 4. Rebuild Docker images ──
-step "🐳 Rebuild des images Docker"
-docker-compose build --no-cache backend && \
-  log "${GREEN}✅ Image backend reconstruite${NC}"
-
-# ── 5. Déploiement sans interruption (rolling update) ──
-step "🔄 Déploiement rolling (zéro downtime)"
-
-# Démarrer le nouveau backend en parallèle
-log "Démarrage du nouveau backend..."
-docker-compose up -d --no-deps backend
-
-# Attendre que le nouveau backend réponde
-MAX_WAIT=60
-WAIT=0
-log "Attente du nouveau backend (max ${MAX_WAIT}s)..."
-until curl -sf http://localhost:8000/health > /dev/null 2>&1; do
-  sleep 2; WAIT=$((WAIT+2))
-  [ $WAIT -ge $MAX_WAIT ] && { log "${RED}❌ Timeout. Rollback...${NC}"; bash "$0" --rollback; exit 1; }
+log "⏳ Attente du backend (migrations comprises)…"
+for i in $(seq 1 45); do
+  if $DC exec -T backend python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)" 2>/dev/null; then
+    log "✅ Backend opérationnel : $(git rev-parse --short HEAD)"
+    git tag -a "deploy-$(date +%Y%m%d-%H%M)" -m "Déploiement $(date)" 2>/dev/null || true
+    exit 0
+  fi
+  sleep 2
 done
-log "${GREEN}✅ Nouveau backend opérationnel (${WAIT}s)${NC}"
 
-# Frontend (copie statique — aucune interruption)
-log "Déploiement frontend..."
-cp -r frontend/* /var/www/rezi/ 2>/dev/null || true
-log "${GREEN}✅ Frontend déployé${NC}"
-
-# Recharger nginx sans couper les connexions
-nginx -s reload 2>/dev/null || docker-compose exec frontend nginx -s reload 2>/dev/null || true
-log "${GREEN}✅ Nginx rechargé${NC}"
-
-# ── 6. Tests post-déploiement ──
-step "🧪 Tests post-déploiement"
-HEALTH=$(curl -sf http://localhost:8000/health | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('status','?'))" 2>/dev/null)
-if [ "$HEALTH" = "ok" ]; then
-  log "${GREEN}✅ Health check OK${NC}"
-else
-  log "${RED}❌ Health check échoué. Rollback automatique...${NC}"
-  git checkout "$CURRENT"
-  docker-compose up -d --no-deps backend
-  log "${YELLOW}Revenu à la version ${CURRENT:0:8}${NC}"
-  exit 1
-fi
-
-# ── 7. Résumé ──
-step "✅ MISE À JOUR TERMINÉE"
-log "Ancienne version : ${CURRENT:0:8}"
-log "Nouvelle version : ${LATEST:0:8}"
-log "Date             : $(date '+%d/%m/%Y %H:%M')"
-
-# Tag Git
-git tag -a "deploy-$(date +%Y%m%d-%H%M)" -m "Déploiement $(date)" 2>/dev/null || true
-
-# Notification
-[ -n "$ALERT_WEBHOOK" ] && curl -s -X POST "$ALERT_WEBHOOK" \
-  -H 'Content-type: application/json' \
-  -d "{\"text\":\"🚀 REZI mis à jour : ${CURRENT:0:8} → ${LATEST:0:8}\"}"
-
-log "💡 Logs : docker-compose logs -f backend"
+log "❌ Le backend ne répond pas. Derniers journaux :"
+$DC logs --tail=60 backend || true
+cat <<MSG
+Rien n'a été restauré automatiquement. Pistes :
+  - configuration refusée (SECRET_KEY vide, PAYMENT_MODE…) : corriger .env puis « $DC up -d »
+  - revenir au code précédent : git checkout $ACTUEL && $DC up -d --build
+    (une migration déjà appliquée reste en place ; elles sont toutes additives)
+  - restaurer une sauvegarde SANS rien effacer : bash backup/restore.sh --latest
+MSG
+exit 1

@@ -1,0 +1,19 @@
+# REZI — serveur HTTPS (443). Activé automatiquement au démarrage du conteneur frontend par
+# nginx/activer-https.sh, SEULEMENT si le certificat existe (sinon nginx refuserait de démarrer).
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/certificats/live/rezi/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certificats/live/rezi/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    # Anciennes adresses absolues des photos (« http://IP:8081/uploads/… », enregistrées avant le HTTPS) :
+    # réécrites en « /uploads/… » à la volée, sans modifier la base (sinon : images bloquées en https).
+    include /etc/nginx/rezi-genere/*.conf;
+
+    include /etc/nginx/rezi/site.conf;
+}

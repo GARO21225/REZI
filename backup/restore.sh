@@ -1,105 +1,70 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════
-# REZI — Script de restauration
-# Usage: ./restore.sh [fichier_backup.sql.gz]
-#        ./restore.sh --latest          (dernier backup)
-#        ./restore.sh --date 20260322   (backup du jour)
+# REZI — Restauration SANS DESTRUCTION
+#
+#   ./restore.sh [fichier.dump | --latest]
+#       Restaure la sauvegarde dans une base NEUVE « rezi_restauration_<date> » et affiche
+#       son contenu. La base de production n'est pas touchée.
+#
+#   ./restore.sh --basculer rezi_restauration_<date>
+#       Après vérification : arrête le backend, renomme la base actuelle en
+#       « rezi_avant_<date> » (CONSERVÉE, rien n'est supprimé), met la base restaurée à
+#       sa place, relance le backend. Demande de taper RESTAURER.
+#
+# Aucun DROP DATABASE dans ce script. Les anciennes bases se suppriment à la main,
+# une fois la restauration validée.
 # ═══════════════════════════════════════════════════════
+set -euo pipefail
 
-set -e
-
+DEPLOY_DIR="${DEPLOY_DIR:-/opt/rezi}"
 DB_NAME="${DB_NAME:-rezi}"
 DB_USER="${DB_USER:-postgres}"
-DB_HOST="${DB_HOST:-localhost}"
-DB_PORT="${DB_PORT:-5432}"
-PGPASSWORD="${DB_PASSWORD:-password}"
-export PGPASSWORD
+BACKUP_DIR="${BACKUP_DIR:-$DEPLOY_DIR/backups/db}"
+STAMP=$(date +%Y%m%d_%H%M%S)
 
-BACKUP_DIR="/opt/rezi/backups/db"
-UPLOADS_DIR="/opt/rezi/uploads"
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+cd "$DEPLOY_DIR"
+if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1"; }
+psql_db() { $DC exec -T db psql -U "$DB_USER" -v ON_ERROR_STOP=1 "$@"; }
+compter() {
+  for t in users residences reservations paiements messages; do
+    printf "   %-14s %s\n" "$t" "$(psql_db -d "$1" -tAc "SELECT count(*) FROM $t" 2>/dev/null || echo '—')"
+  done
+}
 
-log() { echo -e "[$(date '+%Y-%m-%d %H:%M:%S')] $1"; }
-
-# ── Sélection du fichier à restaurer ──
-BACKUP_FILE=""
-if [ "$1" == "--latest" ]; then
-  BACKUP_FILE=$(ls -t $BACKUP_DIR/rezi_*.sql.gz 2>/dev/null | head -1)
-  [ -z "$BACKUP_FILE" ] && { log "${RED}❌ Aucun backup trouvé.${NC}"; exit 1; }
-elif [ "$1" == "--date" ] && [ -n "$2" ]; then
-  BACKUP_FILE=$(ls $BACKUP_DIR/rezi_${2}*.sql.gz 2>/dev/null | head -1)
-  [ -z "$BACKUP_FILE" ] && { log "${RED}❌ Aucun backup pour la date $2.${NC}"; exit 1; }
-elif [ -n "$1" ] && [ -f "$1" ]; then
-  BACKUP_FILE="$1"
-else
-  # Afficher la liste et demander
-  log "${BLUE}=== BACKUPS DISPONIBLES ===${NC}"
-  ls -lh $BACKUP_DIR/rezi_*.sql.gz 2>/dev/null | awk '{print NR". "$9" ("$5")"}' | sed 's|.*/||'
-  echo ""
-  read -p "Numéro du backup à restaurer (ou chemin complet) : " CHOICE
-  BACKUP_FILE=$(ls $BACKUP_DIR/rezi_*.sql.gz 2>/dev/null | sed -n "${CHOICE}p")
+if [ "${1:-}" = "--basculer" ]; then
+  CIBLE="${2:?Indiquez la base restaurée à mettre en service}"
+  [[ "$CIBLE" == rezi_restauration_* ]] || { log "❌ Base inattendue : $CIBLE"; exit 1; }
+  log "Base actuelle ($DB_NAME) :"; compter "$DB_NAME"
+  log "Base restaurée ($CIBLE) :"; compter "$CIBLE"
+  read -r -p "Tapez RESTAURER pour mettre $CIBLE en service (l'actuelle sera conservée sous rezi_avant_${STAMP}) : " OK
+  [ "$OK" = "RESTAURER" ] || { log "Annulé."; exit 0; }
+  $DC stop backend
+  psql_db -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$DB_NAME','$CIBLE') AND pid <> pg_backend_pid();" >/dev/null
+  psql_db -d postgres -c "ALTER DATABASE \"$DB_NAME\" RENAME TO \"rezi_avant_${STAMP}\";"
+  psql_db -d postgres -c "ALTER DATABASE \"$CIBLE\" RENAME TO \"$DB_NAME\";"
+  $DC start backend
+  log "✅ $CIBLE est en service. Ancienne base conservée : rezi_avant_${STAMP}"
+  log "   Fichiers téléversés : restaurez-les si besoin depuis uploads_<date>.tar.gz (voir docs/BACKUP_STRATEGY.md)."
+  exit 0
 fi
 
-[ ! -f "$BACKUP_FILE" ] && { log "${RED}❌ Fichier introuvable : $BACKUP_FILE${NC}"; exit 1; }
-
-log "${YELLOW}⚠️  RESTAURATION depuis : $(basename $BACKUP_FILE)${NC}"
-log "${YELLOW}⚠️  Base cible : $DB_NAME sur $DB_HOST${NC}"
-echo ""
-read -p "Confirmer ? Cela écrasera la base actuelle. (oui/non) : " CONFIRM
-[ "$CONFIRM" != "oui" ] && { log "Annulé."; exit 0; }
-
-# ── 1. Sauvegarde de précaution avant restauration ──
-log "🔒 Backup de précaution avant restauration..."
-PRECAUTION="${BACKUP_DIR}/precaution_$(date +%Y%m%d_%H%M%S).sql.gz"
-pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" \
-  --format=custom --compress=9 | gzip > "$PRECAUTION" 2>/dev/null || true
-log "${GREEN}✅ Backup précaution → $(basename $PRECAUTION)${NC}"
-
-# ── 2. Terminer les connexions actives ──
-log "🔌 Fermeture des connexions actives..."
-psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" postgres -c \
-  "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='$DB_NAME' AND pid <> pg_backend_pid();" > /dev/null 2>&1 || true
-
-# ── 3. Supprimer et recréer la base ──
-log "🗑️  Suppression de la base $DB_NAME..."
-psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" postgres -c "DROP DATABASE IF EXISTS $DB_NAME;" > /dev/null
-psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" postgres -c "CREATE DATABASE $DB_NAME;" > /dev/null
-psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" -c "CREATE EXTENSION IF NOT EXISTS postgis;" > /dev/null
-log "${GREEN}✅ Base recréée${NC}"
-
-# ── 4. Restauration ──
-log "📥 Restauration en cours (peut prendre plusieurs minutes)..."
-if [[ "$BACKUP_FILE" == *.gz ]]; then
-  gunzip -c "$BACKUP_FILE" | pg_restore -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" \
-    -d "$DB_NAME" --no-owner --no-acl 2>/dev/null || \
-  # Fallback : tenter psql si pg_restore échoue
-  gunzip -c "$BACKUP_FILE" | psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" > /dev/null
+if [ "${1:-}" = "--latest" ]; then
+  FICHIER=$(ls -t "$BACKUP_DIR"/rezi_*.dump 2>/dev/null | head -1 || true)
+elif [ -n "${1:-}" ]; then
+  FICHIER="$1"
 else
-  pg_restore -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" \
-    -d "$DB_NAME" --no-owner --no-acl "$BACKUP_FILE"
+  ls -lh "$BACKUP_DIR"/rezi_*.dump 2>/dev/null | awk '{print $9" ("$5")"}'
+  read -r -p "Chemin de la sauvegarde à restaurer : " FICHIER
 fi
-log "${GREEN}✅ Base restaurée${NC}"
+[ -f "${FICHIER:-}" ] || { log "❌ Sauvegarde introuvable : ${FICHIER:-aucune}"; exit 1; }
 
-# ── 5. Restauration des uploads ──
-DATE_PREFIX=$(basename "$BACKUP_FILE" | grep -oP '\d{8}_\d{6}' || echo "")
-UPLOADS_BACKUP="${BACKUP_DIR}/uploads_${DATE_PREFIX}.tar.gz"
-if [ -f "$UPLOADS_BACKUP" ]; then
-  log "📸 Restauration des fichiers uploadés..."
-  tar -xzf "$UPLOADS_BACKUP" -C "$(dirname $UPLOADS_DIR)"
-  log "${GREEN}✅ Uploads restaurés${NC}"
-else
-  log "${YELLOW}⚠️  Pas de backup uploads correspondant trouvé${NC}"
-fi
-
-# ── 6. Vérification post-restauration ──
-log "🔍 Vérification post-restauration..."
-USERS=$(psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" \
-  -t -c "SELECT COUNT(*) FROM users;" 2>/dev/null | tr -d ' ')
-RESIDENCES=$(psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" \
-  -t -c "SELECT COUNT(*) FROM residences;" 2>/dev/null | tr -d ' ')
-
-log "${GREEN}✅ Restauration vérifiée :${NC}"
-log "   👤 Utilisateurs : $USERS"
-log "   🏠 Résidences   : $RESIDENCES"
-log "${GREEN}=== RESTAURATION TERMINÉE ===${NC}"
-log "💡 Redémarrez les services : docker-compose restart backend"
+$DC exec -T db pg_restore --list < "$FICHIER" > /dev/null || { log "❌ Archive illisible : $FICHIER"; exit 1; }
+CIBLE="rezi_restauration_${STAMP}"
+log "Restauration de $(basename "$FICHIER") dans la base neuve $CIBLE (production non touchée)…"
+psql_db -d postgres -c "CREATE DATABASE \"$CIBLE\";"
+psql_db -d "$CIBLE" -c "CREATE EXTENSION IF NOT EXISTS postgis;" >/dev/null 2>&1 || true
+$DC exec -T db pg_restore -U "$DB_USER" -d "$CIBLE" --no-owner --no-acl < "$FICHIER"
+log "✅ Restauré. Contenu de $CIBLE :"
+compter "$CIBLE"
+log "Pour la mettre en service : $0 --basculer $CIBLE"

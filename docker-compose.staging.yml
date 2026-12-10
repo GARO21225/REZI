@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════
+# REZI — environnement de TEST (staging) sur le même VPS que la production
+#
+#   docker compose -p rezi-staging -f docker-compose.yml -f docker-compose.staging.yml \
+#     --env-file .env.staging up -d --build
+#
+# Projet Docker distinct (-p rezi-staging) : conteneurs, base et fichiers SÉPARÉS de la
+# production (volumes rezi-staging_pgdata / _uploads / _valkey). Port 8082.
+# .env.staging : mêmes variables que .env (voir .env.example) avec des secrets DIFFÉRENTS,
+# PAYMENT_MODE=simulation interdit si ENV=production → mettre ENV=staging.
+# ═══════════════════════════════════════════════════════
+services:
+  backend:
+    container_name: rezi_staging_backend
+    environment:
+      ENV: ${ENV:-staging}
+  db:
+    container_name: rezi_staging_db
+  flutter_app:
+    container_name: rezi_staging_flutter_app
+  web:
+    container_name: rezi_staging_web
+  valkey:
+    container_name: rezi_staging_valkey
+  supervision:
+    container_name: rezi_staging_supervision
+    ports: !override
+      - "127.0.0.1:3002:3001"
+  taches:
+    container_name: rezi_staging_taches
+    environment:
+      ENV: ${ENV:-staging}
+  frontend:
+    container_name: rezi_staging_frontend
+    ports: !override
+      - "8082:80"

@@ -1,29 +1,40 @@
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query
-from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_
-from typing import Optional, Dict, List
-from datetime import datetime
-from pydantic import BaseModel
-import json
+"""
+Messagerie : conversations directes et de groupe, temps réel (WebSocket), pièces jointes
+privées, recherche, statut de lecture par participant, messages système, visioconférence.
 
+Les droits reposent sur la table participants_conversation (vérifiée à CHAQUE action) ;
+les champs user1_id / user2_id restent remplis pour les conversations directes (compatibilité).
+"""
+import logging
+import secrets
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import Session
+
+from config import settings
 from database import get_db
-from models.message import Message, Conversation
+from models.message import Message, Conversation, ParticipantConversation
 from models.user import User
 from routers.auth import get_current_active_user
+from services import stockage
 
 router = APIRouter()
+logger = logging.getLogger("rezi.messages")
+
 
 # ══ GESTIONNAIRE DE CONNEXIONS WEBSOCKET ══
 class ConnectionManager:
     def __init__(self):
-        # user_id -> list of active websocket connections
         self.active: Dict[int, List[WebSocket]] = {}
 
     async def connect(self, user_id: int, ws: WebSocket):
         await ws.accept()
-        if user_id not in self.active:
-            self.active[user_id] = []
-        self.active[user_id].append(ws)
+        self.active.setdefault(user_id, []).append(ws)
 
     def disconnect(self, user_id: int, ws: WebSocket):
         if user_id in self.active:
@@ -32,7 +43,6 @@ class ConnectionManager:
                 del self.active[user_id]
 
     async def send_to_user(self, user_id: int, data: dict):
-        """Envoyer un message à toutes les connexions d'un utilisateur"""
         if user_id in self.active:
             dead = []
             for ws in self.active[user_id]:
@@ -49,252 +59,358 @@ class ConnectionManager:
     def online_users(self) -> List[int]:
         return list(self.active.keys())
 
+
 manager = ConnectionManager()
 
 
-# ══ WEBSOCKET ENDPOINT ══
-@router.websocket("/ws/{user_id}")
-async def websocket_endpoint(
-    websocket: WebSocket,
-    user_id: int,
-    token: str = Query(...),
-    db: Session = Depends(get_db)
-):
-    # Vérifier le token
-    from jose import jwt, JWTError
-    from routers.auth import SECRET_KEY, ALGORITHM
+# ══ Participants ══
+def participants(db: Session, conv_id: int) -> List[ParticipantConversation]:
+    return db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv_id,
+                                                    ParticipantConversation.actif.is_(True)).all()
+
+
+def _conversation_de(db: Session, conv_id, user_id: int):
+    """La conversation si `user_id` y participe (actif), sinon None."""
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        token_user_id = int(payload.get("sub"))
-        if token_user_id != user_id:
-            await websocket.close(code=4001)
-            return
-    except (JWTError, Exception):
+        conv_id = int(conv_id)
+    except (TypeError, ValueError):
+        return None
+    p = db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv_id,
+                                                 ParticipantConversation.user_id == user_id,
+                                                 ParticipantConversation.actif.is_(True)).first()
+    return db.query(Conversation).filter(Conversation.id == conv_id).first() if p else None
+
+
+def _exiger(db: Session, conv_id: int, user: User) -> Conversation:
+    conv = _conversation_de(db, conv_id, user.id)
+    if not conv:
+        raise HTTPException(404, "Conversation introuvable")
+    return conv
+
+
+def _message_dict(m: Message, sender: Optional[User] = None) -> dict:
+    return {
+        "id": m.id, "conversation_id": m.conversation_id, "sender_id": m.sender_id,
+        "sender_nom": f"{sender.prenom} {sender.nom}" if sender else ("REZI" if m.type == "systeme" else "—"),
+        "contenu": m.contenu, "type": m.type, "lu": m.lu,
+        "fichier": {"nom": m.fichier_nom, "taille": m.fichier_taille} if m.type == "fichier" else None,
+        "created_at": m.created_at.isoformat() if m.created_at else None,
+    }
+
+
+async def diffuser(db: Session, conv: Conversation, m: Message, sender: Optional[User]):
+    """Envoie le message à tous les participants connectés ; push pour les autres (hors expéditeur)."""
+    payload = {**_message_dict(m, sender), "type": "message", "type_message": m.type}
+    for p in participants(db, conv.id):
+        if manager.is_online(p.user_id):
+            await manager.send_to_user(p.user_id, {**payload, "confirmed": True} if p.user_id == m.sender_id else payload)
+        elif p.user_id != m.sender_id and m.type != "systeme":
+            from services.notifications import notifier
+            notifier(db, p.user_id, "nouveau_message", conv.titre or "Nouveau message",
+                     f"{payload['sender_nom']} : {m.contenu[:80]}", action="message",
+                     donnees={"conversation_id": conv.id}, enregistrer=False)
+
+
+def _enregistrer(db: Session, conv: Conversation, sender_id: Optional[int], contenu: str, type_: str = "texte", **fichier) -> Message:
+    m = Message(conversation_id=conv.id, sender_id=sender_id, contenu=contenu, type=type_, lu=False,
+                created_at=datetime.now(timezone.utc), **fichier)
+    db.add(m)
+    conv.dernier_message = contenu if type_ != "fichier" else f"📎 {fichier.get('fichier_nom')}"
+    conv.derniere_activite = datetime.now(timezone.utc)
+    db.flush()
+    if sender_id:   # l'expéditeur a lu son propre message
+        db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv.id,
+                                                 ParticipantConversation.user_id == sender_id)\
+            .update({"dernier_lu_id": m.id}, synchronize_session=False)
+    db.commit()
+    db.refresh(m)
+    return m
+
+
+def _marquer_lu(db: Session, conv_id: int, user_id: int):
+    dernier = db.query(func.max(Message.id)).filter(Message.conversation_id == conv_id).scalar() or 0
+    db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv_id,
+                                             ParticipantConversation.user_id == user_id)\
+        .update({"dernier_lu_id": dernier}, synchronize_session=False)
+    # Compatibilité (conversations directes) : drapeau « lu » sur les messages reçus
+    db.query(Message).filter(Message.conversation_id == conv_id, Message.sender_id != user_id,
+                             Message.lu.is_(False)).update({"lu": True}, synchronize_session=False)
+    db.commit()
+
+
+# ══ WEBSOCKET ══
+@router.websocket("/ws/{user_id}")
+async def websocket_endpoint(websocket: WebSocket, user_id: int, token: str = Query(...), db: Session = Depends(get_db)):
+    from routers.auth import utilisateur_depuis_jeton
+    utilisateur = utilisateur_depuis_jeton(token, db)
+    if not utilisateur or utilisateur.id != user_id:
         await websocket.close(code=4001)
         return
-
     await manager.connect(user_id, websocket)
-
-    # Notifier les contacts que l'utilisateur est en ligne
     await _notify_online_status(user_id, True, db)
-
     try:
         while True:
             data = await websocket.receive_json()
             msg_type = data.get("type")
-
             if msg_type == "message":
                 await handle_new_message(user_id, data, db)
-
             elif msg_type == "typing":
-                # Transmettre "en train d'écrire" à l'autre utilisateur
-                conv_id = data.get("conversation_id")
-                if conv_id:
-                    conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
-                    if conv:
-                        other_id = conv.user2_id if conv.user1_id == user_id else conv.user1_id
-                        await manager.send_to_user(other_id, {
-                            "type": "typing",
-                            "user_id": user_id,
-                            "conversation_id": conv_id,
-                            "is_typing": data.get("is_typing", False)
-                        })
-
+                conv = _conversation_de(db, data.get("conversation_id"), user_id)
+                if conv:
+                    for p in participants(db, conv.id):
+                        if p.user_id != user_id:
+                            await manager.send_to_user(p.user_id, {"type": "typing", "user_id": user_id,
+                                                                   "conversation_id": conv.id,
+                                                                   "is_typing": bool(data.get("is_typing", False))})
             elif msg_type == "read":
-                # Marquer les messages comme lus
-                conv_id = data.get("conversation_id")
-                if conv_id:
-                    db.query(Message).filter(
-                        Message.conversation_id == conv_id,
-                        Message.sender_id != user_id,
-                        Message.lu == False
-                    ).update({"lu": True})
-                    db.commit()
-
+                conv = _conversation_de(db, data.get("conversation_id"), user_id)
+                if conv:
+                    _marquer_lu(db, conv.id, user_id)
             elif msg_type == "ping":
                 await websocket.send_json({"type": "pong"})
-
     except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        logger.warning("WebSocket fermé sur erreur : %s", type(e).__name__)
+        db.rollback()
+    finally:
         manager.disconnect(user_id, websocket)
-        await _notify_online_status(user_id, False, db)
+        if not manager.is_online(user_id):
+            await _notify_online_status(user_id, False, db)
 
 
 async def handle_new_message(sender_id: int, data: dict, db: Session):
-    """Traiter un nouveau message envoyé"""
-    conv_id = data.get("conversation_id")
-    contenu = data.get("contenu", "").strip()
-    if not conv_id or not contenu:
+    contenu = str(data.get("contenu") or "").strip()[:5000]
+    conv = _conversation_de(db, data.get("conversation_id"), sender_id)
+    if not conv or not contenu:
         return
-
-    conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
-    if not conv:
-        return
-
-    # Vérifier que l'expéditeur fait partie de la conversation
-    if conv.user1_id != sender_id and conv.user2_id != sender_id:
-        return
-
-    # Sauvegarder le message
-    msg = Message(
-        conversation_id=conv_id,
-        sender_id=sender_id,
-        contenu=contenu,
-        lu=False,
-        created_at=datetime.utcnow()
-    )
-    db.add(msg)
-
-    # Mettre à jour dernière activité conversation
-    conv.dernier_message = contenu
-    conv.derniere_activite = datetime.utcnow()
-    db.commit()
-    db.refresh(msg)
-
-    # Déterminer le destinataire
-    receiver_id = conv.user2_id if conv.user1_id == sender_id else conv.user1_id
-
-    # Préparer le payload
-    sender = db.query(User).filter(User.id == sender_id).first()
-    payload = {
-        "type": "message",
-        "id": msg.id,
-        "conversation_id": conv_id,
-        "sender_id": sender_id,
-        "sender_nom": f"{sender.prenom} {sender.nom}" if sender else "—",
-        "contenu": contenu,
-        "created_at": msg.created_at.isoformat(),
-        "lu": False,
-    }
-
-    # Envoyer au destinataire (s'il est connecté)
-    await manager.send_to_user(receiver_id, payload)
-    # Confirmer à l'expéditeur
-    await manager.send_to_user(sender_id, {**payload, "confirmed": True})
+    m = _enregistrer(db, conv, sender_id, contenu)
+    await diffuser(db, conv, m, db.query(User).filter(User.id == sender_id).first())
 
 
 async def _notify_online_status(user_id: int, is_online: bool, db: Session):
-    """Notifier les contacts du statut en ligne"""
-    convs = db.query(Conversation).filter(
-        or_(Conversation.user1_id == user_id, Conversation.user2_id == user_id)
-    ).all()
-    for conv in convs:
-        other_id = conv.user2_id if conv.user1_id == user_id else conv.user1_id
-        await manager.send_to_user(other_id, {
-            "type": "presence",
-            "user_id": user_id,
-            "online": is_online
-        })
+    """Prévenir les contacts (participants des mêmes conversations) du changement de présence."""
+    convs = [p.conversation_id for p in db.query(ParticipantConversation).filter(
+        ParticipantConversation.user_id == user_id, ParticipantConversation.actif.is_(True)).all()]
+    contacts = {p.user_id for p in db.query(ParticipantConversation).filter(
+        ParticipantConversation.conversation_id.in_(convs), ParticipantConversation.actif.is_(True)).all()} - {user_id} if convs else set()
+    for uid in contacts:
+        await manager.send_to_user(uid, {"type": "presence", "user_id": user_id, "online": is_online})
 
 
-# ══ REST API ══
-
+# ══ REST ══
 @router.get("/conversations")
-def get_conversations(
-    current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
-):
-    convs = db.query(Conversation).filter(
-        or_(Conversation.user1_id == current_user.id, Conversation.user2_id == current_user.id)
-    ).order_by(Conversation.derniere_activite.desc()).all()
-
+def get_conversations(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    mes = db.query(ParticipantConversation).filter(ParticipantConversation.user_id == current_user.id,
+                                                   ParticipantConversation.actif.is_(True)).all()
+    lu = {p.conversation_id: p.dernier_lu_id for p in mes}
+    convs = db.query(Conversation).filter(Conversation.id.in_(lu)).order_by(Conversation.derniere_activite.desc()).all() if lu else []
     result = []
     for conv in convs:
-        other_id = conv.user2_id if conv.user1_id == current_user.id else conv.user1_id
-        other = db.query(User).filter(User.id == other_id).first()
-        unread = db.query(Message).filter(
-            Message.conversation_id == conv.id,
-            Message.sender_id != current_user.id,
-            Message.lu == False
-        ).count()
-        result.append({
-            "id": conv.id,
-            "other_user": {
-                "id": other.id,
-                "nom": other.nom, "prenom": other.prenom,
-                "initiales": f"{other.prenom[0]}{other.nom[0]}",
-                "online": manager.is_online(other.id)
-            },
-            "residence_titre": conv.residence_titre,
-            "dernier_message": conv.dernier_message,
-            "derniere_activite": conv.derniere_activite.isoformat() if conv.derniere_activite else None,
-            "non_lus": unread,
-        })
+        membres = participants(db, conv.id)
+        autres = [p.user_id for p in membres if p.user_id != current_user.id]
+        unread = db.query(Message).filter(Message.conversation_id == conv.id, Message.id > lu[conv.id],
+                                          or_(Message.sender_id != current_user.id, Message.sender_id.is_(None))).count()
+        item = {"id": conv.id, "type": conv.type, "titre": conv.titre, "residence_titre": conv.residence_titre,
+                "dernier_message": conv.dernier_message,
+                "derniere_activite": conv.derniere_activite.isoformat() if conv.derniere_activite else None,
+                "non_lus": unread, "nb_participants": len(membres)}
+        if conv.type == "directe" and autres:
+            other = db.query(User).filter(User.id == autres[0]).first()
+            item["other_user"] = {"id": other.id, "nom": other.nom, "prenom": other.prenom,
+                                  "initiales": f"{other.prenom[:1]}{other.nom[:1]}", "online": manager.is_online(other.id)}
+        else:
+            item["other_user"] = {"id": None, "nom": "", "prenom": conv.titre or "Groupe",
+                                  "initiales": (conv.titre or "G")[:2].upper(), "online": any(manager.is_online(u) for u in autres)}
+        result.append(item)
     return result
 
 
 @router.get("/conversations/{conv_id}/messages")
-def get_messages(
-    conv_id: int,
-    limit: int = 50,
-    before_id: Optional[int] = None,
-    current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
-):
-    conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
-    if not conv: raise HTTPException(404, "Conversation introuvable")
-    if conv.user1_id != current_user.id and conv.user2_id != current_user.id:
-        raise HTTPException(403, "Non autorisé")
-
+def get_messages(conv_id: int, limit: int = 50, before_id: Optional[int] = None,
+                 current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    _exiger(db, conv_id, current_user)
     q = db.query(Message).filter(Message.conversation_id == conv_id)
-    if before_id: q = q.filter(Message.id < before_id)
-    msgs = q.order_by(Message.created_at.desc()).limit(limit).all()
-
-    # Marquer comme lus
-    db.query(Message).filter(
-        Message.conversation_id == conv_id,
-        Message.sender_id != current_user.id,
-        Message.lu == False
-    ).update({"lu": True})
-    db.commit()
-
-    return [
-        {
-            "id": m.id,
-            "sender_id": m.sender_id,
-            "contenu": m.contenu,
-            "lu": m.lu,
-            "created_at": m.created_at.isoformat(),
-        }
-        for m in reversed(msgs)
-    ]
+    if before_id:
+        q = q.filter(Message.id < before_id)
+    msgs = q.order_by(Message.id.desc()).limit(min(limit, 200)).all()
+    _marquer_lu(db, conv_id, current_user.id)
+    envoyeurs = {u.id: u for u in db.query(User).filter(User.id.in_({m.sender_id for m in msgs if m.sender_id})).all()}
+    return [_message_dict(m, envoyeurs.get(m.sender_id)) for m in reversed(msgs)]
 
 
 @router.post("/conversations")
-def start_conversation(
-    other_user_id: int,
-    residence_id: Optional[int] = None,
-    current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
-):
-    """Démarrer ou récupérer une conversation avec un autre utilisateur"""
-    # Vérifier si une conversation existe déjà
-    existing = db.query(Conversation).filter(
-        or_(
-            and_(Conversation.user1_id == current_user.id, Conversation.user2_id == other_user_id),
-            and_(Conversation.user1_id == other_user_id, Conversation.user2_id == current_user.id)
-        )
-    ).first()
-
+def start_conversation(other_user_id: int, residence_id: Optional[int] = None,
+                       current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Démarrer ou récupérer la conversation DIRECTE avec un autre utilisateur."""
+    if other_user_id == current_user.id:
+        raise HTTPException(400, "Impossible de démarrer une conversation avec soi-même")
+    autre = db.query(User).filter(User.id == other_user_id, User.is_active.is_(True)).first()
+    if not autre:
+        raise HTTPException(404, "Utilisateur introuvable")
+    existing = db.query(Conversation).filter(Conversation.type == "directe", or_(
+        and_(Conversation.user1_id == current_user.id, Conversation.user2_id == other_user_id),
+        and_(Conversation.user1_id == other_user_id, Conversation.user2_id == current_user.id))).first()
     if existing:
         return {"id": existing.id, "existing": True}
-
-    # Récupérer le titre de la résidence si fourni
     residence_titre = None
     if residence_id:
         from models.residence import Residence
         res = db.query(Residence).filter(Residence.id == residence_id).first()
-        if res: residence_titre = res.titre
-
-    conv = Conversation(
-        user1_id=current_user.id,
-        user2_id=other_user_id,
-        residence_titre=residence_titre,
-        derniere_activite=datetime.utcnow()
-    )
-    db.add(conv); db.commit(); db.refresh(conv)
+        residence_titre = res.titre if res else None
+    conv = Conversation(type="directe", user1_id=current_user.id, user2_id=other_user_id, cree_par=current_user.id,
+                        residence_titre=residence_titre, derniere_activite=datetime.now(timezone.utc))
+    db.add(conv)
+    db.flush()
+    for uid in (current_user.id, other_user_id):
+        db.add(ParticipantConversation(conversation_id=conv.id, user_id=uid, role="membre"))
+    db.commit()
     return {"id": conv.id, "existing": False}
 
 
+class GroupeIn(BaseModel):
+    titre: str = Field(..., min_length=2, max_length=200)
+    emails: List[EmailStr] = Field(..., min_length=1, max_length=50)
+
+
+@router.post("/groupes")
+async def creer_groupe(data: GroupeIn, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    membres = db.query(User).filter(User.email.in_([e.lower() for e in data.emails]), User.is_active.is_(True)).all()
+    inconnus = sorted({e.lower() for e in data.emails} - {u.email for u in membres})
+    if inconnus:
+        raise HTTPException(404, f"Aucun compte REZI pour : {', '.join(inconnus)}")
+    conv = Conversation(type="groupe", titre=data.titre, user1_id=current_user.id, cree_par=current_user.id,
+                        derniere_activite=datetime.now(timezone.utc))
+    db.add(conv)
+    db.flush()
+    db.add(ParticipantConversation(conversation_id=conv.id, user_id=current_user.id, role="admin"))
+    for u in membres:
+        if u.id != current_user.id:
+            db.add(ParticipantConversation(conversation_id=conv.id, user_id=u.id, role="membre"))
+    db.commit()
+    m = _enregistrer(db, conv, None, f"{current_user.prenom} a créé le groupe « {data.titre} ».", "systeme")
+    await diffuser(db, conv, m, None)
+    return {"id": conv.id, "titre": conv.titre, "participants": [p.user_id for p in participants(db, conv.id)]}
+
+
+class ParticipantIn(BaseModel):
+    email: EmailStr
+
+
+@router.get("/conversations/{conv_id}/participants")
+def lister_participants(conv_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    _exiger(db, conv_id, current_user)
+    ps = participants(db, conv_id)
+    users = {u.id: u for u in db.query(User).filter(User.id.in_([p.user_id for p in ps])).all()}
+    return [{"user_id": p.user_id, "nom": f"{users[p.user_id].prenom} {users[p.user_id].nom}", "role": p.role,
+             "en_ligne": manager.is_online(p.user_id)} for p in ps if p.user_id in users]
+
+
+def _admin_groupe(db, conv, user):
+    if conv.type != "groupe":
+        raise HTTPException(400, "Réservé aux conversations de groupe")
+    p = db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv.id,
+                                                 ParticipantConversation.user_id == user.id).first()
+    if not p or p.role != "admin":
+        raise HTTPException(403, "Réservé aux administrateurs du groupe")
+
+
+@router.post("/conversations/{conv_id}/participants")
+async def ajouter_participant(conv_id: int, data: ParticipantIn, current_user: User = Depends(get_current_active_user),
+                              db: Session = Depends(get_db)):
+    conv = _exiger(db, conv_id, current_user)
+    _admin_groupe(db, conv, current_user)
+    u = db.query(User).filter(User.email == data.email.lower(), User.is_active.is_(True)).first()
+    if not u:
+        raise HTTPException(404, "Aucun compte REZI avec cet email")
+    p = db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv.id,
+                                                 ParticipantConversation.user_id == u.id).first()
+    if p:
+        p.actif = True
+    else:
+        db.add(ParticipantConversation(conversation_id=conv.id, user_id=u.id, role="membre"))
+    db.commit()
+    m = _enregistrer(db, conv, None, f"{u.prenom} {u.nom} a rejoint le groupe.", "systeme")
+    await diffuser(db, conv, m, None)
+    return {"message": "Participant ajouté"}
+
+
+@router.delete("/conversations/{conv_id}/participants/{user_id}")
+async def retirer_participant(conv_id: int, user_id: int, current_user: User = Depends(get_current_active_user),
+                              db: Session = Depends(get_db)):
+    """Un administrateur retire un membre ; chacun peut quitter un groupe (user_id = soi)."""
+    conv = _exiger(db, conv_id, current_user)
+    if user_id != current_user.id:
+        _admin_groupe(db, conv, current_user)
+    elif conv.type != "groupe":
+        raise HTTPException(400, "On ne quitte pas une conversation directe")
+    p = db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv.id,
+                                                 ParticipantConversation.user_id == user_id, ParticipantConversation.actif.is_(True)).first()
+    if not p:
+        raise HTTPException(404, "Participant introuvable")
+    p.actif = False     # l'historique reste, l'accès cesse
+    db.commit()
+    u = db.query(User).filter(User.id == user_id).first()
+    m = _enregistrer(db, conv, None, f"{u.prenom} {u.nom} a quitté le groupe.", "systeme")
+    await diffuser(db, conv, m, None)
+    return {"message": "Participant retiré"}
+
+
+@router.post("/conversations/{conv_id}/fichiers")
+async def envoyer_fichier(conv_id: int, fichier: UploadFile = File(...), legende: Optional[str] = None,
+                          current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Pièce jointe (PDF ou image, 15 Mo) : fichier privé, téléchargeable par les seuls participants."""
+    conv = _exiger(db, conv_id, current_user)
+    chemin, taille = stockage.enregistrer_prive(fichier, f"messages/{conv.id}", max_mo=15)
+    nom = (fichier.filename or "piece-jointe")[:200]
+    m = _enregistrer(db, conv, current_user.id, (legende or nom)[:5000], "fichier",
+                     fichier_chemin=chemin, fichier_nom=nom, fichier_taille=taille)
+    await diffuser(db, conv, m, current_user)
+    return _message_dict(m, current_user)
+
+
+@router.get("/conversations/{conv_id}/fichiers/{message_id}")
+def telecharger_fichier(conv_id: int, message_id: int, current_user: User = Depends(get_current_active_user),
+                        db: Session = Depends(get_db)):
+    _exiger(db, conv_id, current_user)
+    m = db.query(Message).filter(Message.id == message_id, Message.conversation_id == conv_id, Message.type == "fichier").first()
+    if not m:
+        raise HTTPException(404, "Pièce jointe introuvable")
+    return FileResponse(stockage.chemin_absolu(m.fichier_chemin), filename=m.fichier_nom,
+                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
+
+
+@router.get("/recherche")
+def rechercher(q: str = Query(..., min_length=2, max_length=100), current_user: User = Depends(get_current_active_user),
+               db: Session = Depends(get_db)):
+    """Recherche dans les messages des conversations auxquelles on participe."""
+    convs = [p.conversation_id for p in db.query(ParticipantConversation).filter(
+        ParticipantConversation.user_id == current_user.id, ParticipantConversation.actif.is_(True)).all()]
+    if not convs:
+        return []
+    motif = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    msgs = db.query(Message).filter(Message.conversation_id.in_(convs), Message.type != "systeme",
+                                    Message.contenu.ilike(motif, escape="\\")).order_by(Message.id.desc()).limit(50).all()
+    envoyeurs = {u.id: u for u in db.query(User).filter(User.id.in_({m.sender_id for m in msgs if m.sender_id})).all()}
+    return [_message_dict(m, envoyeurs.get(m.sender_id)) for m in msgs]
+
+
+@router.post("/conversations/{conv_id}/visio")
+async def lancer_visio(conv_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Lien de visioconférence Jitsi Meet (serveur configurable, JITSI_URL ; nom de salle imprévisible)."""
+    conv = _exiger(db, conv_id, current_user)
+    lien = f"{settings.JITSI_URL.rstrip('/')}/REZI-{conv.id}-{secrets.token_urlsafe(12)}"
+    m = _enregistrer(db, conv, None, f"{current_user.prenom} a lancé une visioconférence : {lien}", "systeme")
+    await diffuser(db, conv, m, None)
+    return {"url": lien}
+
+
 @router.get("/online-users")
-def get_online_users(current_user: User = Depends(get_current_active_user)):
-    return {"online": manager.online_users()}
+def get_online_users(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Contacts en ligne (uniquement les personnes avec qui l'on partage une conversation)."""
+    convs = [p.conversation_id for p in db.query(ParticipantConversation).filter(
+        ParticipantConversation.user_id == current_user.id, ParticipantConversation.actif.is_(True)).all()]
+    contacts = {p.user_id for p in db.query(ParticipantConversation).filter(
+        ParticipantConversation.conversation_id.in_(convs)).all()} - {current_user.id} if convs else set()
+    return {"online": [u for u in manager.online_users() if u in contacts]}
+

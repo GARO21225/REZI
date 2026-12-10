@@ -95,12 +95,30 @@ npx cap open ios       # → Xcode → App Store
 
 ## 🔑 Variables d'environnement
 
-```env
-DATABASE_URL=postgresql://postgres:password@db:5432/pcr_ou_loger
-SECRET_KEY=your-very-long-secret-key
+Voir [`.env.example`](.env.example) (copier en `.env` à la racine, jamais commité). `SECRET_KEY` est obligatoire en production : sans elle, le backend refuse de démarrer.
+
+## 🧪 Tests
+
+```bash
+cd backend
+pip install -r requirements.txt -r requirements-dev.txt
+REZI_TEST_PG=postgresql://postgres:postgres@localhost:5432/postgres pytest -q
 ```
 
----
+Les tests tournent sur un vrai PostgreSQL (bases jetables créées puis supprimées). La CI (`.github/workflows/ci.yml`) les lance à chaque PR.
+
+## 💼 REZI Web Pro et Luxury 360
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173/pro/ (l'API locale est relayée sur /api)
+npm run build && npx vitest run
+```
+
+## 📑 Audit et feuille de route
+
+Voir [`docs/audit/`](docs/audit/) : audit technique, sécurité, matrice des API, backlog priorisé et corrections réalisées.
 
 ## 📋 Fonctionnalités implémentées
 
@@ -110,12 +128,12 @@ SECRET_KEY=your-very-long-secret-key
 - ✅ Itinéraires via OSRM (Open Source Routing Machine)
 - ✅ Filtres : type, prix, disponibilité, recherche textuelle
 - ✅ Comptes Usager / Propriétaire avec JWT
-- ✅ Inscription avec pièces justificatives obligatoires
+- ⏳ Pièces justificatives : champs prévus, envoi et validation pas encore implémentés
 - ✅ Ajout résidence avec photo façade obligatoire + photos multiples
 - ✅ Réservation avec calcul prix automatique
 - ✅ Détection conflits de réservations
 - ✅ Avis / notations post-séjour
-- ✅ Recherche géospatiale avec PostGIS (ST_DWithin)
+- ⏳ Recherche géospatiale PostGIS : prévue (aujourd’hui distance calculée côté API, filtre de rayon non appliqué)
 - ✅ Mode démo (fonctionne sans backend)
 - ✅ Responsive desktop/tablette/mobile
 
@@ -123,8 +141,7 @@ SECRET_KEY=your-very-long-secret-key
 
 ## 🛡️ Sécurité
 
-- Mots de passe hashés avec bcrypt
-- Tokens JWT avec expiration 24h
-- Documents stockés dans dossier sécurisé `/uploads`
-- CORS configuré (à restreindre en production)
-- Stockage chiffré recommandé : utiliser S3 + SSE ou MinIO chiffré
+- Mots de passe hachés (bcrypt), codes de vérification à usage unique stockés hachés en base
+- Configuration et secrets uniquement par variables d'environnement
+- Paiements : confirmation uniquement par l'opérateur (webhook authentifié ou vérification serveur), simulation interdite en production
+- Détail et points restants : [`docs/audit/REZI_SECURITE.md`](docs/audit/REZI_SECURITE.md)
