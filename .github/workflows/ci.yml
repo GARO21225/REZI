@@ -53,6 +53,9 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Contrat API ↔ modèles Dart
         run: flutter test
+      # Même commande que flutter_app/Dockerfile : un échec ici aurait bloqué « docker compose up --build » sur le serveur
+      - name: Construction web servie sous /app/ (comme en production)
+        run: flutter build web --release --base-href /app/ --dart-define=API_BASE_URL=/api
 
   web-pro:
     name: REZI Web Pro (TypeScript, tests, build)
