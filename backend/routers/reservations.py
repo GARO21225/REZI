@@ -25,6 +25,7 @@ from models.user import User
 from routers.auth import get_current_active_user
 from services.notifications import notifier
 from services.audit import journaliser
+from services import sejours
 
 router = APIRouter()
 
@@ -62,6 +63,8 @@ def resa_to_dict(r):
         "devise": r.devise or "XOF",
         "statut": r.statut, "message": r.message,
         "note": r.note, "commentaire": r.commentaire,
+        "detail_prix": r.detail_prix,
+        "montant_remboursable": float(r.montant_remboursable) if r.montant_remboursable is not None else None,
         "created_at": str(r.created_at) if r.created_at else None,
     }
 
@@ -91,22 +94,13 @@ def create_reservation(
         raise HTTPException(400, "Cette résidence n'est pas disponible")
     if res.proprietaire_id == current_user.id:
         raise HTTPException(400, "Vous ne pouvez pas réserver votre propre résidence")
-    if res.capacite and data.nb_personnes > res.capacite:
-        raise HTTPException(400, f"Capacité maximale : {res.capacite} personnes")
-
-    conflit = db.query(Reservation).filter(
-        and_(
-            Reservation.residence_id == data.residence_id,
-            Reservation.statut.in_(STATUTS_ACTIFS),
-            Reservation.date_debut < data.date_fin,
-            Reservation.date_fin > data.date_debut,
-        )
-    ).first()
-    if conflit:
-        raise HTTPException(400, "Ces dates sont déjà réservées")
-
-    nb_nuits = (data.date_fin - data.date_debut).days
-    prix_total = nb_nuits * Decimal(res.prix_par_nuit or 0)
+    # Prix calculé ici seulement (nuits, réduction semaine / mois, frais de ménage), séjour minimum,
+    # capacité ; dates libres = ni réservées, ni bloquées par l'hôte, ni prises sur une autre plateforme.
+    detail = sejours.devis(res, data.date_debut, data.date_fin, data.nb_personnes)
+    if not sejours.libre(db, res.id, data.date_debut, data.date_fin):
+        raise HTTPException(400, "Ces dates ne sont plus disponibles")
+    prix_total = Decimal(str(detail["total"]))
+    instantanee = bool(res.reservation_instantanee)
 
     r = Reservation(
         usager_id=current_user.id,
@@ -116,15 +110,22 @@ def create_reservation(
         nb_personnes=data.nb_personnes,
         prix_total=prix_total,
         devise=res.devise or "XOF",
-        statut=S.en_attente,
+        statut=S.confirmee if instantanee else S.en_attente,
         message=data.message,
+        detail_prix=detail,
     )
     db.add(r)
     db.commit()
     db.refresh(r)
-    notifier(db, res.proprietaire_id, "nouvelle_reservation", "Nouvelle demande de réservation",
-             f"{current_user.prenom} {current_user.nom} — {res.titre}, du {data.date_debut:%d/%m/%Y} au {data.date_fin:%d/%m/%Y}",
-             action="reservation", donnees={"reservation_id": r.id, "residence_id": res.id})
+    periode = f"{res.titre}, du {data.date_debut:%d/%m/%Y} au {data.date_fin:%d/%m/%Y}"
+    donnees = {"reservation_id": r.id, "residence_id": res.id}
+    if instantanee:
+        notifier(db, res.proprietaire_id, "nouvelle_reservation", "Nouvelle réservation (instantanée)",
+                 f"{current_user.prenom} {current_user.nom} — {periode}", action="reservation", donnees=donnees)
+        notifier(db, current_user.id, "reservation_confirmee", "Réservation confirmée", periode, action="reservation", donnees=donnees)
+    else:
+        notifier(db, res.proprietaire_id, "nouvelle_reservation", "Nouvelle demande de réservation",
+                 f"{current_user.prenom} {current_user.nom} — {periode}", action="reservation", donnees=donnees)
     d = resa_to_dict(r)
     d["residence_titre"] = res.titre
     return d
@@ -175,8 +176,12 @@ def _changer_statut(db: Session, r: Reservation, statut: str, current_user: User
         raise HTTPException(400, "Le séjour n'est pas encore terminé")
     if acteur == "locataire" and statut == S.annulee and r.date_debut <= maintenant:
         raise HTTPException(400, "Le séjour a déjà commencé : contactez le propriétaire")
+    if statut == S.confirmee and not sejours.libre(db, r.residence_id, r.date_debut, r.date_fin, sauf_reservation=r.id):
+        raise HTTPException(400, "Ces dates ne sont plus disponibles (réservées ou bloquées entre-temps)")
     ancien = r.statut
     r.statut = statut
+    if statut == S.annulee:
+        r.montant_remboursable = sejours.remboursable(r, res, par_hote=acteur != "locataire") if ancien == S.confirmee else Decimal(r.prix_total or 0)
     db.commit()
     db.refresh(r)
     journaliser(db, current_user, "reservation.statut", "reservation", r.id, {"avant": ancien, "apres": statut, "acteur": acteur})
@@ -205,6 +210,23 @@ def update_statut(
     if not r:
         raise HTTPException(404, "Réservation introuvable")
     return resa_to_dict(_changer_statut(db, r, statut, current_user))
+
+
+@router.get("/{resa_id}/annulation")
+def apercu_annulation(resa_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Ce que l'annulation rembourserait MAINTENANT, selon les conditions de l'hôte (à afficher avant de confirmer)."""
+    r = db.query(Reservation).filter(Reservation.id == resa_id).first()
+    if not r:
+        raise HTTPException(404, "Réservation introuvable")
+    res = db.query(Residence).filter(Residence.id == r.residence_id).first()
+    par_hote = bool(res and res.proprietaire_id == current_user.id)
+    if r.usager_id != current_user.id and not par_hote and current_user.role != "admin":
+        raise HTTPException(403, "Non autorisé")
+    politique = (res.politique_annulation if res else None) or "moderee"
+    montant = sejours.remboursable(r, res, par_hote) if r.statut == S.confirmee else Decimal(r.prix_total or 0)
+    return {"politique": politique, "conditions": sejours.POLITIQUES.get(politique, ""),
+            "montant_total": float(r.prix_total or 0), "montant_remboursable": float(montant),
+            "devise": r.devise or "XOF", "par_hote": par_hote}
 
 
 @router.post("/{resa_id}/annuler")
@@ -306,6 +328,28 @@ def get_avis(residence_id: int, db: Session = Depends(get_db)):
 def create_avis(residence_id: int, data: AvisCreate,
                 current_user=Depends(get_current_active_user), db: Session = Depends(get_db)):
     return publier_avis(residence_id, data, current_user, db)
+
+
+class ReponseAvis(BaseModel):
+    texte: str = Field(..., min_length=2, max_length=2000)
+
+
+@router.post("/avis/{avis_id}/reponse")
+def repondre_avis(avis_id: int, data: ReponseAvis, current_user: User = Depends(get_current_active_user),
+                  db: Session = Depends(get_db)):
+    """L'hôte répond publiquement à un avis (une réponse, modifiable)."""
+    a = db.query(Avis).filter(Avis.id == avis_id).first()
+    if not a:
+        raise HTTPException(404, "Avis introuvable")
+    res = db.query(Residence).filter(Residence.id == a.residence_id).first()
+    if not res or res.proprietaire_id != current_user.id:
+        raise HTTPException(403, "Seul l'hôte de ce logement peut répondre")
+    a.reponse = {"auteur": f"{current_user.prenom} {current_user.nom[:1]}.", "texte": data.texte.strip(),
+                 "date": datetime.now().isoformat()}
+    db.commit()
+    notifier(db, a.user_id, "avis_reponse", "L'hôte a répondu à votre avis", res.titre, action="residence",
+             donnees={"residence_id": res.id})
+    return avis_to_dict(a)
 
 
 @router.delete("/avis/{avis_id}")

@@ -1518,6 +1518,8 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   height:100%;background:var(--accent);
   border-radius:3px;transition:width .6s ease;
 }
+/* Fenêtres ouvertes PAR-DESSUS la fiche d'un logement (même niveau 2000 sinon : elles restaient cachées derrière) */
+#modal-verify-id, #modal-paiement { z-index: 2100; }
 .msg-suppr { background:none; border:0; cursor:pointer; font-size:10px; opacity:.55; padding:0 0 0 4px; }
 .msg-suppr:hover, .msg-suppr:focus-visible { opacity:1; }
 .avis-card {
@@ -2529,6 +2531,12 @@ body.rayon-mode #map * { cursor: crosshair !important; }
           <i class="fas fa-calendar-xmark"></i>
           <div><div class="date-label">Départ</div>
           <input type="date" id="filter-date-fin" onchange="filterResidences()"/></div>
+        </div>
+        <div class="date-sep">·</div>
+        <div class="date-field">
+          <i class="fas fa-user-group"></i>
+          <div><div class="date-label">Voyageurs</div>
+          <input type="number" id="filter-voyageurs" min="1" max="50" placeholder="1" style="width:52px" oninput="filterResidences()" aria-label="Nombre de voyageurs"/></div>
         </div>
       </div>
 
@@ -5040,228 +5048,50 @@ function genererNumeroFacture() {
   return `RZI-${y}${m}${d}-${rand}`;
 }
 
-function afficherFacture(residenceId, reservationData) {
-  const r = state.residences.find(x=>x.id===residenceId);
-  if(!r) return;
-
-  const u   = state.user || {prenom:'Client',nom:'',email:'',telephone:'',numero_piece:''};
-  const ref = reservationData?.ref || genererNumeroFacture();
-  const dateDebut = reservationData?.dateDebut || document.getElementById('date-debut')?.value || new Date().toISOString().split('T')[0];
-  const dateFin   = reservationData?.dateFin   || document.getElementById('date-fin')?.value;
-  const nbNuits   = reservationData?.nbNuits   || (dateFin ? Math.ceil((new Date(dateFin)-new Date(dateDebut))/(1000*60*60*24)) : 1);
-  const nbPers    = reservationData?.nbPers    || 1;
-  const dateNow   = new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'});
-
-  const prixNuit  = r.prix_par_nuit;
-  const sousTotal = prixNuit * nbNuits;
-  const fraisSvc  = Math.round(sousTotal * 0.05);
-  const tva       = Math.round(sousTotal * 0.18);
-  const total     = sousTotal + fraisSvc + tva;
-
-  const d1 = new Date(dateDebut).toLocaleDateString('fr-FR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
-  const d2 = dateFin ? new Date(dateFin).toLocaleDateString('fr-FR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}) : '—';
-
-  // Infos propriétaire (demo ou réel)
-  const proprio = {
-    nom: r.proprietaire_nom || 'Le Propriétaire',
-    tel: r.proprietaire_tel || '+225 XX XX XX XX',
-    email: r.proprietaire_email || ''
-  };
-
-  // Lien Google Maps pour la mini-carte
-  const mapsEmbed = `https://maps.google.com/maps?q=${r.latitude},${r.longitude}&z=15&output=embed`;
-  const mapsLink  = `https://www.google.com/maps?q=${r.latitude},${r.longitude}`;
-
-  const html = `
-  <div class="facture-entete">
-    <div class="facture-logo">REZI</div>
-    <div style="font-size:10px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;margin-top:3px">
-      Contrat de location — Côte d'Ivoire
-    </div>
-    <div class="facture-ref">
-      Réf. <strong style="color:var(--accent)">${ref}</strong> · Établi le ${dateNow}
-    </div>
-  </div>
-
-  <div class="facture-bivolet">
-
-    <!-- ══ VOLET 1 — CONTRAT ══ -->
-    <div class="facture-volet-contrat">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:12px">
-        📋 Acte de location
-      </div>
-
-      <!-- Cession -->
-      <div class="facture-cession">
-        <span class="label">Le bailleur</span>
-        <div class="nom">🏠 ${proprio.nom}</div>
-        <div style="margin:8px 0;font-size:12px;color:var(--text-muted)">cède la jouissance de :</div>
-        <div style="font-weight:700;font-size:13px;color:var(--text)">${r.titre}</div>
-        <div style="font-size:11px;color:var(--text-muted)">${r.adresse}, ${r.ville}</div>
-        <div style="margin:8px 0;font-size:12px;color:var(--text-muted)">à :</div>
-        <span class="label">Le locataire</span>
-        <div class="nom">👤 ${u.prenom} ${u.nom}</div>
-        ${u.numero_piece ? `<div style="font-size:11px;color:var(--text-muted)">Pièce N° ${u.numero_piece}</div>` : ''}
-      </div>
-
-      <!-- Tableau nuitées -->
-      <table class="facture-table">
-        <thead>
-          <tr>
-            <th>Désignation</th>
-            <th>Détail</th>
-            <th style="text-align:right">Montant</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Arrivée</td>
-            <td colspan="2">${d1}</td>
-          </tr>
-          <tr>
-            <td>Départ</td>
-            <td colspan="2">${d2}</td>
-          </tr>
-          <tr>
-            <td>Nuitées</td>
-            <td>${nbNuits} nuit${nbNuits>1?'s':''} × ${formatPrice(prixNuit)}</td>
-            <td style="text-align:right;font-weight:700">${formatPrice(sousTotal)}</td>
-          </tr>
-          <tr>
-            <td>Frais service</td>
-            <td>5%</td>
-            <td style="text-align:right">${formatPrice(fraisSvc)}</td>
-          </tr>
-          <tr>
-            <td>TVA</td>
-            <td>18%</td>
-            <td style="text-align:right">${formatPrice(tva)}</td>
-          </tr>
-        </tbody>
+// Reçu de séjour : uniquement les montants enregistrés par le serveur (aucun frais ni TVA ajoutés ici)
+function afficherFacture(residenceId, reservationData){ return recuSejour(reservationData?.reservationId); }
+async function recuSejour(reservationId){
+  if(!reservationId){ showToast('error','Réservation introuvable'); return; }
+  try {
+    const liste = await apiCompte('/reservations/mes-reservations');
+    const r = liste.find(x=>x.id===Number(reservationId)); if(!r) throw new Error('Réservation introuvable');
+    const res = state.residences.find(x=>x.id===r.residence_id) || {};
+    const d = r.detail_prix || {nuits: Math.max(1, Math.round((new Date(r.date_fin)-new Date(r.date_debut))/86400000)), total: Number(r.prix_total)};
+    const ligne = (a,b) => `<tr><td style="padding:6px 0">${a}</td><td style="text-align:right">${b}</td></tr>`;
+    const dev = r.devise || 'XOF';
+    const html = `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;color:#111">
+      <h1 style="color:#f5a623;letter-spacing:3px;margin:0">REZI</h1><div style="color:#666;font-size:12px">Récapitulatif de réservation n° ${Number(r.id)} — ${esc((r.statut||'').replace('_',' '))}</div>
+      <h2 style="font-size:18px;margin:18px 0 4px">${esc(r.residence_titre||res.titre||'Logement')}</h2>
+      <div style="font-size:13px;color:#444">${esc([res.adresse,res.ville].filter(Boolean).join(', '))}</div>
+      <p style="font-size:13px">Voyageur : ${esc((state.user?.prenom||'')+' '+(state.user?.nom||''))} · ${Number(r.nb_personnes)||1} personne(s)<br/>
+      Arrivée : ${_dateFr(r.date_debut)}${res.heure_arrivee?' à partir de '+esc(res.heure_arrivee):''} · Départ : ${_dateFr(r.date_fin)}${res.heure_depart?' avant '+esc(res.heure_depart):''}</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;border-top:1px solid #ddd">
+        ${d.prix_par_nuit?ligne(`${formatPrice(d.prix_par_nuit,dev)} × ${d.nuits} nuit(s)`, formatPrice(d.sous_total,dev)):ligne(`${d.nuits} nuit(s)`, '')}
+        ${d.reduction?ligne(esc(d.reduction_libelle||'Réduction')+` (−${d.reduction_pct} %)`, '− '+formatPrice(d.reduction,dev)):''}
+        ${d.frais_menage?ligne('Frais de ménage', formatPrice(d.frais_menage,dev)):''}
+        <tr style="font-weight:700;border-top:2px solid #111"><td style="padding:8px 0">Total</td><td style="text-align:right">${formatPrice(r.prix_total,dev)}</td></tr>
+        ${r.montant_remboursable!=null?ligne('Montant remboursable (annulation)', formatPrice(r.montant_remboursable,dev)):''}
       </table>
-
-      <div class="facture-total-row">
-        <div class="facture-total-label">💰 TOTAL À PAYER</div>
-        <div class="facture-total-val">${formatPrice(total)}</div>
-      </div>
-
-      <div class="facture-stamp-row">
-        <div class="facture-stamp">✓ Confirmée</div>
-        <div style="font-size:10px;color:var(--text-muted)">Paiement Mobile Money · ${ref}</div>
-      </div>
-    </div>
-
-    <!-- ══ VOLET 2 — LOCALISATION + CONTACTS ══ -->
-    <div class="facture-volet-local">
-
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:4px">
-        📍 Plan de localisation
-      </div>
-
-      <!-- Mini carte Google Maps -->
-      <div class="facture-map-mini">
-        <iframe
-          src="${mapsEmbed}"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-          title="Localisation ${r.titre}">
-        </iframe>
-      </div>
-
-      <a href="${mapsLink}" target="_blank"
-        style="font-size:11px;color:var(--accent);text-align:center;display:block;margin-top:-6px">
-        <i class="fas fa-external-link-alt"></i> Ouvrir dans Google Maps
-      </a>
-
-      <!-- Contact propriétaire -->
-      <div>
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:8px">
-          🏠 Contact bailleur
-        </div>
-        <div class="facture-contact-box">
-          <div class="facture-contact-row">
-            <i class="fas fa-user"></i>
-            <div><div style="font-size:10px;color:var(--text-muted)">Nom</div><strong>${proprio.nom}</strong></div>
-          </div>
-          <div class="facture-contact-row">
-            <i class="fas fa-phone"></i>
-            <div><div style="font-size:10px;color:var(--text-muted)">Téléphone</div><strong>${proprio.tel}</strong></div>
-          </div>
-          ${proprio.email ? `<div class="facture-contact-row">
-            <i class="fas fa-envelope"></i>
-            <div><div style="font-size:10px;color:var(--text-muted)">Email</div><strong>${proprio.email}</strong></div>
-          </div>` : ''}
-        </div>
-      </div>
-
-      <!-- Contact locataire -->
-      <div>
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:8px">
-          👤 Contact locataire
-        </div>
-        <div class="facture-contact-box">
-          <div class="facture-contact-row">
-            <i class="fas fa-user"></i>
-            <div><div style="font-size:10px;color:var(--text-muted)">Nom complet</div><strong>${u.prenom} ${u.nom}</strong></div>
-          </div>
-          <div class="facture-contact-row">
-            <i class="fas fa-phone"></i>
-            <div><div style="font-size:10px;color:var(--text-muted)">Téléphone</div><strong>${u.telephone||'—'}</strong></div>
-          </div>
-          <div class="facture-contact-row">
-            <i class="fas fa-id-card"></i>
-            <div><div style="font-size:10px;color:var(--text-muted)">N° Pièce d'identité</div><strong>${u.numero_piece||'—'}</strong></div>
-          </div>
-          <div class="facture-contact-row">
-            <i class="fas fa-envelope"></i>
-            <div><div style="font-size:10px;color:var(--text-muted)">Email</div><strong>${u.email||'—'}</strong></div>
-          </div>
-        </div>
-      </div>
-
-      <div style="font-size:10px;color:var(--text-muted);text-align:center;margin-top:auto;line-height:1.6;padding-top:10px;border-top:1px dashed var(--border)">
-        REZI CI · contact@rezi.ci<br/>
-        Ce document tient lieu de contrat de location.
-      </div>
-    </div>
-  </div>
-  `;
-
-  document.getElementById('facture-content').innerHTML = html;
-
-  // Boutons actions
-  const msgWA = encodeURIComponent(
-    `🏠 *Contrat de location REZI* — ${ref}\n\n` +
-    `*Bailleur :* ${proprio.nom}\n` +
-    `*Locataire :* ${u.prenom} ${u.nom}\n` +
-    `*Bien :* ${r.titre}\n` +
-    `*Adresse :* ${r.adresse}, ${r.ville}\n` +
-    `*Arrivée :* ${d1}\n` +
-    `*Départ :* ${d2}\n` +
-    `*Durée :* ${nbNuits} nuit${nbNuits>1?'s':''}\n` +
-    `*Montant total :* ${formatPrice(total)}\n\n` +
-    `📍 Localisation : ${mapsLink}\n\n` +
-    `✅ Contrat confirmé via REZI CI`
-  );
-  const tel = u.telephone ? u.telephone.replace(/[\s+]/g,'') : '';
-  const waUrl = tel
-    ? `https://api.whatsapp.com/send?phone=${tel}&text=${msgWA}`
-    : `https://api.whatsapp.com/send?text=${msgWA}`;
-
-  document.getElementById('facture-actions').innerHTML = `
-    <button class="btn-whatsapp" onclick="window.open('${waUrl}','_blank')">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.125.558 4.122 1.534 5.857L0 24l6.305-1.654A11.94 11.94 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.81 9.81 0 01-5.007-1.373l-.36-.214-3.733.979 1-3.636-.235-.374A9.818 9.818 0 012.182 12C2.182 6.57 6.57 2.182 12 2.182S21.818 6.57 21.818 12 17.43 21.818 12 21.818z"/></svg>
-      Envoyer au client via WhatsApp
-    </button>
-    <button class="btn-download" onclick="telechargerFactureBivolet('${ref}')">
-      <i class="fas fa-print"></i> Imprimer / PDF
-    </button>
-    <button class="btn btn-outline" style="width:100%;padding:10px;font-size:12px" onclick="closeModal('modal-facture')">Fermer</button>
-  `;
-
-  openModal('modal-facture');
+      ${res.conditions_annulation?`<p style="font-size:11px;color:#555">Conditions d'annulation : ${esc(res.conditions_annulation)}</p>`:''}
+      <p style="font-size:10px;color:#888">Document édité par REZI le ${new Date().toLocaleDateString('fr-FR')}. Ce récapitulatif n'est pas une facture fiscale.</p></div>`;
+    if(typeof imprimerHtml === 'function') return imprimerHtml(html, `Réservation ${r.id}`);
+    const w = window.open('', '_blank'); if(!w) return showToast('error','Autorisez les fenêtres pour imprimer');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Réservation ${Number(r.id)}</title></head><body style="padding:24px">${html}<scr`+`ipt>setTimeout(()=>print(),400)</scr`+`ipt></body></html>`); w.document.close();
+  } catch(e){ showToast('error', e.message); }
 }
 
+// Annulation : le montant remboursable (conditions de l'hôte) est affiché AVANT de confirmer
+async function annulerSejour(id){
+  try {
+    const a = await apiCompte(`/reservations/${id}/annulation`);
+    const msg = `Annuler cette réservation ?\n\nConditions : ${a.conditions}\nMontant remboursable aujourd'hui : ${formatPrice(a.montant_remboursable, a.devise)} sur ${formatPrice(a.montant_total, a.devise)}.`;
+    if(!confirm(msg)) return;
+    const r = await _envoyerJson(`/reservations/${id}/annuler`, {});
+    showToast('success', `Réservation annulée — remboursable : ${formatPrice(r.montant_remboursable ?? 0, r.devise)}`);
+    if(document.getElementById('modal-reservations')?.classList.contains('show')) renderModalResa();
+    if(dashTab === 'historique') chargerOngletCompte('historique');
+  } catch(e){ showToast('error', e.message); }
+}
 
 function telechargerFactureBivolet(ref) {
   const content = document.getElementById('facture-content').innerHTML;
@@ -6198,6 +6028,7 @@ async function renderAvisSection(residenceId) {
           </div>
           <div>${starsDisplay(a.note)}</div>
           <div class="avis-texte" style="margin-top:7px">${esc(a.texte)}</div>
+          ${state.user && !a.reponse && state.residences.find(x=>x.id===Number(residenceId))?.proprietaire_id === state.user.id ? `<button class="btn btn-outline btn-sm" style="font-size:10px;margin-top:6px;margin-right:4px" onclick="repondreAvis(${Number(a.id)},${Number(residenceId)})">💬 Répondre</button>` : ''}
           ${state.user && (a.user_id === state.user.id || state.user.role === 'admin') ? `<button class="btn btn-outline btn-sm" style="font-size:10px;margin-top:6px" onclick="supprimerAvis(${Number(a.id)},${Number(residenceId)})">🗑️ ${a.user_id === state.user.id ? 'Supprimer mon avis' : 'Retirer cet avis'}</button>` : ''}
           ${a.sous_notes ? `
             <div class="avis-sous-notes">
@@ -6215,6 +6046,11 @@ async function renderAvisSection(residenceId) {
   `;
 }
 
+async function repondreAvis(id, residenceId){
+  const t = prompt('Votre réponse publique à cet avis :'); if(!t || t.trim().length < 2) return;
+  try { await _envoyerJson(`/reservations/avis/${id}/reponse`, {texte: t.trim()}); showToast('success','Réponse publiée'); renderAvisSection(residenceId); }
+  catch(e){ showToast('error', e.message); }
+}
 async function supprimerAvis(id, residenceId){
   if(!confirm('Supprimer cet avis ? La note de la résidence sera recalculée.')) return;
   try { await apiCompte(`/reservations/avis/${id}`, {method:'DELETE'}); showToast('success','Avis supprimé'); renderAvisSection(residenceId); }
@@ -6548,8 +6384,8 @@ async function renderModalResa() {
     <div class="resa-card-mobile">
       <div class="resa-card-top">
         <div>
-          <div class="resa-card-titre">🏠 ${r.residence || r.residence_id || 'Résidence'}</div>
-          <div class="resa-card-adr">${r.adresse || ''}</div>
+          <div class="resa-card-titre">🏠 ${esc(r.residence_titre || r.residence || 'Résidence')}</div>
+          <div class="resa-card-adr">${esc(r.adresse || '')}</div>
         </div>
         <div style="font-size:11px;font-weight:700;color:${statutColor[r.statut]||'#888'};
           background:${statutColor[r.statut]||'#888'}22;padding:4px 10px;border-radius:20px">
@@ -6557,9 +6393,9 @@ async function renderModalResa() {
         </div>
       </div>
       <div class="resa-card-dates">
-        <span>📅 Arrivée : ${r.debut || r.date_debut || '—'}</span>
-        <span>🏁 Départ : ${r.fin || r.date_fin || '—'}</span>
-        <span>🌙 ${r.nb_nuits || '—'} nuit(s)</span>
+        <span>📅 Arrivée : ${r.date_debut ? _dateFr(r.date_debut) : esc(r.debut || '—')}</span>
+        <span>🏁 Départ : ${r.date_fin ? _dateFr(r.date_fin) : esc(r.fin || '—')}</span>
+        <span>🌙 ${r.detail_prix?.nuits || r.nb_nuits || '—'} nuit(s)</span>
         <span>👥 ${r.nb_personnes || 1} personne(s)</span>
       </div>
       <div class="resa-card-footer">
@@ -6567,17 +6403,11 @@ async function renderModalResa() {
         <div style="display:flex;gap:8px">
           ${r.statut === 'confirmee' ? `
             <button class="btn btn-outline btn-sm"
-              onclick="afficherFacture(${r.residence_id||1},{
-                dateDebut:'${r.debut||r.date_debut||''}',
-                dateFin:'${r.fin||r.date_fin||''}',
-                nbNuits:${r.nb_nuits||1},
-                nbPers:${r.nb_personnes||1}
-              })">
-              <i class="fas fa-file-invoice"></i> Facture
+              onclick="recuSejour(${Number(r.id)})">
+              <i class="fas fa-file-invoice"></i> Récapitulatif
             </button>` : ''}
-          ${r.statut === 'en_attente' ? `
-            <button class="btn btn-danger btn-sm"
-              onclick="showToast('success','Annulation envoyée')">
+          ${['en_attente','confirmee'].includes(r.statut) && new Date(r.date_debut) > new Date() ? `
+            <button class="btn btn-danger btn-sm" onclick="annulerSejour(${Number(r.id)})">
               Annuler
             </button>` : ''}
         </div>
@@ -7263,16 +7093,14 @@ function continuerReservationApresVerif() {
         date_fin: d.d2+'T00:00:00',
         nb_personnes: d.nbPers
       })
-    }).then(r=>r.json()).then(data=>{
+    }).then(async r=>{ const data = await r.json().catch(()=>({})); if(!r.ok) throw new Error(typeof data.detail==='string'?data.detail:'Réservation impossible'); return data; })
+    .then(data=>{
       closeModal('modal-detail');
-      setTimeout(()=>ouvrirPaiement(data.id,d.prixNuit,d.nbNuits),200);
-    }).catch(()=>{
-      closeModal('modal-detail');
-      setTimeout(()=>ouvrirPaiement(Date.now(),d.prixNuit,d.nbNuits),200);
-    });
+      showToast('success', data.statut==='confirmee' ? '⚡ Réservation confirmée !' : '✉️ Demande envoyée à l\'hôte');
+      setTimeout(()=>ouvrirPaiement(data.id, Number(data.prix_total), 1),200);
+    }).catch(e=>{ showToast('error', e.message || 'Réservation impossible'); });
   } else {
-    closeModal('modal-detail');
-    setTimeout(()=>ouvrirPaiement(Date.now(),d.prixNuit,d.nbNuits),200);
+    showToast('error','Serveur injoignable : réservation impossible pour le moment');
   }
 }
 
@@ -8039,8 +7867,21 @@ function filterResidences(){
   const pMin=parseFloat(document.getElementById('prix-min').value)||0;
   const pMax=parseFloat(document.getElementById('prix-max').value)||Infinity;
   const starMin=state.starMin||0;
+  // Dates choisies : seuls les logements libres sur toute la période (réservations, dates bloquées,
+  // calendriers d'autres plateformes, séjour minimum) — vérifié par le serveur.
+  const dd=document.getElementById('filter-date-debut')?.value, df=document.getElementById('filter-date-fin')?.value;
+  const voy=Number(document.getElementById('filter-voyageurs')?.value)||0;
+  const cle = dd && df && df > dd ? `${dd}|${df}` : '';
+  if(cle && state.apiConnected && state._dispoCle !== cle){
+    state._dispoCle = cle; state._dispoIds = null;
+    fetch(`${API}/residences/?date_debut=${dd}&date_fin=${df}&limit=500`).then(r=>r.ok?r.json():null)
+      .then(l=>{ if(state._dispoCle===cle && l){ state._dispoIds = new Set(l.map(x=>x.id)); filterResidences(); } }).catch(()=>{});
+  }
+  if(!cle){ state._dispoCle = ''; state._dispoIds = null; }
 
   state.filtered=state.residences.filter(r=>{
+    if(cle&&state._dispoIds&&!r._bien&&!state._dispoIds.has(r.id))return false;
+    if(voy&&!r._bien&&r.capacite&&r.capacite<voy)return false;
     if(q){const hay=[r.titre,r.ville,r.adresse,r.description||''].join(' ').toLowerCase();if(!hay.includes(q))return false;}
     if(ville&&r.ville!==ville)return false;
     if(commune&&!(r.adresse||'').toLowerCase().includes(commune.toLowerCase()))return false;
@@ -8053,7 +7894,7 @@ function filterResidences(){
     return true;
   });
 
-  const anyFilter=q||ville||commune||quartier||type||dispo||pMin>0||pMax<Infinity||starMin>0;
+  const anyFilter=q||ville||commune||quartier||type||dispo||pMin>0||pMax<Infinity||starMin>0||cle||voy;
   const resetBtn=document.getElementById('btn-reset-all');
   if(resetBtn)resetBtn.style.display=anyFilter?'':'none';
 
@@ -8078,6 +7919,7 @@ function resetTousFiltres(){
   document.getElementById('search-input').value='';
   document.getElementById('filter-date-debut').value='';
   document.getElementById('filter-date-fin').value='';
+  const fv=document.getElementById('filter-voyageurs'); if(fv) fv.value='';
   resetLocalisation();
   document.getElementById('filter-type').value='';
   document.getElementById('filter-dispo').value='';
@@ -8398,6 +8240,21 @@ function openDetail(id){
       </div>
     </div>`:''}
 
+    <!-- Informations du séjour (comme sur les plateformes de réservation) -->
+    <div class="detail-section">
+      <h3><i class="fas fa-circle-info" style="color:var(--accent)"></i> Bon à savoir</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;margin-bottom:6px">
+        ${r.reservation_instantanee?'<span class="resa-status confirmee">⚡ Réservation instantanée</span>':'<span class="resa-status en_attente">✉️ Sur demande : l\'hôte confirme</span>'}
+        <span class="resa-status">🕑 Arrivée dès ${esc(r.heure_arrivee||'14:00')} · départ avant ${esc(r.heure_depart||'11:00')}</span>
+        ${(r.sejour_min_nuits||1)>1?`<span class="resa-status">🌙 ${Number(r.sejour_min_nuits)} nuits minimum</span>`:''}
+        ${r.reduction_semaine_pct?`<span class="resa-status">−${Number(r.reduction_semaine_pct)} % dès 7 nuits</span>`:''}
+        ${r.reduction_mois_pct?`<span class="resa-status">−${Number(r.reduction_mois_pct)} % dès 28 nuits</span>`:''}
+        ${Number(r.frais_menage)?`<span class="resa-status">🧹 Ménage ${formatPrice(r.frais_menage,r.devise)}</span>`:''}
+      </div>
+      ${r.conditions_annulation?`<div style="font-size:12px"><b>Annulation :</b> ${esc(r.conditions_annulation)}</div>`:''}
+      ${r.regles?`<div style="font-size:12px;margin-top:6px;white-space:pre-line"><b>Règlement intérieur :</b>\n${esc(r.regles)}</div>`:''}
+    </div>
+
     <!-- Réservation -->
     ${r.disponible?`
     <div class="res-panel">
@@ -8450,20 +8307,6 @@ function openDetail(id){
         ${state.user?'💳 Choisissez vos dates pour réserver':'Connectez-vous pour réserver'}
       </button>
     </div>
-    <!-- Notation -->
-    <div class="res-panel" style="margin-top:10px">
-      <h3 style="margin-bottom:10px">⭐ Donner une note</h3>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <div class="rating-stars" id="rating-interactive">
-          ${[1,2,3,4,5].map(i=>`<i class="far fa-star" data-val="${i}" onmouseover="hoverStar(${i})" onmouseout="resetStarHover()" onclick="setStar(${r.id},${i})"></i>`).join('')}
-        </div>
-        <span id="rating-label" style="font-size:12px;color:var(--text-muted)">Sélectionnez une note</span>
-      </div>
-      <div id="rating-comment" style="display:none">
-        <textarea id="rating-text" placeholder="Partagez votre expérience..." style="width:100%;background:var(--surface);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:9px;font-family:'DM Sans',sans-serif;font-size:12px;resize:vertical;min-height:60px;outline:none"></textarea>
-        <button onclick="soumettreNote(${r.id})" class="btn btn-primary" style="width:100%;padding:10px;margin-top:7px;font-size:12px">Publier mon avis</button>
-      </div>
-    </div>
     `:`<div class="alert alert-error" style="margin-top:14px"><i class="fas fa-ban"></i> Ce logement n'est pas disponible.</div>`}
   `;
   openModal('modal-detail');
@@ -8479,35 +8322,11 @@ function openDetail(id){
       document.getElementById('date-debut').value = start;
       document.getElementById('date-fin').value   = end;
       
-      // Afficher le résumé
-      const d1=new Date(start+'T00:00:00'), d2=new Date(end+'T00:00:00');
-      const nuits = Math.ceil((d2-d1)/(1000*60*60*24));
-      const frais = Math.round(nuits * r.prix_par_nuit * 0.05);
-      const total = nuits * r.prix_par_nuit + frais;
-      
-      const summaryEl = document.getElementById('cal-summary-'+r.id);
-      if(summaryEl){
-        summaryEl.style.display='';
-        document.getElementById('cal-dates-'+r.id).textContent =
-          d1.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) + ' → ' +
-          d2.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) + 
-          ' ('+nuits+' nuit'+(nuits>1?'s':'')+')';
-        document.getElementById('cal-total-'+r.id).textContent = formatPrice(total);
-      }
-
-      // Activer le bouton réserver
-      const btn = document.getElementById('btn-reserver-'+r.id);
-      if(btn){
-        btn.disabled=false;
-        btn.style.opacity='1';
-        btn.style.pointerEvents='auto';
-        btn.textContent = state.user ? '💳 Réserver — '+formatPrice(total) : 'Connectez-vous pour réserver';
-      }
-      
-      updatePricePreview(r.prix_par_nuit);
+      afficherDevis(r.id);
     });
     
-    // Si dates pré-remplies depuis les filtres, pré-sélectionner
+    // Si dates pré-remplies depuis les filtres, pré-sélectionner et chiffrer
+    if(dateDebut && dateFin) setTimeout(()=>afficherDevis(r.id), 150);
     if(dateDebut && dateFin){
       const calEl = document.getElementById('cal-'+r.id);
       if(calEl){
@@ -8521,17 +8340,42 @@ function openDetail(id){
   }, 100);
 }
 
-function updatePricePreview(prixNuit){
-  const d1=new Date(document.getElementById('date-debut')?.value);
-  const d2=new Date(document.getElementById('date-fin')?.value);
-  const el=document.getElementById('price-preview');if(!el||isNaN(d1)||isNaN(d2))return;
-  const nuits=Math.ceil((d2-d1)/(1000*60*60*24));if(nuits<=0)return;
-  const total=nuits*prixNuit;const frais=Math.round(total*.05);
-  el.innerHTML=`<div class="price-breakdown">
-    <div class="price-row"><span>${formatPrice(prixNuit)} × ${nuits} nuit(s)</span><span>${formatPrice(total)}</span></div>
-    <div class="price-row"><span>Frais de service (5%)</span><span>${formatPrice(frais)}</span></div>
-    <div class="price-row total"><span>Total</span><span>${formatPrice(total+frais)}</span></div>
-  </div>`;
+// Détail du prix calculé PAR LE SERVEUR (le même calcul que la réservation) : nuits, réduction, ménage
+let _devisCourant = null;
+async function afficherDevis(residenceId){
+  const d1 = document.getElementById('date-debut')?.value, d2 = document.getElementById('date-fin')?.value;
+  const nb = Number(document.getElementById('nb-pers')?.value || 1);
+  const el = document.getElementById('price-preview'), btn = document.getElementById('btn-reserver-'+residenceId);
+  const resume = document.getElementById('cal-summary-'+residenceId);
+  if(!el || !d1 || !d2) return;
+  const bloquer = texte => { _devisCourant = null; if(btn){ btn.disabled = true; btn.style.opacity = '.5'; btn.style.pointerEvents = 'none'; btn.textContent = texte; } };
+  try {
+    const r = await fetch(`${API}/residences/${residenceId}/devis?date_debut=${d1}&date_fin=${d2}&nb_personnes=${nb}`);
+    const d = await r.json();
+    if(!r.ok){ el.innerHTML = `<div class="alert alert-error" style="margin-top:8px">${esc(d.detail||'Dates impossibles')}</div>`; if(resume) resume.style.display='none'; return bloquer('Choisissez d\'autres dates'); }
+    _devisCourant = {...d, residenceId, d1, d2, nb};
+    const dev = d.devise;
+    el.innerHTML = `<div class="price-breakdown">
+      <div class="price-row"><span>${formatPrice(d.prix_par_nuit,dev)} × ${d.nuits} nuit(s)</span><span>${formatPrice(d.sous_total,dev)}</span></div>
+      ${d.reduction?`<div class="price-row" style="color:var(--success)"><span>${esc(d.reduction_libelle)} (−${d.reduction_pct} %)</span><span>− ${formatPrice(d.reduction,dev)}</span></div>`:''}
+      ${d.frais_menage?`<div class="price-row"><span>Frais de ménage</span><span>${formatPrice(d.frais_menage,dev)}</span></div>`:''}
+      <div class="price-row total"><span>Total</span><span>${formatPrice(d.total,dev)}</span></div>
+      <div style="font-size:10px;color:var(--text-muted);margin-top:4px">${d.reservation_instantanee?'⚡ Confirmée immédiatement':'✉️ Envoyée à l\'hôte, qui confirme'} · aucun frais caché</div></div>`;
+    if(resume){ resume.style.display=''; document.getElementById('cal-dates-'+residenceId).textContent =
+      new Date(d1+'T00:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' → '+new Date(d2+'T00:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+` (${d.nuits} nuit${d.nuits>1?'s':''})`;
+      document.getElementById('cal-total-'+residenceId).textContent = formatPrice(d.total, dev); }
+    if(!d.disponible) return bloquer('Dates indisponibles');
+    if(btn){ btn.disabled=false; btn.style.opacity='1'; btn.style.pointerEvents='auto';
+      btn.textContent = state.user ? `${d.reservation_instantanee?'⚡ Réserver':'✉️ Demander à réserver'} — ${formatPrice(d.total,dev)}` : 'Connectez-vous pour réserver'; }
+  } catch(e){ el.innerHTML = '<div class="alert alert-error">Prix indisponible (connexion)</div>'; bloquer('Réessayez'); }
+}
+function updatePricePreview(){ const id = Number((document.querySelector('[id^="btn-reserver-"]')?.id||'').split('-').pop()); if(id) afficherDevis(id); }
+function changeNbPers(delta, max){
+  const inp = document.getElementById('nb-pers'), aff = document.getElementById('nb-pers-display'); if(!inp) return;
+  const limite = Number(max || inp.getAttribute('max')) || 100;
+  const v = Math.min(limite, Math.max(1, Number(inp.value||1) + delta));
+  inp.value = v; if(aff) aff.textContent = v;
+  updatePricePreview();
 }
 
 // ══ NOTATION ══
@@ -8662,7 +8506,7 @@ function afficherPaiementConfirme(ref){
       <div class="status-msg">Votre réservation est <strong style="color:var(--success)">confirmée</strong>.</div>
       <div class="status-ref">${refNum}</div>
       <button class="btn btn-success" style="width:100%;padding:12px;margin-top:20px" onclick="closePaiement();ouvrirDashboard('historique')">📋 Voir mes réservations</button>
-      <button class="btn-whatsapp" style="margin-top:8px" onclick="closePaiement();afficherFacture(paiementState.reservationId,{ref:paiementState.reference,nbNuits:paiementState.nbNuits})">
+      <button class="btn-whatsapp" style="margin-top:8px" onclick="closePaiement();recuSejour(paiementState.reservationId)">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/></svg>
         📄 Facture + WhatsApp
       </button>
@@ -9778,7 +9622,7 @@ function renderDashTab(tab,u,myProps){
     case 'overview':
       setTimeout(()=>chargerOngletCompte('overview'),0);
       return`<div class="dash-title">Vue d'ensemble</div><div class="dash-grid" id="compte-kpis">${[1,2,3,4].map(()=>'<div class="dash-kpi" style="opacity:.5"><div class="k-val">…</div></div>').join('')}</div><div id="compte-a-faire"></div>`;
-    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${esc(r.photo_facade_url||'')}" onerror="this.style.visibility='hidden'"/><div class="res-row-info"><div class="res-row-title">${esc(r.titre)}</div><div class="res-row-meta">${esc(r.ville)} · ${esc(r.type_logement)}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px;flex-wrap:wrap"><button onclick="event.stopPropagation();basculerDisponibilite(${r.id},this)" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px">${r.disponible?'Masquer':'Activer'}</button><button onclick="event.stopPropagation();modifierAnnonce(${Number(r.id)})" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px">✏️ Modifier</button><button onclick="event.stopPropagation();supprimerAnnonce(${Number(r.id)})" class="btn btn-danger btn-sm" style="font-size:10px;padding:3px 8px">🗑️ Supprimer</button></div></div></div>`).join('')}`;
+    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${esc(r.photo_facade_url||'')}" onerror="this.style.visibility='hidden'"/><div class="res-row-info"><div class="res-row-title">${esc(r.titre)}</div><div class="res-row-meta">${esc(r.ville)} · ${esc(r.type_logement)}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px;flex-wrap:wrap"><button onclick="event.stopPropagation();basculerDisponibilite(${r.id},this)" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px">${r.disponible?'Masquer':'Activer'}</button><button onclick="event.stopPropagation();modifierAnnonce(${Number(r.id)})" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px">✏️ Modifier</button><button onclick="event.stopPropagation();calendrierHote(${Number(r.id)})" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px">📅 Calendrier</button><button onclick="event.stopPropagation();supprimerAnnonce(${Number(r.id)})" class="btn btn-danger btn-sm" style="font-size:10px;padding:3px 8px">🗑️ Supprimer</button></div></div></div>`).join('')}`;
     case 'reservations':return`<div class="dash-title">Réservations reçues</div>${reservationsDemo.length?'':_vide('fa-calendar','Aucune réservation reçue','Les demandes de séjour sur vos résidences apparaîtront ici.')}${reservationsDemo.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:flex-start;gap:7px"><div style="display:flex;justify-content:space-between;width:100%"><div><div style="font-weight:700;font-size:12px">${esc(r.residence)}</div><div style="font-size:11px;color:var(--text-muted)">👤 ${esc(r.usager)} · 📅 ${r.debut}→${r.fin} (${r.nb_nuits}n)</div></div><div style="text-align:right"><div style="font-weight:700;color:var(--accent);font-size:12px">${formatPrice(r.total)}</div><div class="resa-status ${r.statut}">${r.statut.replace('_',' ')}</div></div></div>${r.statut==='en_attente'?`<div style="display:flex;gap:7px"><button class="btn btn-success btn-sm" onclick="changerStatutResa(${r.id},'confirmee')">✓ Confirmer</button><button class="btn btn-danger btn-sm" onclick="changerStatutResa(${r.id},'annulee')">✗ Refuser</button></div>`:''}</div>`).join('')}`;
     case 'revenus':{
       // Calculé sur les réservations réellement reçues (confirmées ou terminées) — aucun chiffre estimé
@@ -9939,9 +9783,13 @@ async function compteSejours(){
       <div><div style="font-weight:700;font-size:12px">${esc(s.residence_titre||'Résidence')}</div>
         <div style="font-size:10px;color:var(--text-muted)">📅 ${_dateFr(s.date_debut)} → ${_dateFr(s.date_fin)} · ${Number(s.nb_personnes)||1} pers.</div></div>
       <div style="text-align:right"><div style="font-weight:700;font-size:12px;color:var(--accent)">${formatPrice(s.prix_total,s.devise)}</div>
-        <div class="resa-status ${esc(s.statut)}">${esc((s.statut||'').replace('_',' '))}</div></div>
-    </div>`).join('') +
-    `<button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="closeModal('modal-profile');ouvrirModalResa()">Annuler ou évaluer un séjour</button>`;
+        <div class="resa-status ${esc(s.statut)}">${esc((s.statut||'').replace('_',' '))}</div>
+        <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px;flex-wrap:wrap" onclick="event.stopPropagation()">
+          <button class="btn btn-outline btn-sm" style="font-size:10px;padding:2px 7px" onclick="recuSejour(${Number(s.id)})">🧾 Récap.</button>
+          ${['en_attente','confirmee'].includes(s.statut) && new Date(s.date_debut) > new Date() ? `<button class="btn btn-danger btn-sm" style="font-size:10px;padding:2px 7px" onclick="annulerSejour(${Number(s.id)})">Annuler</button>` : ''}
+          ${s.statut==='terminee' ? `<button class="btn btn-primary btn-sm" style="font-size:10px;padding:2px 7px" onclick="closeModal('modal-profile');openDetail(${Number(s.residence_id)})">⭐ Laisser un avis</button>` : ''}
+          ${s.montant_remboursable!=null ? `<span style="font-size:10px;color:var(--text-muted)">remboursable : ${formatPrice(s.montant_remboursable,s.devise)}</span>` : ''}</div></div>
+    </div>`).join('');
 }
 
 async function compteTransactions(id){
@@ -11264,6 +11112,18 @@ function modifierAnnonce(id){
       <div class="form-group"><label>Chambres</label><input name="nb_chambres" type="number" min="0" max="100" class="form-input" value="${Number(r.nb_chambres)||0}"/></div>
       <div class="form-group"><label>Salles de bain</label><input name="nb_salles_bain" type="number" min="0" max="100" class="form-input" value="${Number(r.nb_salles_bain)||0}"/></div>
       <div class="form-group"><label>m²</label><input name="superficie" type="number" min="0" class="form-input" value="${r.superficie??''}"/></div></div>
+    <details style="margin:6px 0 10px" open><summary style="cursor:pointer;font-weight:700;font-size:13px">💰 Tarifs, réservation et règles</summary>
+      <div class="form-row" style="margin-top:8px"><div class="form-group"><label>Frais de ménage (${esc(r.devise||'XOF')})</label><input name="frais_menage" type="number" min="0" class="form-input" value="${Number(r.frais_menage)||0}"/></div>
+        <div class="form-group"><label>Séjour minimum (nuits)</label><input name="sejour_min_nuits" type="number" min="1" max="365" class="form-input" value="${Number(r.sejour_min_nuits)||1}"/></div></div>
+      <div class="form-row"><div class="form-group"><label>Réduction dès 7 nuits (%)</label><input name="reduction_semaine_pct" type="number" min="0" max="90" class="form-input" value="${Number(r.reduction_semaine_pct)||0}"/></div>
+        <div class="form-group"><label>Réduction dès 28 nuits (%)</label><input name="reduction_mois_pct" type="number" min="0" max="90" class="form-input" value="${Number(r.reduction_mois_pct)||0}"/></div></div>
+      <div class="form-row"><div class="form-group"><label>Arrivée à partir de</label><input name="heure_arrivee" type="time" class="form-input" value="${esc(r.heure_arrivee||'14:00')}"/></div>
+        <div class="form-group"><label>Départ avant</label><input name="heure_depart" type="time" class="form-input" value="${esc(r.heure_depart||'11:00')}"/></div></div>
+      <div class="form-group"><label>Conditions d'annulation</label><select name="politique_annulation" class="form-input">
+        ${[['flexible','Flexible — remboursé jusqu\'à 24 h avant'],['moderee','Modérée — remboursé jusqu\'à 5 jours avant, puis 50 %'],['stricte','Stricte — 50 % jusqu\'à 7 jours avant, puis rien']].map(([k,v])=>`<option value="${k}" ${(r.politique_annulation||'moderee')===k?'selected':''}>${v}</option>`).join('')}</select></div>
+      <label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" name="reservation_instantanee" ${r.reservation_instantanee?'checked':''}/> ⚡ Réservation instantanée (confirmée sans votre validation)</label>
+      <div class="form-group"><label>Règlement intérieur</label><textarea name="regles" class="form-input" rows="3" maxlength="3000" placeholder="Ex. Pas de fête, pas d'animaux, non-fumeur…">${esc(r.regles||'')}</textarea></div>
+    </details>
     <div class="form-group"><label>Photos</label>
       <div id="annonce-photos" style="display:flex;gap:6px;flex-wrap:wrap">
         ${r.photo_facade_url?`<div style="position:relative"><img src="${esc(r.photo_facade_url)}" alt="Façade" style="width:84px;height:64px;object-fit:cover;border-radius:8px"/><span style="position:absolute;left:3px;bottom:3px;font-size:9px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;padding:0 4px">Façade</span></div>`:''}
@@ -11276,10 +11136,59 @@ function modifierAnnonce(id){
   fond.addEventListener('click', e=>{ if(e.target===fond) fond.remove(); });
   document.body.appendChild(fond);
 }
+// Calendrier de l'hôte : réservations, dates bloquées, synchronisation iCal avec Airbnb / Booking
+async function calendrierHote(id){
+  const r = state.residences.find(x=>x.id===id);
+  let c; try { c = await apiCompte(`/residences/${id}/calendrier`); } catch(e){ return showToast('error', e.message); }
+  document.getElementById('modal-annonce')?.remove();
+  const fond = document.createElement('div'); fond.id = 'modal-annonce';
+  fond.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px';
+  const lienExport = location.origin + c.ical_export;
+  const ligne = (a, b) => `<div class="resa-row" style="gap:6px;align-items:center"><div style="flex:1;font-size:12px">${a}</div>${b||''}</div>`;
+  fond.innerHTML = `<div class="modal" style="max-width:560px;width:100%;max-height:92vh;overflow:auto;position:relative">
+    <button type="button" class="modal-close" onclick="document.getElementById('modal-annonce').remove()" aria-label="Fermer">×</button>
+    <h2 style="font-size:18px;margin-bottom:4px">📅 Calendrier</h2><div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">${esc(r?.titre||'')}</div>
+    <div class="dash-section"><h3>Réservations à venir · ${c.reservations.length}</h3>
+      ${c.reservations.map(x=>ligne(`${_dateFr(x.debut)} → ${_dateFr(x.fin)} · ${Number(x.nb_personnes)||1} pers. · <span class="resa-status ${esc(x.statut)}">${esc(x.statut.replace('_',' '))}</span>`)).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucune.</p>'}</div>
+    <div class="dash-section"><h3>Dates bloquées</h3>
+      ${c.indisponibilites.map(x=>ligne(`${_dateFr(x.debut)} → ${_dateFr(x.fin)}${x.motif?' · '+esc(x.motif):''}${x.source==='ical'?' <span style="font-size:10px;color:var(--text-muted)">(autre plateforme)</span>':''}`,
+        x.source==='hote'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="debloquerDates(${Number(id)},${Number(x.id)})">Débloquer</button>`:'')).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucune.</p>'}
+      <form onsubmit="event.preventDefault();bloquerDates(${Number(id)},this)" style="display:grid;grid-template-columns:1fr 1fr 1.4fr auto;gap:5px;margin-top:6px">
+        <input name="debut" type="date" class="form-input" required aria-label="Du"/><input name="fin" type="date" class="form-input" required aria-label="Au (jour de reprise)"/>
+        <input name="motif" class="form-input" placeholder="Motif (facultatif)" maxlength="200"/><button class="btn btn-outline btn-sm" type="submit">Bloquer</button></form>
+      <div style="font-size:10px;color:var(--text-muted);margin-top:3px">La date « au » est le jour où le logement redevient libre (comme une date de départ).</div></div>
+    <div class="dash-section"><h3>Synchroniser avec Airbnb, Booking…</h3>
+      <div style="font-size:12px;margin-bottom:4px"><b>1.</b> Collez ce lien dans l'autre plateforme (« Importer un calendrier ») pour qu'elle bloque les dates réservées ici :</div>
+      <div style="display:flex;gap:5px"><input class="form-input" readonly value="${esc(lienExport)}" onclick="this.select()" style="font-size:11px"/><button class="btn btn-outline btn-sm" onclick="navigator.clipboard?.writeText('${esc(lienExport)}').then(()=>showToast('success','Lien copié'))">Copier</button></div>
+      <div style="font-size:12px;margin:10px 0 4px"><b>2.</b> Collez ici le lien d'export (.ics) de l'autre plateforme : ses réservations bloqueront les dates sur REZI (mise à jour chaque heure).</div>
+      <form onsubmit="event.preventDefault();importerIcal(${Number(id)},this.url.value.trim())" style="display:flex;gap:5px">
+        <input name="url" type="url" class="form-input" placeholder="https://www.airbnb.com/calendar/ical/…" value="${esc(c.ical_import_url||'')}" style="font-size:11px"/>
+        <button class="btn btn-primary btn-sm" type="submit">Synchroniser</button>
+        ${c.ical_import_url?`<button type="button" class="btn btn-outline btn-sm" onclick="importerIcal(${Number(id)},null)">Arrêter</button>`:''}</form>
+      ${c.ical_synchro_le?`<div style="font-size:10px;color:${c.ical_erreur?'var(--danger,#e53e3e)':'var(--text-muted)'};margin-top:3px">${c.ical_erreur?'⚠️ '+esc(c.ical_erreur):'Dernière synchronisation : '+new Date(c.ical_synchro_le).toLocaleString('fr-FR')}</div>`:''}</div></div>`;
+  fond.addEventListener('click', e=>{ if(e.target===fond) fond.remove(); });
+  document.body.appendChild(fond);
+}
+async function bloquerDates(id, f){
+  try { await _envoyerJson(`/residences/${id}/indisponibilites`, {date_debut:f.debut.value, date_fin:f.fin.value, motif:f.motif.value.trim()||null}); showToast('success','Dates bloquées'); calendrierHote(id); }
+  catch(e){ showToast('error', e.message); }
+}
+async function debloquerDates(id, indispoId){
+  try { await apiCompte(`/residences/${id}/indisponibilites/${indispoId}`, {method:'DELETE'}); showToast('success','Dates débloquées'); calendrierHote(id); }
+  catch(e){ showToast('error', e.message); }
+}
+async function importerIcal(id, url){
+  try { const r = await _envoyerJson(`/residences/${id}/ical-import`, {url}, 'PUT'); showToast('success', `${r.message} (${r.importees} période(s))`); calendrierHote(id); }
+  catch(e){ showToast('error', e.message); }
+}
+
 async function enregistrerAnnonce(id, f){
   const fd = new FormData();
-  ['titre','description','adresse','ville','type_logement','prix_par_nuit','capacite','nb_chambres','nb_salles_bain','superficie'].forEach(k=>{
+  ['titre','description','adresse','ville','type_logement','prix_par_nuit','capacite','nb_chambres','nb_salles_bain','superficie',
+   'frais_menage','sejour_min_nuits','reduction_semaine_pct','reduction_mois_pct','heure_arrivee','heure_depart','politique_annulation'].forEach(k=>{
     const v = f[k].value.trim(); if(v !== '') fd.append(k, v); });
+  fd.append('regles', f.regles.value);
+  fd.append('reservation_instantanee', f.reservation_instantanee.checked ? 'true' : 'false');
   const bouton = f.querySelector('button[type=submit]'); bouton.disabled = true;
   try {
     const maj = await apiCompte(`/residences/${id}`, {method:'PUT', body:fd});

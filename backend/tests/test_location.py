@@ -145,9 +145,9 @@ def test_planificateur_rappels_une_seule_fois(client, location):
 
     premier = planificateur.executer_une_fois()
     attendu_retards = sum(1 for e in bail["echeances"] if e["statut"] == "en_retard")
-    assert premier == {"loyers en retard": attendu_retards, "relances CRM": 1}
+    assert premier == {"loyers en retard": attendu_retards, "relances CRM": 1, "calendriers iCal": 0}
     assert attendu_retards >= 1
-    assert planificateur.executer_une_fois() == {"loyers en retard": 0, "relances CRM": 0}   # jamais deux fois
+    assert planificateur.executer_une_fois() == {"loyers en retard": 0, "relances CRM": 0, "calendriers iCal": 0}   # jamais deux fois
 
     titres_loc = [n["titre"] for n in client.get("/api/notifications/", headers=L["locataire"]).json()["notifications"]]
     assert titres_loc.count("Loyer en retard") == attendu_retards

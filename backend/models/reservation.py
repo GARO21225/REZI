@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Numeric, DateTime, Text, ForeignKey, Boolean, JSON, Index, text
+from sqlalchemy import Column, Integer, String, Float, Numeric, Date, DateTime, Text, ForeignKey, Boolean, JSON, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database import Base
@@ -26,6 +26,8 @@ class Reservation(Base):
     message = Column(Text)
     note = Column(Integer)
     commentaire = Column(Text)
+    detail_prix = Column(JSON)                         # devis figé à la réservation (nuits, réductions, ménage)
+    montant_remboursable = Column(Numeric(14, 2))      # calculé à l'annulation selon les conditions
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -53,3 +55,18 @@ class Avis(Base):
         Index("ux_avis_reservation", "reservation_id", unique=True,
               postgresql_where=text("reservation_id IS NOT NULL")),
     )
+
+
+class Indisponibilite(Base):
+    """Dates bloquées par l'hôte, ou importées du calendrier d'une autre plateforme (iCal)."""
+    __tablename__ = "indisponibilites_residence"
+    id = Column(Integer, primary_key=True)
+    residence_id = Column(Integer, ForeignKey("residences.id", ondelete="CASCADE"), nullable=False)
+    date_debut = Column(Date, nullable=False)
+    date_fin = Column(Date, nullable=False)          # exclue
+    motif = Column(String(200))
+    source = Column(String(20), nullable=False, default="hote", server_default="hote")
+    uid_externe = Column(String(300))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("idx_indispo_residence", "residence_id", "date_debut"),)

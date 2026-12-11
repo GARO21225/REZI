@@ -86,7 +86,13 @@ def rappels_relances(db: Session, maintenant: datetime = None) -> int:
     return len(dues)
 
 
-TACHES = (("loyers en retard", rappels_loyers), ("relances CRM", rappels_relances))
+def calendriers_externes(db: Session) -> int:
+    from services.sejours import synchroniser_tous
+    return synchroniser_tous(db)
+
+
+TACHES = (("loyers en retard", rappels_loyers), ("relances CRM", rappels_relances),
+          ("calendriers iCal", calendriers_externes))
 
 
 def executer_une_fois() -> dict:
