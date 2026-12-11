@@ -96,6 +96,11 @@ export function Luxe() {
             <h2 className="mb-2 font-serif text-3xl text-white">Maquette 3D</h2>
             <p className="mb-6 text-sm text-stone-400">Maquette fournie par le propriétaire ou son architecte, à titre indicatif.</p>
             <div className="h-[60vh]"><Suspense fallback={null}><Visionneuse3D url={modele3d} fond="#16161b" /></Suspense></div>
+            {/* Visite à la première personne (comme un jeu vidéo) : moteur du site, en plein écran */}
+            <a href={`/?visite3d=${encodeURIComponent(modele3d)}&titre=${encodeURIComponent(b.titre)}`}
+              className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-or-400 px-6 font-medium text-nuit-900 transition-[scale] duration-150 active:scale-[0.97]">
+              🚶 Visiter à pied, pièce par pièce
+            </a>
           </section>
         )}
 

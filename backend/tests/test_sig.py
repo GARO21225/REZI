@@ -100,3 +100,37 @@ def test_mesure_de_distance(client):
     r = client.get("/api/sig/distance?de=5.3197,-4.0167&a=5.36,-3.98").json()   # Plateau → Cocody
     assert 5500 < r["distance_m"] < 6500
     assert client.get("/api/sig/distance?de=95,0&a=0,0").status_code == 400
+
+
+# Réponse Overpass DE TEST (format réel de l'API, contenu inventé pour le test uniquement)
+OVERPASS_TEST = {"elements": [
+    {"type": "node", "id": 1, "lat": 5.3712, "lon": -3.9585, "tags": {"amenity": "school", "name": "Ecole test OSM"}},
+    {"type": "way", "id": 2, "center": {"lat": 5.3690, "lon": -3.9610}, "tags": {"amenity": "pharmacy"}},
+    {"type": "node", "id": 3, "lat": 5.3800, "lon": -3.9500, "tags": {"healthcare": "clinic", "name:fr": "Clinique test", "name": "Test clinic"}},
+    {"type": "node", "id": 4, "lat": 5.37, "lon": -3.96, "tags": {"amenity": "bench"}},                # non retenu
+    {"type": "relation", "id": 5, "tags": {"amenity": "hospital", "name": "Sans coordonnées"}},     # ignoré
+]}
+
+
+def test_import_osm_carte_des_infrastructures_et_autour(client, carte):
+    from database import SessionLocal
+    from modules.sig import osm
+    admin, agent, org, bien = carte
+    db = SessionLocal()
+    try:
+        assert osm.importer(db, OVERPASS_TEST["elements"]) == {"ajoutes": 3, "deja_presents": 0, "ignores": 2}
+        assert osm.importer(db, OVERPASS_TEST["elements"]) == {"ajoutes": 0, "deja_presents": 3, "ignores": 2}   # ré-exécutable
+    finally:
+        db.close()
+    # carte : filtre par catégorie et par emprise, source affichée
+    sante = client.get("/api/sig/export?couche=poi&categories=sante&bbox=-3.97,5.36,-3.94,5.39").json()["features"]
+    assert sorted(f["properties"]["nom"] for f in sante) == ["Clinique test", "Pharmacie"]
+    assert {f["properties"]["source"] for f in sante} == {osm.SOURCE_OSM}
+    assert client.get("/api/sig/export?couche=poi&categories=sante&bbox=0,0,1,1").json()["features"] == []
+    # autour d'un point (résidences) et d'un bien : coordonnées et distances pour la mini-carte
+    a = client.get("/api/sig/autour?lat=5.37&lng=-3.96&rayon_m=1500").json()
+    assert a["plus_proches"]["ecole"]["nom"] == "Ecole test OSM" and abs(a["plus_proches"]["ecole"]["lat"] - 5.3712) < 1e-6
+    assert a["plus_proches"]["sante"]["nom"] == "Pharmacie" and a["plus_proches"]["sante"]["distance_m"] < 200
+    env = client.get(f"/api/sig/biens/{bien}/environnement?rayon_m=1500").json()
+    assert env["plus_proches"]["ecole"]["lng"] == -3.9585 and env["plus_proches"]["ecole"]["source"] == osm.SOURCE_OSM
+    assert client.get("/api/sig/autour?lat=95&lng=0").status_code == 400
