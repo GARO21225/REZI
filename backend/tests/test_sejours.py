@@ -1,5 +1,5 @@
 """Séjours au niveau des plateformes de réservation : prix, calendrier, instantané, annulation, iCal."""
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 
