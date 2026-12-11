@@ -454,3 +454,60 @@ def tableau_de_bord(organisation_id: Optional[int] = None, user: User = Depends(
         "impaye_total": _num(s["impaye"]), "echeances_en_retard": s["echeances_en_retard"],
         "avertissement": "Montants additionnés tels quels : vérifiez qu'ils sont dans une seule devise." if len(devises) > 1 else None,
     }
+
+
+# ══ Demandes d'intervention du locataire (fuite, panne, serrure…) ══
+class DemandeInterventionIn(BaseModel):
+    titre: str = Field(..., min_length=3, max_length=200)
+    description: Optional[str] = Field(None, max_length=5000)
+    priorite: str = "normale"
+
+
+@router.post("/baux/{bail_id}/interventions")
+def signaler_probleme(bail_id: int, data: DemandeInterventionIn, request: Request,
+                      user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Le locataire (ou le gestionnaire) signale un problème dans le logement : le gestionnaire est prévenu et
+    suit la demande comme toute intervention (Patrimoine si le bien est dans un bâtiment)."""
+    from modules.patrimoine.models import Intervention, PRIORITES
+    from services.audit import journaliser
+    from services.notifications import notifier
+    b = _bail(db, bail_id, user)
+    if b.statut != "actif":
+        raise HTTPException(400, "Ce bail n'est plus actif")
+    if data.priorite not in PRIORITES:
+        raise HTTPException(400, f"priorite : {', '.join(PRIORITES)}")
+    bien = db.query(Bien).filter(Bien.id == b.bien_id).first()
+    i = Intervention(batiment_id=bien.batiment_id if bien else None, lot_id=bien.lot_id if bien else None,
+                     bien_id=b.bien_id, bail_id=b.id, demandeur_id=user.id, statut="ouverte",
+                     titre=data.titre, description=data.description, priorite=data.priorite)
+    db.add(i)
+    db.commit()
+    db.refresh(i)
+    journaliser(db, user, "intervention.ouverte", "bail", b.id, {"intervention_id": i.id, "priorite": i.priorite}, request)
+    # prévenir le bailleur et les gestionnaires de l'agence
+    dest = {u for u in (b.bailleur_user_id, b.cree_par) if u}
+    if b.organisation_id:
+        from modules.organisations.models import MembreOrganisation
+        dest |= {m.user_id for m in db.query(MembreOrganisation).filter(
+            MembreOrganisation.organisation_id == b.organisation_id, MembreOrganisation.actif.is_(True),
+            MembreOrganisation.role.in_(GESTION)).all()}
+    for uid in dest - {user.id}:
+        notifier(db, uid, "intervention", f"Problème signalé ({i.priorite})",
+                 f"{bien.titre if bien else 'Logement'} — {i.titre}", action="locations",
+                 donnees={"intervention_id": i.id, "bail_id": b.id})
+    return _intervention_out(i)
+
+
+@router.get("/baux/{bail_id}/interventions")
+def interventions_du_bail(bail_id: int, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    from modules.patrimoine.models import Intervention
+    b = _bail(db, bail_id, user)
+    return [_intervention_out(i) for i in db.query(Intervention).filter(Intervention.bail_id == b.id)
+            .order_by(Intervention.id.desc()).limit(200).all()]
+
+
+def _intervention_out(i):
+    return {"id": i.id, "titre": i.titre, "description": i.description, "priorite": i.priorite, "statut": i.statut,
+            "prestataire": i.prestataire, "date_prevue": i.date_prevue.isoformat() if i.date_prevue else None,
+            "date_realisation": i.date_realisation.isoformat() if i.date_realisation else None, "rapport": i.rapport,
+            "created_at": i.created_at.isoformat() if i.created_at else None}

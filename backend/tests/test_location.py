@@ -171,3 +171,28 @@ def test_planificateur_rappels_une_seule_fois(client, location):
     finally:
         db.execute(text("SELECT pg_advisory_unlock(:v)"), {"v": planificateur.VERROU})
         db.close()
+
+
+def test_le_locataire_signale_un_probleme_et_le_gestionnaire_le_suit(client, location):
+    L = location
+    bail = client.post("/api/location/baux", headers=L["agent"], json={
+        "bien_id": L["bien"], "organisation_id": L["org"], "locataire_nom": "Aya Kouassi", "locataire_email": "locataire@x.ci",
+        "loyer_mensuel": "250000", "date_debut": date.today().replace(day=1).isoformat()}).json()["id"]
+    r = client.post(f"/api/location/baux/{bail}/interventions", headers=L["locataire"],
+                    json={"titre": "Fuite sous l'évier", "description": "Depuis ce matin", "priorite": "haute"})
+    assert r.status_code == 200, r.text
+    i = r.json()["id"]
+    assert client.post(f"/api/location/baux/{bail}/interventions", headers=L["autre"], json={"titre": "Intrus"}).status_code == 404
+    assert client.post(f"/api/location/baux/{bail}/interventions", headers=L["locataire"],
+                       json={"titre": "Test", "priorite": "extreme"}).status_code == 400
+    notifs = client.get("/api/notifications/", headers=L["agent"]).json()["notifications"]
+    assert any(n["titre"] == "Problème signalé (haute)" for n in notifs)
+    # le locataire ne pilote pas l'intervention ; le gestionnaire du bail si (bien sans bâtiment)
+    assert client.post(f"/api/patrimoine/interventions/{i}/suivi", headers=L["locataire"], json={"statut": "en_cours"}).status_code == 403
+    assert client.post(f"/api/patrimoine/interventions/{i}/suivi", headers=L["agent"],
+                       json={"statut": "planifiee", "prestataire": "Plomberie Express"}).status_code == 200
+    assert client.post(f"/api/patrimoine/interventions/{i}/suivi", headers=L["agent"],
+                       json={"statut": "terminee", "rapport": "Joint remplacé", "cout": "15000"}).json()["statut"] == "terminee"
+    liste = client.get(f"/api/location/baux/{bail}/interventions", headers=L["locataire"]).json()
+    assert liste[0]["statut"] == "terminee" and liste[0]["rapport"] == "Joint remplacé" and liste[0]["prestataire"] == "Plomberie Express"
+    assert any("Intervention" in n["titre"] for n in client.get("/api/notifications/", headers=L["locataire"]).json()["notifications"])

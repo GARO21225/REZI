@@ -44,7 +44,9 @@ class Intervention(Base):
     __tablename__ = "interventions"
 
     id = Column(Integer, primary_key=True)
-    batiment_id = Column(Integer, ForeignKey("batiments.id"), nullable=False)
+    batiment_id = Column(Integer, ForeignKey("batiments.id"))          # facultatif : demande d'un locataire sur un bien seul
+    bien_id = Column(Integer, ForeignKey("biens.id"))
+    bail_id = Column(Integer, ForeignKey("baux.id"))
     lot_id = Column(Integer, ForeignKey("lots.id"))
     equipement_id = Column(Integer, ForeignKey("equipements.id"))
     titre = Column(String(200), nullable=False)
@@ -64,4 +66,5 @@ class Intervention(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     __table_args__ = (Index("ix_interventions_batiment_statut", "batiment_id", "statut"),
-                      Index("ix_interventions_equipement", "equipement_id"))
+                      Index("ix_interventions_equipement", "equipement_id"),
+                      Index("ix_interventions_bien", "bien_id"), Index("ix_interventions_bail", "bail_id"))
