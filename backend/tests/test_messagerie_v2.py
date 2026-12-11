@@ -87,3 +87,22 @@ def test_migration_reprend_les_conversations_existantes():
         eng.dispose()
     finally:
         supprimer_base(nom)
+
+
+def test_support_vraie_conversation_avec_les_administrateurs(client):
+    u, hu = creer_utilisateur(email="client@x.ci", prenom="Koffi")
+    assert client.post("/api/messages/support", headers=hu).status_code == 503        # aucun administrateur : on le dit
+    a1, ha1 = creer_utilisateur(email="admin1@rezi.ci", role="admin")
+    c = client.post("/api/messages/support", headers=hu).json()
+    assert client.post("/api/messages/support", headers=hu).json()["id"] == c["id"]   # toujours la même conversation
+    a2, ha2 = creer_utilisateur(email="admin2@rezi.ci", role="admin")
+    client.post("/api/messages/support", headers=hu)                                  # le nouvel administrateur la rejoint
+    membres = {p["user_id"] for p in client.get(f"/api/messages/conversations/{c['id']}/participants", headers=hu).json()}
+    assert membres == {u, a1, a2}
+    with _ws(client, u, hu) as ws_u, _ws(client, a2, ha2) as ws_a:
+        ws_u.send_json({"type": "message", "conversation_id": c["id"], "contenu": "Mon paiement n'apparaît pas"})
+        recu = ws_a.receive_json()
+        while recu.get("type") != "message":
+            recu = ws_a.receive_json()
+        assert recu["contenu"] == "Mon paiement n'apparaît pas"
+    assert any(x["id"] == c["id"] for x in client.get("/api/messages/conversations", headers=ha1).json())

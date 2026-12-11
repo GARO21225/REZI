@@ -380,6 +380,30 @@ def telecharger_fichier(conv_id: int, message_id: int, current_user: User = Depe
                         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
 
 
+@router.post("/support")
+async def contacter_support(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Conversation avec l'administration REZI (tous les comptes administrateurs actifs) : la même à chaque fois,
+    rattachée à l'utilisateur. Remplace l'ancien « support » du site, qui affichait des réponses automatiques
+    sans que personne ne reçoive les messages."""
+    titre = f"Support REZI — {current_user.prenom} {current_user.nom}".strip()[:200]
+    conv = db.query(Conversation).filter(Conversation.type == "support", Conversation.cree_par == current_user.id).first()
+    admins = db.query(User).filter(User.is_active.is_(True), User.role == "admin", User.id != current_user.id).all()
+    if not conv:
+        if not admins:
+            raise HTTPException(503, "Aucun administrateur n'est disponible pour le moment")
+        conv = Conversation(type="support", titre=titre, user1_id=current_user.id, cree_par=current_user.id,
+                            derniere_activite=datetime.now(timezone.utc))
+        db.add(conv)
+        db.flush()
+        db.add(ParticipantConversation(conversation_id=conv.id, user_id=current_user.id, role="membre"))
+    deja = {p.user_id for p in db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv.id).all()}
+    for a in admins:   # un nouvel administrateur rejoint les conversations de support existantes
+        if a.id not in deja:
+            db.add(ParticipantConversation(conversation_id=conv.id, user_id=a.id, role="admin"))
+    db.commit()
+    return {"id": conv.id, "titre": conv.titre}
+
+
 @router.get("/recherche")
 def rechercher(q: str = Query(..., min_length=2, max_length=100), current_user: User = Depends(get_current_active_user),
                db: Session = Depends(get_db)):

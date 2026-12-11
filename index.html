@@ -6672,8 +6672,11 @@ if(window.visualViewport) {
 
 
 // ══ SUPPORT REZI ══
-function ouvrirSupport() {
-  ouvrirSAV();
+async function ouvrirSupport() {
+  // Vraie conversation avec l'administration REZI (avant : réponses automatiques, messages reçus par personne)
+  if(!state.user || !state.token){ openModal('modal-auth'); return showToast('success', 'Connectez-vous pour écrire au support'); }
+  try { const c = await apiCompte('/messages/support', {method:'POST'}); await ouvrirMessagerie(c.id); }
+  catch(e){ showToast('error', e.message); }
 }
 
 
@@ -11235,9 +11238,9 @@ function onNewMessage(data) {
     if(body) {
       const isMe = data.sender_id === state.user?.id;
       const div = document.createElement('div');
-      div.className = 'msg-bubble ' + (isMe ? 'sent' : 'recv');
-      div.innerHTML = `${data.contenu}<div class="msg-time">${formatTime(data.created_at)}</div>`;
-      body.appendChild(div);
+      const conv = convsList.find(c => c.id === data.conversation_id);
+      div.innerHTML = bulleMessage({...data, type: data.type_message || 'texte'}, conv?.type);
+      body.appendChild(div.firstElementChild);
       body.scrollTop = body.scrollHeight;
     }
     // Marquer comme lu
@@ -11250,7 +11253,7 @@ function onNewMessage(data) {
     // Notification browser si autorisée
     if(Notification.permission === 'granted' && data.sender_id !== state.user?.id) {
       new Notification('💬 REZI — Nouveau message', {
-        body: data.contenu.substring(0, 80),
+        body: String(data.contenu||'').substring(0, 80),
         icon: '/icons/icon-192.png',
         tag: 'rezi-msg-' + data.conversation_id,
       });
@@ -11562,6 +11565,10 @@ function renderMessagerieUI() {
   const badge = document.getElementById('badge-msg');
   if(badge){ badge.textContent = total; badge.style.display = total ? '' : 'none'; }
 
+  // La conversation ouverte et les résultats de recherche sont conservés : seule la liste est redessinée
+  // (avant : chaque message reçu redessinait tout et effaçait la conversation en cours)
+  const ancienChat = document.getElementById('chat-panel'), anciensResultats = document.getElementById('msg-resultats'),
+        ancienneRecherche = document.getElementById('msg-recherche')?.value || '';
   document.getElementById('messagerie-root').innerHTML = `
     <div class="msg-shell">
       <div class="msg-list-panel">
@@ -11572,33 +11579,41 @@ function renderMessagerieUI() {
             <button class="modal-close" style="position:static;width:28px;height:28px;font-size:14px" onclick="closeModal('modal-messagerie')">×</button>
           </div>
         </div>
+        ${state.user?`<div style="padding:8px 10px;display:flex;gap:6px"><input id="msg-recherche" class="form-input" placeholder="🔍 Rechercher dans mes messages" style="font-size:12px;min-height:34px" onkeydown="if(event.key==='Enter')rechercherMessages(this.value)"/></div>
+        <div id="msg-resultats"></div>`:''}
         ${convs.length === 0
           ? '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:12px">Aucune conversation</div>'
           : convs.map(conv => `
             <div class="msg-conv-item${conv.id===convActive?' active':''}" data-user-id="${conv.other_user.id}" onclick="ouvrirConversation(${conv.id})">
               <div style="display:flex;align-items:center;gap:8px">
                 <div style="position:relative">
-                  <div class="avatar" style="width:32px;height:32px;font-size:11px">${conv.other_user.initiales||'??'}</div>
+                  <div class="avatar" style="width:32px;height:32px;font-size:11px">${esc(conv.other_user.initiales||'??')}</div>
                   <span class="presence-dot" style="position:absolute;bottom:0;right:0;width:9px;height:9px;border-radius:50%;background:${conv.other_user.online?'var(--success)':'var(--border)'};border:2px solid var(--surface)"></span>
                 </div>
                 <div style="flex:1;min-width:0">
                   <div style="display:flex;justify-content:space-between">
-                    <div class="msg-conv-name">${conv.other_user.prenom} ${conv.other_user.nom}</div>
+                    <div class="msg-conv-name">${conv.type==='groupe'?'👥 ':conv.type==='support'?'🎧 ':''}${esc(conv.other_user.prenom)} ${esc(conv.other_user.nom)}</div>
                     <div class="msg-conv-time">${conv.derniere_activite ? formatTime(conv.derniere_activite) : ''}</div>
                   </div>
-                  <div class="msg-conv-preview">${conv.dernier_message||'Démarrez la conversation'}</div>
-                  ${conv.residence_titre?`<div style="font-size:9px;color:var(--text-muted)">🏠 ${conv.residence_titre}</div>`:''}
+                  <div class="msg-conv-preview">${esc(conv.dernier_message||'Démarrez la conversation')}</div>
+                  ${conv.residence_titre?`<div style="font-size:9px;color:var(--text-muted)">🏠 ${esc(conv.residence_titre)}</div>`:''}
                 </div>
                 ${conv.non_lus>0?`<div class="msg-unread">${conv.non_lus}</div>`:''}
               </div>
             </div>
           `).join('')}
-        <button onclick="showToast('success','Ouvrez une fiche résidence et cliquez Contacter')" class="btn btn-primary btn-sm" style="margin:10px;font-size:11px;width:calc(100% - 20px)">+ Nouvelle conversation</button>
+        <div style="display:flex;gap:6px;margin:10px">
+          <button onclick="nouveauGroupe()" class="btn btn-primary btn-sm" style="font-size:11px;flex:1">👥 Nouveau groupe</button>
+          <button onclick="ouvrirSupport()" class="btn btn-outline btn-sm" style="font-size:11px;flex:1">🎧 Support REZI</button></div>
+        <div style="font-size:10px;color:var(--text-muted);padding:0 12px 10px">Pour écrire à un propriétaire : ouvrez la fiche du logement → « Contacter ».</div>
       </div>
       <div class="msg-chat-panel" id="chat-panel">
         <div class="msg-empty"><i class="fas fa-comment-alt"></i><p>Sélectionnez une conversation</p></div>
       </div>
     </div>`;
+  if(ancienChat && ancienChat.querySelector('.msg-chat-header')) document.getElementById('chat-panel').replaceWith(ancienChat);
+  if(anciensResultats && anciensResultats.innerHTML) document.getElementById('msg-resultats')?.replaceWith(anciensResultats);
+  if(ancienneRecherche && document.getElementById('msg-recherche')) document.getElementById('msg-recherche').value = ancienneRecherche;
 }
 
 async function ouvrirConversation(convId) {
@@ -11629,11 +11644,13 @@ async function ouvrirConversation(convId) {
         <div class="avatar" style="width:32px;height:32px;font-size:11px">${other.initiales||((other.prenom||'?')[0]+(other.nom||'?')[0])}</div>
         <span style="position:absolute;bottom:0;right:0;width:9px;height:9px;border-radius:50%;background:${other.online?'var(--success)':'var(--border)'};border:2px solid var(--surface)"></span>
       </div>
-      <div style="flex:1">
-        <div style="font-weight:700;font-size:13px">${other.prenom||''} ${other.nom}</div>
-        <div style="font-size:10px;color:${other.online?'var(--success)':'var(--text-muted)'}">${other.online?'En ligne':'Hors ligne'}${convInfo.residence_titre?' · 🏠 '+convInfo.residence_titre:''}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:13px">${esc(other.prenom||'')} ${esc(other.nom||'')}</div>
+        <div style="font-size:10px;color:${other.online?'var(--success)':'var(--text-muted)'}">${convInfo.type==='directe'||!convInfo.type?(other.online?'En ligne':'Hors ligne'):(convInfo.nb_participants||'')+' participant(s)'}${convInfo.residence_titre?' · 🏠 '+esc(convInfo.residence_titre):''}</div>
       </div>
-      <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="showToast('success','📞 Appel en cours...')">📞</button>
+      ${state.apiConnected?`${convInfo.type&&convInfo.type!=='directe'?`<button class="btn btn-outline btn-sm" style="font-size:12px" title="Participants" aria-label="Participants" onclick="participantsConversation(${convId})">👥</button>`:''}
+      <label class="btn btn-outline btn-sm" style="font-size:12px;cursor:pointer" title="Joindre un fichier" aria-label="Joindre un fichier">📎<input type="file" style="display:none" onchange="envoyerFichierConv(${convId},this)"/></label>
+      <button class="btn btn-outline btn-sm" style="font-size:12px" title="Visioconférence" aria-label="Lancer une visioconférence" onclick="lancerVisio(${convId})">🎥</button>`:''}
     </div>
     <div class="msg-chat-body" id="chat-body">
       <div style="text-align:center;padding:16px;font-size:11px;color:var(--text-muted)">Chargement des messages...</div>
@@ -11654,11 +11671,7 @@ async function ouvrirConversation(convId) {
   if(state.apiConnected) {
     const msgs = await loadMessages(convId);
     if(msgs && msgs.length > 0) {
-      body.innerHTML = msgs.map(m => `
-        <div class="msg-bubble ${m.sender_id === state.user?.id ? 'sent' : 'recv'}">
-          ${m.contenu}
-          <div class="msg-time">${formatTime(m.created_at)}</div>
-        </div>`).join('');
+      body.innerHTML = msgs.map(m => bulleMessage(m, convInfo.type)).join('');
       body.scrollTop = body.scrollHeight;
     } else {
       body.innerHTML = '<div style="text-align:center;padding:20px;font-size:11px;color:var(--text-muted)">Démarrez la conversation !</div>';
@@ -11680,6 +11693,55 @@ async function ouvrirConversation(convId) {
   if(ws?.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({type: 'read', conversation_id: convId}));
   }
+}
+
+// Bulle de message : texte échappé, expéditeur dans les groupes, messages système, pièces jointes
+function bulleMessage(m, typeConv){
+  const moi = m.sender_id === state.user?.id;
+  if(m.type === 'systeme') return `<div style="align-self:center;font-size:10px;font-style:italic;color:var(--text-muted);padding:2px 8px">${esc(m.contenu)}</div>`;
+  const nom = typeConv && typeConv !== 'directe' && !moi ? `<div style="font-size:9px;font-weight:700;color:var(--accent);margin-bottom:2px">${esc(m.sender_nom||'')}</div>` : '';
+  const fichier = m.type === 'fichier' && m.fichier ? `<a href="#" onclick="event.preventDefault();compteTelecharger('/messages/conversations/${Number(m.conversation_id)}/fichiers/${Number(m.id)}','${esc(m.fichier.nom)}')">📎 ${esc(m.fichier.nom)}</a><br/>` : '';
+  const texte = m.type === 'fichier' ? (m.contenu && m.contenu !== m.fichier?.nom ? esc(m.contenu) : '') : esc(m.contenu);
+  return `<div class="msg-bubble ${moi ? 'sent' : 'recv'}">${nom}${fichier}${texte}<div class="msg-time">${formatTime(m.created_at)}</div></div>`;
+}
+async function rechercherMessages(q){
+  const z = document.getElementById('msg-resultats'); if(!z) return;
+  if(!q || q.trim().length < 2){ z.innerHTML = ''; return; }
+  try {
+    const r = await apiCompte(`/messages/recherche?q=${encodeURIComponent(q.trim())}`);
+    z.innerHTML = `<div style="padding:0 10px 8px;font-size:11px;color:var(--text-muted)">${r.length} résultat(s) <a href="#" onclick="event.preventDefault();document.getElementById('msg-resultats').innerHTML='';document.getElementById('msg-recherche').value=''">effacer</a></div>`
+      + r.map(m=>`<div class="msg-conv-item" onclick="ouvrirConversation(${Number(m.conversation_id)})"><div style="font-size:10px;color:var(--text-muted)">${esc(m.sender_nom)} · ${formatTime(m.created_at)}</div><div style="font-size:12px">${esc(m.contenu)}</div></div>`).join('');
+  } catch(e){ showToast('error', e.message); }
+}
+async function nouveauGroupe(){
+  if(!state.user) return openModal('modal-auth');
+  const titre = prompt('Nom du groupe (ex. Copropriété Les Palmiers) :'); if(!titre || titre.trim().length < 2) return;
+  const emails = prompt('E-mails des participants (comptes REZI), séparés par des virgules :'); if(!emails) return;
+  try {
+    const g = await apiCompte('/messages/groupes', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({titre: titre.trim(), emails: emails.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean)})});
+    await loadConversations(); renderMessagerieUI(); ouvrirConversation(g.id);
+  } catch(e){ showToast('error', e.message); }
+}
+async function participantsConversation(convId){
+  try {
+    const l = await apiCompte(`/messages/conversations/${convId}/participants`);
+    const ajout = prompt(`Participants :\n${l.map(p=>'• '+(p.nom||p.email||p.user_id)+(p.role==='admin'?' (administrateur)':'')).join('\n')}\n\nAjouter quelqu'un : saisissez son e-mail (ou Annuler)`);
+    if(!ajout) return;
+    await apiCompte(`/messages/conversations/${convId}/participants`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email: ajout.trim()})});
+    showToast('success', 'Participant ajouté'); ouvrirConversation(convId);
+  } catch(e){ showToast('error', e.message); }
+}
+async function envoyerFichierConv(convId, input){
+  const f = input.files[0]; if(!f) return;
+  const c = new FormData(); c.append('fichier', f);
+  try { await apiCompte(`/messages/conversations/${convId}/fichiers`, {method:'POST', body:c}); showToast('success','Fichier envoyé'); ouvrirConversation(convId); }
+  catch(e){ showToast('error', e.message); }
+  input.value = '';
+}
+async function lancerVisio(convId){
+  try { const r = await apiCompte(`/messages/conversations/${convId}/visio`, {method:'POST'}); window.open(r.url, '_blank', 'noopener'); }
+  catch(e){ showToast('error', e.message); }
 }
 
 // Compatibilité avec l'ancien renderMessagerie
@@ -11872,7 +11934,7 @@ function lireNotif(id) { naviguerVersNotif(id); }
 const SAV_MESSAGES=[{from:'support',text:"👋 Bonjour ! Bienvenue sur le support REZI. Comment pouvons-nous vous aider ?",time:'Maintenant'}];
 const SAV_SUGGESTIONS=['J\'ai un problème avec ma réservation','Je n\'ai pas reçu ma confirmation de paiement','Je veux signaler une résidence','Mon propriétaire ne répond pas','Demande de remboursement'];
 const SAV_REPONSES={0:'Nous sommes désolés. Donnez-nous votre numéro de réservation et nous allons vérifier immédiatement.',1:'Votre paiement a été enregistré. La confirmation est envoyée dans 5 minutes. Vérifiez vos SMS et le dossier spam.',2:'Merci de signaler. Notre équipe examinera l\'annonce sous 24h.',3:'Nous allons contacter le propriétaire. Si pas de réponse sous 2h, une alternative vous sera proposée.',4:'Pour un remboursement, communiquez-nous votre référence de paiement.'};
-function ouvrirSAV(){renderSAV();openModal('modal-sav');}
+function ouvrirSAV(){ ouvrirSupport(); }   // l'ancien support à réponses automatiques est remplacé par une vraie conversation
 function renderSAV(){document.getElementById('sav-root').innerHTML=`<div style="display:flex;flex-direction:column;height:100%"><div style="padding:14px 18px;background:linear-gradient(135deg,#1a0a35,#0b0f1a);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:20px">🎧</div><div><div style="font-size:14px;font-weight:700">Support REZI</div><div class="sav-status">En ligne · Répond en moins de 5 min</div></div></div><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-sav')">×</button></div><div id="sav-chat-body" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;background:var(--bg)">${SAV_MESSAGES.map(m=>renderSAVMessage(m)).join('')}<div id="sav-suggestions" style="display:flex;flex-direction:column;gap:5px;margin-top:6px"><div style="font-size:10px;color:var(--text-muted);text-align:center;margin-bottom:3px">Sélectionnez un sujet</div>${SAV_SUGGESTIONS.map((s,i)=>`<button onclick="envoyerSAVSuggestion(${i})" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:20px;padding:7px 12px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;transition:all .15s" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">💬 ${s}</button>`).join('')}</div></div><div style="padding:8px 14px;border-top:1px solid var(--border);background:var(--surface2);display:flex;gap:6px;flex-shrink:0;justify-content:center">
   <a href="https://wa.me/2250700000000?text=Bonjour%20REZI%2C%20j%27ai%20besoin%20d%27aide" target="_blank"
     style="display:flex;align-items:center;gap:5px;background:#25D366;color:#fff;border-radius:20px;padding:6px 12px;font-size:11px;font-weight:700;text-decoration:none">
