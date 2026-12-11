@@ -88,6 +88,12 @@ def _exiger(db: Session, conv_id: int, user: User) -> Conversation:
     return conv
 
 
+def _efface_pour(db: Session, conv_id: int, user_id: int) -> int:
+    p = db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv_id,
+                                                 ParticipantConversation.user_id == user_id).first()
+    return (p.efface_jusqu_a_id or 0) if p else 0
+
+
 def _message_dict(m: Message, sender: Optional[User] = None) -> dict:
     return {
         "id": m.id, "conversation_id": m.conversation_id, "sender_id": m.sender_id,
@@ -203,10 +209,15 @@ async def _notify_online_status(user_id: int, is_online: bool, db: Session):
 def get_conversations(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
     mes = db.query(ParticipantConversation).filter(ParticipantConversation.user_id == current_user.id,
                                                    ParticipantConversation.actif.is_(True)).all()
-    lu = {p.conversation_id: p.dernier_lu_id for p in mes}
+    efface = {p.conversation_id: p.efface_jusqu_a_id or 0 for p in mes}
+    lu = {p.conversation_id: max(p.dernier_lu_id or 0, efface[p.conversation_id]) for p in mes}
     convs = db.query(Conversation).filter(Conversation.id.in_(lu)).order_by(Conversation.derniere_activite.desc()).all() if lu else []
+    derniers = dict(db.query(Message.conversation_id, func.max(Message.id)).filter(Message.conversation_id.in_(lu))
+                    .group_by(Message.conversation_id).all()) if lu else {}
     result = []
     for conv in convs:
+        if efface[conv.id] and (derniers.get(conv.id) or 0) <= efface[conv.id]:
+            continue   # supprimée pour moi, et rien de nouveau depuis
         membres = participants(db, conv.id)
         autres = [p.user_id for p in membres if p.user_id != current_user.id]
         unread = db.query(Message).filter(Message.conversation_id == conv.id, Message.id > lu[conv.id],
@@ -230,7 +241,7 @@ def get_conversations(current_user: User = Depends(get_current_active_user), db:
 def get_messages(conv_id: int, limit: int = 50, before_id: Optional[int] = None,
                  current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
     _exiger(db, conv_id, current_user)
-    q = db.query(Message).filter(Message.conversation_id == conv_id)
+    q = db.query(Message).filter(Message.conversation_id == conv_id, Message.id > _efface_pour(db, conv_id, current_user.id))
     if before_id:
         q = q.filter(Message.id < before_id)
     msgs = q.order_by(Message.id.desc()).limit(min(limit, 200)).all()
@@ -404,6 +415,46 @@ async def contacter_support(current_user: User = Depends(get_current_active_user
     return {"id": conv.id, "titre": conv.titre}
 
 
+@router.delete("/conversations/{conv_id}")
+def supprimer_conversation(conv_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Supprime la conversation POUR MOI : elle disparaît de ma liste avec ses messages ; les autres
+    participants gardent la leur. Elle réapparaît (vide de l'ancien historique) si un nouveau message arrive."""
+    _exiger(db, conv_id, current_user)
+    dernier = db.query(func.max(Message.id)).filter(Message.conversation_id == conv_id).scalar() or 0
+    db.query(ParticipantConversation).filter(ParticipantConversation.conversation_id == conv_id,
+                                             ParticipantConversation.user_id == current_user.id)\
+        .update({"efface_jusqu_a_id": dernier, "dernier_lu_id": dernier}, synchronize_session=False)
+    db.commit()
+    return {"message": "Conversation supprimée"}
+
+
+@router.delete("/{message_id}")
+async def supprimer_message(message_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Retire un message que J'AI envoyé, pour tout le monde : il est remplacé par « Message supprimé »
+    et sa pièce jointe est effacée du serveur."""
+    import os
+    m = db.query(Message).filter(Message.id == message_id).first()
+    if not m or not _conversation_de(db, m.conversation_id, current_user.id):
+        raise HTTPException(404, "Message introuvable")
+    if m.sender_id != current_user.id or m.type == "systeme":
+        raise HTTPException(403, "Vous ne pouvez supprimer que vos propres messages")
+    if m.fichier_chemin:
+        try:
+            os.remove(stockage.chemin_absolu(m.fichier_chemin))
+        except (OSError, HTTPException):
+            pass
+    m.contenu, m.type = "🚫 Message supprimé", "texte"
+    m.fichier_chemin = m.fichier_nom = m.fichier_taille = None
+    conv = db.query(Conversation).filter(Conversation.id == m.conversation_id).first()
+    dernier = db.query(func.max(Message.id)).filter(Message.conversation_id == m.conversation_id).scalar()
+    if conv and dernier == m.id:
+        conv.dernier_message = m.contenu
+    db.commit()
+    for p in participants(db, m.conversation_id):
+        await manager.send_to_user(p.user_id, {"type": "message_supprime", "id": m.id, "conversation_id": m.conversation_id})
+    return {"message": "Message supprimé"}
+
+
 @router.get("/recherche")
 def rechercher(q: str = Query(..., min_length=2, max_length=100), current_user: User = Depends(get_current_active_user),
                db: Session = Depends(get_db)):
@@ -413,8 +464,11 @@ def rechercher(q: str = Query(..., min_length=2, max_length=100), current_user: 
     if not convs:
         return []
     motif = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    efface = {p.conversation_id: p.efface_jusqu_a_id or 0 for p in db.query(ParticipantConversation).filter(
+        ParticipantConversation.user_id == current_user.id, ParticipantConversation.conversation_id.in_(convs)).all()}
     msgs = db.query(Message).filter(Message.conversation_id.in_(convs), Message.type != "systeme",
-                                    Message.contenu.ilike(motif, escape="\\")).order_by(Message.id.desc()).limit(50).all()
+                                    Message.contenu.ilike(motif, escape="\\")).order_by(Message.id.desc()).limit(200).all()
+    msgs = [m for m in msgs if m.id > efface.get(m.conversation_id, 0)][:50]
     envoyeurs = {u.id: u for u in db.query(User).filter(User.id.in_({m.sender_id for m in msgs if m.sender_id})).all()}
     return [_message_dict(m, envoyeurs.get(m.sender_id)) for m in msgs]
 

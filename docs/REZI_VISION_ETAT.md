@@ -1,4 +1,4 @@
-# REZI — Cahier des charges → application réelle (état au 10/12/2026)
+# REZI — Cahier des charges → application réelle (état au 11/12/2026)
 
 Une seule application : **le site d'origine** (carte, séjours, Yango, itinéraires) à la racine. Le compte de
 chaque utilisateur contient ses séjours, achats/ventes, locations et, pour les professionnels, l'**Espace agence**.
@@ -46,9 +46,23 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 | Paiements Mobile Money | Désactivés tant qu'aucun compte marchand n'est configuré (aucune simulation en production) |
 | E-mails | Clé Resend à révoquer et remplacer (signalée lors de l'audit) ; domaine nécessaire pour l'expéditeur |
 
+## Gérer et supprimer soi-même (comme les plateformes de réservation) — 11/12/2026
+
+| Quoi | Où | Règle |
+|---|---|---|
+| Modifier son annonce (titre, description, adresse, type, prix, capacité, pièces, m²) | Mon compte → Mes résidences → ✏️ Modifier | La fiche « bien » liée suit |
+| Ajouter / retirer des photos | Fenêtre « Modifier » | La photo de façade reste obligatoire |
+| Supprimer son annonce | Mes résidences → 🗑️ Supprimer | Avec réservations ou avis : retirée du site, historique conservé |
+| Supprimer un message envoyé | Messagerie → 🗑️ sous son message | Pour tout le monde ; pièce jointe effacée du serveur |
+| Supprimer une conversation | Messagerie → 🗑️ en haut | Pour soi seulement ; réapparaît si un nouveau message arrive |
+| Supprimer une notification / toutes | Cloche → 🗑️ / « Tout supprimer » | Mobile : la cloche affiche enfin les vraies notifications |
+| Supprimer son avis | Fiche du logement → avis | Note de la résidence recalculée |
+| Supprimer son compte | Mon profil → Supprimer mon compte (mot de passe) | Anonymisation ; réservations et paiements gardés sans nom |
+| Agence : relances, déroulés de vente, plans par niveau | Espace agence | Voir lot D |
+
 ## Prochaines étapes, dans l'ordre
 
 1. ~~Faire une offre~~ et ~~Autour du bien~~ : faits (10/12/2026).
 2. **Tablette** : mode inspection / relevé terrain (check-list par pièce, photos, hors ligne).
 3. Application mobile : 360° et offres.
-4. Messagerie : conversations de groupe et recherche dans le site.
+4. ~~Messagerie : groupes et recherche~~ : faits (11/12/2026).
