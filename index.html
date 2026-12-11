@@ -10124,7 +10124,7 @@ async function agenceTdb(a){
       ${k(d.transactions_finalisees,'Ventes finalisées')}${k(d.taux_conversion_pct==null?'—':d.taux_conversion_pct+' %','Taux de conversion')}</div>
     <div class="dash-section"><h3>Chiffre d'affaires</h3><div style="font-size:20px;font-weight:800">${formatPrice(d.chiffre_affaires_commissions)}</div>
       <div style="font-size:11px;color:var(--text-muted)">commissions · volume d'affaires ${formatPrice(d.volume_affaires)}</div>
-      ${d.relances_en_retard>0?`<div class="alert alert-error" style="margin-top:8px">${d.relances_en_retard} relance(s) en retard</div>`:''}</div>
+      ${d.relances_en_retard>0?`<div class="alert alert-error" style="margin-top:8px;cursor:pointer" onclick="_sousOnglet='agenda';compteAgence()">${d.relances_en_retard} relance(s) en retard — voir l'agenda</div>`:''}</div>
     <div class="dash-section"><h3>Performance des agents</h3>${d.agents.length?`<div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;color:var(--text-muted);font-size:10px"><th>Agent</th><th>Prospects</th><th>Visites</th><th>Affaires</th><th style="text-align:right">Commissions</th></tr>${d.agents.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px 0">${esc(x.nom)}</td><td>${x.leads}</td><td>${x.visites_realisees}</td><td>${x.affaires_gagnees}</td><td style="text-align:right">${formatPrice(x.commissions)}</td></tr>`).join('')}</table></div>`:'<p style="font-size:12px;color:var(--text-muted)">Aucune activité enregistrée.</p>'}</div>`;
 }
 
@@ -10230,14 +10230,54 @@ async function agenceEtape(id, etape){
 }
 
 async function agenceAgenda(a){
-  const rdvs = await apiCompte(`/crm/${_orgId}/rendez-vous?debut=${encodeURIComponent(new Date(Date.now()-86400000).toISOString())}`);
-  if(!rdvs.length){ a.innerHTML = _vide('fa-calendar','Aucun rendez-vous à venir','Planifiez une visite depuis une demande reçue.'); return; }
-  a.innerHTML = rdvs.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
+  const [rdvs, relances, clients] = await Promise.all([
+    apiCompte(`/crm/${_orgId}/rendez-vous?debut=${encodeURIComponent(new Date(Date.now()-86400000).toISOString())}`),
+    apiCompte(`/crm/${_orgId}/relances`), apiCompte(`/crm/${_orgId}/clients`).catch(()=>[])]);
+  const nomClient = id => { const c = clients.find(x=>x.id===id); return c ? [c.prenom, c.nom].filter(Boolean).join(' ') || c.raison_sociale || c.email || '' : ''; };
+  const maintenant = Date.now(), cle = _cleEnvoi();
+  const blocRelances = `<div class="dash-section"><h3>Relances à faire · ${relances.length}${relances.filter(r=>new Date(r.echeance)<maintenant).length?` <span style="color:var(--danger,#e53e3e);font-size:11px">(${relances.filter(r=>new Date(r.echeance)<maintenant).length} en retard)</span>`:''}</h3>
+    ${relances.map(r=>{ const retard = new Date(r.echeance) < maintenant; return `<div class="resa-row" style="gap:6px;align-items:center">
+      <div style="flex:1;min-width:0"><b style="font-size:12px">${esc(r.titre)}</b><div style="font-size:10px;color:${retard?'var(--danger,#e53e3e)':'var(--text-muted)'}">${retard?'⚠️ en retard · ':''}${new Date(r.echeance).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${r.client_id&&nomClient(r.client_id)?' · '+esc(nomClient(r.client_id)):''}</div></div>
+      ${r.client_id?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceFiche(${Number(r.client_id)})">Fiche</button>`:''}
+      <button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceRelanceFaite(${Number(r.id)})">Faite</button></div>`; }).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucune relance en attente.</p>'}
+    <form onsubmit="event.preventDefault();agenceRelanceCreer(this,'${cle}')" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:5px;margin-top:6px">
+      <input name="titre" class="form-input" placeholder="Ex. Rappeler pour la contre-visite" required minlength="2" maxlength="200"/>
+      <input name="echeance" type="datetime-local" class="form-input" required/>
+      <select name="client" class="form-input"><option value="">Client (facultatif)</option>${clients.map(c=>`<option value="${Number(c.id)}">${esc([c.prenom,c.nom].filter(Boolean).join(' ')||c.raison_sociale||c.email||('Client '+c.id))}</option>`).join('')}</select>
+      <button class="btn btn-outline btn-sm" type="submit">+ Relance</button></form></div>`;
+  if(!rdvs.length){ a.innerHTML = blocRelances + '<div class="dash-section"><h3>Rendez-vous</h3>' + _vide('fa-calendar','Aucun rendez-vous à venir','Planifiez une visite depuis une demande reçue.') + '</div>'; return; }
+  a.innerHTML = blocRelances + '<div class="dash-section"><h3>Rendez-vous</h3>' + rdvs.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
     <div style="display:flex;justify-content:space-between"><b style="font-size:12px;text-transform:capitalize">${esc(r.type)}</b><span class="resa-status ${r.statut==='realise'?'confirmee':r.statut==='annule'?'annulee':'en_attente'}">${esc(r.statut)}</span></div>
     <div style="font-size:11px;color:var(--text-muted)">📅 ${new Date(r.debut).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${r.lieu?' · 📍 '+esc(r.lieu):''}</div>
     ${r.compte_rendu?`<div style="font-size:11px;font-style:italic">${esc(r.compte_rendu)}</div>`:''}
     ${r.statut==='planifie'?`<div style="display:flex;gap:5px"><button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'realise')">Réalisée</button><button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'absent')">Client absent</button><button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceCompteRendu(${r.id},'annule')">Annulée</button></div>`:''}
-  </div>`).join('');
+  </div>`).join('') + '</div>';
+}
+async function agenceRelanceCreer(f, cle){
+  try { await _envoyerJson(`/crm/${_orgId}/relances`, {titre:f.titre.value.trim(), echeance:new Date(f.echeance.value).toISOString(), client_id:f.client.value?Number(f.client.value):null}, 'POST', cle);
+        showToast('success','Relance planifiée'); compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function agenceRelanceFaite(id){
+  try { await _envoyerJson(`/crm/${_orgId}/relances/${id}/faite`, {}); showToast('success','Relance faite'); compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function planNiveau(batId, niveauId, input){
+  const f = input.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append('fichier', f);
+  batAgir(()=>apiCompte(`/biens/structure/batiments/${batId}/niveaux/${niveauId}/plan`, {method:'POST', body:fd}), 'Plan du niveau enregistré');
+}
+function voirPlanNiveau(url, titre){
+  if(!/^(\/uploads\/|https:\/\/)/.test(url)) return;
+  const pdf = /\.pdf$/i.test(url);
+  const fond = document.createElement('div');
+  fond.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(5,8,15,.92);display:flex;flex-direction:column';
+  fond.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:#fff"><b>📐 ${esc(titre)}</b><span style="display:flex;gap:6px"><a class="btn btn-outline btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir</a><button class="btn btn-outline btn-sm" id="plan-fermer">✕</button></span></div>
+    <div style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px">${pdf?`<iframe src="${esc(url)}" style="width:100%;height:100%;border:0;background:#fff;border-radius:8px" title="Plan"></iframe>`:`<img src="${esc(url)}" alt="Plan ${esc(titre)}" style="max-width:100%;max-height:100%;background:#fff;border-radius:8px"/>`}</div>`;
+  document.body.appendChild(fond);
+  const fermer = () => { fond.remove(); document.removeEventListener('keydown', echap); };
+  const echap = e => { if(e.key==='Escape') fermer(); };
+  fond.querySelector('#plan-fermer').onclick = fermer; document.addEventListener('keydown', echap);
 }
 async function agenceCompteRendu(id, statut){
   const corps = {statut};
@@ -10453,7 +10493,9 @@ const _DOCS_TX = {titre_foncier:'Titre foncier', acd:'ACD', plan_bornage:'Plan d
 let _retourDossier = null;   // 'agence' : le bouton retour du dossier ramène à l'onglet Ventes
 
 async function agenceVentes(a){
-  const [dossiers, biens] = await Promise.all([apiCompte('/transactions/'), apiCompte(`/biens/?mes_biens=true&limit=200`)]);
+  const [dossiers, biens, modeles] = await Promise.all([apiCompte('/transactions/'), apiCompte(`/biens/?mes_biens=true&limit=200`),
+    apiCompte(`/transactions/modeles?organisation_id=${_orgId}`).catch(()=>[])]);
+  _modelesVente = modeles;
   const aVendre = biens.filter(b=>(!b.organisation_id||b.organisation_id===_orgId) && ['vente','vente_location'].includes(b.mode));
   const offres = (await Promise.all(aVendre.filter(b=>['disponible','sous_mandat','sous_offre','en_transaction'].includes(b.statut))
     .map(b=>apiCompte(`/transactions/offres?bien_id=${b.id}`).then(l=>l.map(o=>({...o, bien:b}))).catch(()=>[])))).flat();
@@ -10472,6 +10514,8 @@ async function agenceVentes(a){
   const cle = _cleEnvoi();
   a.innerHTML = `
     <div class="dash-section"><h3>Offres à traiter · ${aTraiter.length + acceptees.length}</h3>${[...acceptees, ...aTraiter].map(ligneOffre).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucune offre en attente.</p>'}</div>
+    ${modeles.length>1?`<div style="font-size:12px;margin:4px 0 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><label for="modele-vente">Déroulé des nouveaux dossiers :</label>
+      <select id="modele-vente" class="form-input" style="max-width:320px">${modeles.map(m=>`<option value="${m.id??''}">${esc(m.nom)} · ${m.etapes.length} étapes</option>`).join('')}</select></div>`:''}
     <div class="dash-section"><h3>Dossiers de vente</h3>${dossiers.length ? dossiers.map(t=>`
       <div class="resa-row" style="cursor:pointer;flex-direction:column;align-items:stretch;gap:5px" onclick="_retourDossier='agence';compteDossier(${Number(t.id)})">
         <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(t.reference)}</b><span class="resa-status">${esc(_STATUT_TX[t.statut]||t.statut)}</span></div>
@@ -10482,7 +10526,49 @@ async function agenceVentes(a){
         <select name="bien" class="form-input" required>${aVendre.filter(b=>!avecDossier.has(b.id)).map(b=>`<option value="${b.id}">${esc(b.reference)} — ${esc(b.titre)}</option>`).join('')}</select>
         <input name="email" type="email" class="form-input" placeholder="E-mail du compte REZI de l'acheteur" required/>
         <input name="montant" class="form-input" inputmode="decimal" placeholder="Prix convenu (FCFA)" required/>
-        <button class="btn btn-primary btn-sm" type="submit">Ouvrir le dossier</button></form></details>`;
+        <button class="btn btn-primary btn-sm" type="submit">Ouvrir le dossier</button></form></details>
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;font-weight:700">⚙️ Déroulés de vente de l'agence (${modeles.length-1})</summary>
+      <div style="font-size:11px;color:var(--text-muted);margin:6px 0">Adaptez les étapes à votre façon de travailler (terrain non bâti, VEFA, vente sans crédit…). Chaque étape est validée par le rôle choisi, dans le dossier partagé.</div>
+      ${modeles.filter(m=>m.id).map(m=>`<div style="font-size:12px;padding:3px 0"><b>${esc(m.nom)}</b> — ${m.etapes.map(e=>esc(e.libelle)).join(' → ')}</div>`).join('')}
+      <div id="deroule-editeur" style="margin-top:8px"></div>
+      <button class="btn btn-outline btn-sm" onclick="derouleEditeur()">+ Créer un déroulé</button></details>`;
+}
+let _modelesVente = [];
+function derouleEditeur(){
+  const z = document.getElementById('deroule-editeur'); if(!z) return;
+  const base = (_modelesVente.find(m=>!m.id)||{etapes:[]}).etapes;
+  const roles = ['agence','acheteur','vendeur','notaire','geometre','expert','banque'];
+  const ligne = (e, garder) => `<div class="deroule-etape" style="display:grid;grid-template-columns:auto 2fr 1fr auto auto;gap:4px;align-items:center;margin-bottom:3px">
+      <input type="checkbox" name="garder" ${garder?'checked':''} title="Garder cette étape"/>
+      <input name="libelle" class="form-input" value="${esc(e.libelle||'')}" placeholder="Libellé de l'étape" minlength="2" maxlength="200"/>
+      <select name="validateur" class="form-input">${roles.map(r=>`<option value="${r}" ${e.validateur===r?'selected':''}>${_ROLE_TX[r]}</option>`).join('')}</select>
+      <label style="font-size:10px;white-space:nowrap"><input type="checkbox" name="facultative" ${e.facultative?'checked':''}/> facultative</label>
+      <span style="display:flex;gap:2px"><button type="button" class="btn btn-outline btn-sm" style="font-size:10px;padding:2px 6px" onclick="derouleBouger(this,-1)" aria-label="Monter">↑</button><button type="button" class="btn btn-outline btn-sm" style="font-size:10px;padding:2px 6px" onclick="derouleBouger(this,1)" aria-label="Descendre">↓</button></span>
+      <input type="hidden" name="code" value="${esc(e.code||'')}"/><input type="hidden" name="docs" value="${esc(JSON.stringify(e.documents_requis||[]))}"/></div>`;
+  z.innerHTML = `<form onsubmit="event.preventDefault();derouleEnregistrer(this,'${_cleEnvoi()}')" style="border:1px solid var(--border);border-radius:10px;padding:8px">
+    <input name="nom" class="form-input" placeholder="Nom du déroulé (ex. Vente de terrain)" required minlength="2" maxlength="200" style="margin-bottom:6px"/>
+    <div id="deroule-lignes">${base.map(e=>ligne(e,true)).join('')}</div>
+    <div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('deroule-lignes').insertAdjacentHTML('beforeend', derouleLigneVide())">+ Étape</button>
+    <button class="btn btn-primary btn-sm" type="submit">Enregistrer le déroulé</button></div></form>`;
+  window.derouleLigneVide = () => ligne({validateur:'agence'}, true);
+}
+function derouleBouger(btn, sens){
+  const l = btn.closest('.deroule-etape'), voisin = sens<0 ? l.previousElementSibling : l.nextElementSibling;
+  if(voisin) sens<0 ? voisin.before(l) : voisin.after(l);
+}
+async function derouleEnregistrer(f, cle){
+  const vus = new Set();
+  const etapes = [...f.querySelectorAll('.deroule-etape')].filter(l=>l.querySelector('[name=garder]').checked).map(l=>{
+    const libelle = l.querySelector('[name=libelle]').value.trim();
+    let code = l.querySelector('[name=code]').value || libelle.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40) || 'etape';
+    while(vus.has(code)) code = code.slice(0,45)+'_'+vus.size; vus.add(code);
+    const docs = JSON.parse(l.querySelector('[name=docs]').value||'[]');
+    return {code: code.length<2 ? code+'_x' : code, libelle, validateur:l.querySelector('[name=validateur]').value, facultative:l.querySelector('[name=facultative]').checked, ...(docs.length?{documents_requis:docs}:{})};
+  });
+  if(!etapes.length) return showToast('error','Gardez au moins une étape');
+  if(etapes.some(e=>e.libelle.length<2)) return showToast('error','Chaque étape a besoin d\'un libellé');
+  try { await _envoyerJson('/transactions/modeles', {organisation_id:_orgId, nom:f.nom.value.trim(), etapes}, 'POST', cle); showToast('success','Déroulé enregistré'); compteAgence(); }
+  catch(e){ showToast('error', e.message); }
 }
 async function agenceOffre(id, action){
   const corps = {action};
@@ -10493,6 +10579,8 @@ async function agenceOffre(id, action){
   catch(e){ showToast('error', e.message); }
 }
 async function agenceOuvrirDossier(corps, cle){
+  const choix = document.getElementById('modele-vente');
+  if(choix && choix.value) corps = {...corps, modele_id:Number(choix.value)};
   try { const d = await _envoyerJson('/transactions/', corps, 'POST', cle || _cleEnvoi()); showToast('success','Dossier ouvert'); _retourDossier='agence';
         document.getElementById('agence-zone').innerHTML = '<div id="compte-onglet"></div>'; compteDossier(d.id); }
   catch(e){ showToast('error', e.message); }
@@ -10710,7 +10798,9 @@ async function agenceBatiment(id){
     <div class="dash-section"><h3>Maquette 3D</h3>${j.modele_3d_url?`<div id="bat-3d" style="height:min(55vh,420px);border-radius:12px;overflow:hidden;background:var(--surface2)"></div><div style="margin-top:8px">${_boutonPied(j.modele_3d_url, j.nom)}</div>`
       :'<p style="font-size:12px;color:var(--text-muted)">Aucune maquette 3D (format GLB, issue d\'un relevé ou d\'une maquette d\'architecte). Elle s\'ajoute à la création du bâtiment.</p>'}</div>
     <div class="dash-section"><h3>Niveaux et lots</h3>
-      ${j.niveaux.map(n=>`<div style="font-size:12px;padding:3px 0"><b>${esc(n.nom||'Niveau '+n.numero)}</b> — ${j.lots.filter(l=>l.niveau_id===n.id).map(l=>esc(l.reference)+(l.type?' ('+esc(l.type)+')':'')).join(', ')||'aucun lot'}</div>`).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucun niveau.</p>'}
+      ${j.niveaux.map(n=>`<div style="font-size:12px;padding:4px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span><b>${esc(n.nom||'Niveau '+n.numero)}</b> — ${j.lots.filter(l=>l.niveau_id===n.id).map(l=>esc(l.reference)+(l.type?' ('+esc(l.type)+')':'')).join(', ')||'aucun lot'}</span>
+        <span style="display:flex;gap:4px;align-items:center">${n.plan_url?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="voirPlanNiveau('${esc(n.plan_url)}','${esc((n.nom||'Niveau '+n.numero).replace(/'/g,''))}')">📐 Plan</button>`:''}
+        <label class="btn btn-outline btn-sm" style="font-size:10px;cursor:pointer">${n.plan_url?'Remplacer':'+ Plan'}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none" onchange="planNiveau(${j.id},${n.id},this)"/></label></span></div>`).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucun niveau.</p>'}
       ${(j.biens||[]).length?`<div style="font-size:11px;margin-top:4px">Biens rattachés : ${j.biens.map(b=>`<a href="#" onclick="event.preventDefault();agenceBien(${b.id})">${esc(b.reference)}</a>`).join(', ')}</div>`:''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <form onsubmit="event.preventDefault();batAgir(()=>_envoyerJson('/biens/structure/batiments/${j.id}/niveaux',{numero:Number(this.numero.value),nom:this.nom.value.trim()||null}),'Niveau ajouté')" style="display:flex;gap:4px">
