@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
 <style>
 :root{
   --bg:#0b0f1a; --surface:#131929; --surface2:#1c2640; --border:#243156;
@@ -3848,6 +3849,7 @@ function ouvrirDetailBien(r){
     <div id="environnement-b${b.id}"></div>
     <div class="bien-actions">
       ${a360||b.luxe?`<a class="btn btn-primary" href="/pro/luxe/${b.id}" style="text-decoration:none"><i class="fas fa-vr-cardboard"></i> Visite 360° / 3D</a>`:''}
+      ${(()=>{ const u=((b.medias||[]).find(m=>m.type==='modele_3d')||{}).url||b.modele_3d_url; return u?_boutonPied(u,b.titre):''; })()}
       <button class="btn btn-outline" onclick="presenterBien(${b.id})"><i class="fas fa-expand"></i> Plein écran</button>
       <button class="btn btn-outline" onclick="closeModal('modal-bien');afficherItineraire(${r.id})"><i class="fas fa-route"></i> Itinéraire</button>
       <button class="btn btn-outline" onclick="commanderYango(${r.latitude},${r.longitude},'${esc(b.titre).replace(/'/g,"\\'")}')"><i class="fas fa-taxi"></i> Y aller (Yango)</button>
@@ -4018,7 +4020,7 @@ async function chargerImmersionResidence(r){
         <div style="font-size:10.5px;color:var(--text-muted)">Photo 360° (format 2:1) pour une immersion complète, ou panorama pris au téléphone.</div>
         <button class="btn btn-primary" type="submit" style="justify-content:center">Ajouter</button>
       </form>`:'';
-    const extra=(d.modele_3d_url?`<a class="btn btn-outline" href="/pro/luxe/${d.bien_id}" style="margin-top:8px;text-decoration:none;justify-content:center;width:100%"><i class="fas fa-cube"></i> Voir la maquette 3D</a>`:'')+ajout;
+    const extra=(d.modele_3d_url?_boutonPied(d.modele_3d_url, r.titre, 'margin-top:8px;width:100%;justify-content:center'):'')+ajout;
     const visites=(d.visites_360||[]).filter(v=>String(v.url).startsWith('/uploads/'));
     if(visites.length)afficherVisite(zoneId,visites,visites[0].id,extra);
     else{const z=document.getElementById(zoneId);if(z)z.innerHTML=extra;}
@@ -7922,6 +7924,13 @@ function onAuthSuccess(data){
   resetSessionTimer(); // Démarrer le timer de session
   if(window._apresConnexion){ const t = window._apresConnexion; window._apresConnexion = null; setTimeout(()=>ouvrirDashboard(t), 400); }
 }
+// Lien de la vitrine Luxury 360 : /?visite3d=<maquette .glb>&titre=… ouvre la visite à pied
+window.addEventListener('load', () => {
+  const q = new URLSearchParams(location.search), u = q.get('visite3d');
+  if(!u) return;
+  history.replaceState(null, '', location.pathname);
+  if(!u.includes('..') && /^(\/uploads\/|https:\/\/)[^\s"'<>]+\.glb(\?.*)?$/i.test(u)) ouvrirVisiteAPied(u, q.get('titre') || '');
+});
 // Ancien espace /pro/ fusionné dans le site : /pro/… renvoie ici avec ?espace=agence (nginx)
 window.addEventListener('load', () => {
   const q = new URLSearchParams(location.search);
@@ -10656,7 +10665,7 @@ async function agenceBatiment(id){
       <div class="dash-kpi"><div class="k-val">${i.interventions_en_cours}</div><div class="k-lbl">Interventions (${i.urgentes} urgentes)</div></div>
       <div class="dash-kpi"><div class="k-val" style="font-size:14px">${formatPrice(i.cout_maintenance_annee)}</div><div class="k-lbl">Maintenance cette année</div></div></div>
     ${i.garanties_expirees?`<div class="alert alert-error">${i.garanties_expirees} garantie(s) expirée(s)</div>`:''}
-    <div class="dash-section"><h3>Maquette 3D</h3>${j.modele_3d_url?`<div id="bat-3d" style="height:min(55vh,420px);border-radius:12px;overflow:hidden;background:var(--surface2)"></div>`
+    <div class="dash-section"><h3>Maquette 3D</h3>${j.modele_3d_url?`<div id="bat-3d" style="height:min(55vh,420px);border-radius:12px;overflow:hidden;background:var(--surface2)"></div><div style="margin-top:8px">${_boutonPied(j.modele_3d_url, j.nom)}</div>`
       :'<p style="font-size:12px;color:var(--text-muted)">Aucune maquette 3D (format GLB, issue d\'un relevé ou d\'une maquette d\'architecte). Elle s\'ajoute à la création du bâtiment.</p>'}</div>
     <div class="dash-section"><h3>Niveaux et lots</h3>
       ${j.niveaux.map(n=>`<div style="font-size:12px;padding:3px 0"><b>${esc(n.nom||'Niveau '+n.numero)}</b> — ${j.lots.filter(l=>l.niveau_id===n.id).map(l=>esc(l.reference)+(l.type?' ('+esc(l.type)+')':'')).join(', ')||'aucun lot'}</div>`).join('') || '<p style="font-size:12px;color:var(--text-muted)">Aucun niveau.</p>'}
@@ -10815,6 +10824,28 @@ async function agenceSupprimer(f){
 
 // ══ PRÉSENTATION AU CLIENT (tablette) : fiche, photos, visite 360°, plans, maquette 3D, en plein écran ══
 let _pres = null;
+// Visite 3D à pied, plein écran (moteur : script module en fin de page, window.visiteAPied)
+async function ouvrirVisiteAPied(url, titre){
+  const f = document.createElement('div');
+  f.id = 'visite-a-pied'; f.setAttribute('role','dialog'); f.setAttribute('aria-modal','true'); f.setAttribute('aria-label','Visite 3D à pied');
+  f.style.cssText = 'position:fixed;inset:0;z-index:10060;background:#0b0f1a;display:flex;flex-direction:column';
+  f.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));color:#fff">
+      <div style="min-width:0"><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#f5a623">Visite 3D à pied</div><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(titre||'')}</div></div>
+      <button aria-label="Quitter la visite" style="min-width:46px;min-height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:22px;cursor:pointer">×</button></div>
+    <div data-zone style="flex:1;min-height:0"></div>`;
+  document.body.appendChild(f); document.body.style.overflow = 'hidden';
+  let visite = null;
+  const fermer = () => { try { visite && visite.arreter(); } catch(e){} f.remove(); document.body.style.overflow = ''; removeEventListener('keydown', echap); };
+  const echap = e => { if(e.key === 'Escape' && !document.pointerLockElement) fermer(); };
+  addEventListener('keydown', echap);
+  f.querySelector('button').onclick = fermer;
+  try {
+    for(let i = 0; !window.visiteAPied && i < 50; i++) await new Promise(r => setTimeout(r, 100));   // module pas encore prêt
+    visite = await window.visiteAPied(f.querySelector('[data-zone]'), url);
+  } catch(e){ showToast('error', "La visite 3D n'a pas pu démarrer"); }
+}
+const _boutonPied = (url, titre, style='') => `<button class="btn btn-primary" style="${style}" onclick="ouvrirVisiteAPied('${esc(url)}','${esc(titre||'').replace(/'/g,"\\'")}')">🚶 Visiter à pied (3D)</button>`;
+
 async function presenterBien(bienId){
   const el = document.getElementById('presentation');
   let b;
@@ -10880,7 +10911,7 @@ function diapo(i){
     z.innerHTML = `<div id="pr-360" style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 10px"></div>${fleches}`;
     afficherVisite('pr-360', p.scenes, p.scenes[0].id);
   } else if(d.t==='3d'){
-    z.innerHTML = `<div id="pr-3d" style="width:100%;height:100%"></div>${fleches}`;
+    z.innerHTML = `<div id="pr-3d" style="width:100%;height:100%"></div><div style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%)">${_boutonPied(d.url, b.titre, 'min-height:52px;font-size:15px')}</div>${fleches}`;
     afficherMaquette3D('pr-3d', d.url);
   }
 }
@@ -11706,6 +11737,196 @@ window.addEventListener('resize', () => {
 initMobile();
 initFirebase(); verifyToken().then(()=>{ loadResidences(); updateFavBadge(); if(state.token&&state.user){ connectWS(); requestNotifPermission(); setTimeout(loadConversations,1500); setTimeout(chargerFavorisBackend,2000); } });
 
+</script>
+<script type="module">
+// ══ VISITE 3D À PIED (comme un jeu vidéo) dans la maquette GLB d'un bien ══
+// Three.js (MIT), chargé seulement à l'ouverture. Maquette RÉELLE exigée (architecte, relevé LiDAR / Polycam /
+// Matterport, export .glb à l'échelle 1 = 1 mètre) : rien n'est fabriqué à partir de photos.
+// Bureau : cliquer pour entrer, souris pour regarder, Z Q S D / W A S D / flèches pour marcher, Maj pour courir.
+// Téléphone / tablette : joystick à gauche pour marcher, glisser à droite pour regarder.
+// Repères facultatifs dans la maquette : un objet nommé « depart » (point d'arrivée), des objets « piece_Salon »,
+// « piece_Cuisine »… (boutons pour s'y rendre).
+const OEIL = 1.6, RAYON = 0.32, MARCHE_MAX = 0.45, VITESSE = 1.6, COURSE = 3.2;
+
+async function visiteAPied(conteneur, url, options = {}) {
+  const THREE = await import('three');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  conteneur.innerHTML = '';
+  conteneur.style.position = 'relative';
+  conteneur.style.touchAction = 'none';
+  const largeur = () => conteneur.clientWidth, hauteur = () => conteneur.clientHeight;
+
+  const rendu = new THREE.WebGLRenderer({ antialias: true });
+  rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
+  rendu.setSize(largeur(), hauteur());
+  rendu.outputColorSpace = THREE.SRGBColorSpace;
+  conteneur.appendChild(rendu.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xdfe7ee);
+  // Éclairage intérieur : lumière douce partout (plafonds compris) + une lampe qui suit le visiteur
+  rendu.toneMapping = THREE.ACESFilmicToneMapping; rendu.toneMappingExposure = 1.15;
+  scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8a98c, 1.3));
+  const soleil = new THREE.DirectionalLight(0xffffff, 1.2); soleil.position.set(8, 15, 6); scene.add(soleil);
+  const camera = new THREE.PerspectiveCamera(70, largeur() / hauteur(), 0.05, 500);
+  const lampe = new THREE.PointLight(0xfff4e0, 1.6, 9, 0); camera.add(lampe); scene.add(camera);
+
+  // Interface : chargement, aide, mini-plan, pièces, sortie
+  const ui = document.createElement('div');
+  ui.innerHTML = `
+    <div data-r="chargement" style="position:absolute;inset:0;display:grid;place-items:center;background:#0b0f1a;color:#fff;font-size:14px">Chargement de la maquette…</div>
+    <div data-r="aide" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(11,15,26,.82);color:#fff;padding:16px 20px;border-radius:14px;font-size:13px;line-height:1.6;text-align:center;max-width:320px;pointer-events:none;display:none"></div>
+    <canvas data-r="plan" width="160" height="160" aria-label="Plan : votre position" style="position:absolute;right:12px;top:12px;width:140px;height:140px;border-radius:12px;background:rgba(11,15,26,.75);border:1px solid rgba(255,255,255,.2)"></canvas>
+    <div data-r="pieces" style="position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:60%"></div>
+    <div data-r="joy" style="position:absolute;left:18px;bottom:18px;width:120px;height:120px;border-radius:50%;background:rgba(11,15,26,.35);border:2px solid rgba(255,255,255,.35);display:none">
+      <div data-r="manche" style="position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(245,166,35,.9)"></div></div>
+    <div style="position:absolute;inset:0;pointer-events:none;display:grid;place-items:center"><div style="width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.35)"></div></div>`;
+  conteneur.appendChild(ui);
+  const r = n => ui.querySelector(`[data-r="${n}"]`);
+  const tactile = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+
+  // Maquette
+  let modele;
+  try { modele = (await new GLTFLoader().loadAsync(url)).scene; }
+  catch (e) { r('chargement').textContent = "La maquette 3D n'a pas pu être chargée."; throw e; }
+  scene.add(modele);
+  modele.updateMatrixWorld(true);
+  const solides = []; modele.traverse(o => { if (o.isMesh) { solides.push(o); o.material.side = THREE.DoubleSide; } });
+  const boite = new THREE.Box3().setFromObject(modele), taille = boite.getSize(new THREE.Vector3());
+  if (Math.max(taille.x, taille.z) > 300 || Math.max(taille.x, taille.y, taille.z) < 2)
+    console.warn('Maquette hors échelle (1 unité = 1 mètre attendu) :', taille);
+  r('chargement').remove();
+
+  // Lancers de rayons : sol sous les pieds et murs devant
+  const rayon = new THREE.Raycaster();
+  const sol = (x, y, z) => { rayon.set(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0)); rayon.far = 50;
+    const h = rayon.intersectObjects(solides, false)[0]; return h ? h.point.y : null; };
+  const libre = (depuis, dir, dist) => { rayon.set(depuis, dir); rayon.far = dist; return rayon.intersectObjects(solides, false).length === 0; };
+
+  // Point de départ : objet « depart », sinon centre de la maquette, au sol (sous le plafond)
+  const pos = new THREE.Vector3();
+  const reperes = {}; modele.traverse(o => { const n = (o.name || '').trim();
+    if (/^(depart|spawn|entree)$/i.test(n)) reperes.depart = o;
+    const m = n.match(/^pi[eè]ce[_ ](.+)$/i); if (m) reperes['piece:' + m[1].replace(/_/g, ' ')] = o; });
+  // position d'un repère : son origine (objet vide) ou le centre de sa géométrie (selon le logiciel d'export)
+  const centreDe = o => { const b = new THREE.Box3().setFromObject(o); return b.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : b.getCenter(new THREE.Vector3()); };
+  const allerA = o => { const p = centreDe(o); const y = sol(p.x, p.y + 1.0, p.z);
+    pos.set(p.x, (y ?? p.y) + OEIL, p.z); };
+  if (reperes.depart) allerA(reperes.depart);
+  else { const c = boite.getCenter(new THREE.Vector3()); const y = sol(c.x, boite.min.y + 2.2, c.z);
+    pos.set(c.x, (y ?? boite.min.y) + OEIL, c.z); }
+  let lacet = 0, tangage = 0;   // regard horizontal / vertical
+
+  // Pièces nommées dans la maquette
+  Object.keys(reperes).filter(k => k.startsWith('piece:')).forEach(k => {
+    const b = document.createElement('button'); b.textContent = k.slice(6);
+    b.style.cssText = 'min-height:40px;padding:0 14px;border-radius:20px;border:none;background:rgba(11,15,26,.75);color:#fff;font-weight:600;cursor:pointer';
+    b.onclick = e => { e.stopPropagation(); allerA(reperes[k]); };
+    r('pieces').appendChild(b);
+  });
+
+  // Commandes
+  const touches = new Set();
+  const avant = e => { if (!conteneur.isConnected) return; const k = e.key.toLowerCase(); if (['z','q','s','d','w','a','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)) { touches.add(k); e.preventDefault(); } };
+  const apres = e => touches.delete(e.key.toLowerCase());
+  addEventListener('keydown', avant); addEventListener('keyup', apres);
+  const aide = r('aide');
+  if (!tactile) {
+    aide.style.display = 'block';
+    aide.innerHTML = '<b>Cliquez pour entrer dans la maison</b><br/>Souris : regarder · Z Q S D ou flèches : marcher<br/>Maj : marcher plus vite · Échap : reprendre la souris';
+    rendu.domElement.addEventListener('click', () => rendu.domElement.requestPointerLock?.());
+    document.addEventListener('pointerlockchange', () => { aide.style.display = document.pointerLockElement === rendu.domElement ? 'none' : 'block'; });
+    document.addEventListener('mousemove', e => { if (document.pointerLockElement !== rendu.domElement) return;
+      lacet -= e.movementX * 0.0022; tangage = Math.max(-1.2, Math.min(1.2, tangage - e.movementY * 0.0022)); });
+  } else {
+    aide.style.display = 'block'; aide.innerHTML = '<b>Joystick</b> à gauche pour marcher<br/><b>Glissez</b> à droite pour regarder';
+    setTimeout(() => { aide.style.display = 'none'; }, 3500);
+    r('joy').style.display = 'block';
+  }
+  // Joystick et regard au doigt
+  const joy = { id: null, x: 0, y: 0 }, regard = { id: null, x: 0, y: 0 };
+  const manche = r('manche'), zoneJoy = r('joy');
+  conteneur.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    const b = conteneur.getBoundingClientRect();
+    if (e.clientX - b.left < b.width / 2 && joy.id === null) { joy.id = e.pointerId; joy.cx = e.clientX; joy.cy = e.clientY; }
+    else if (regard.id === null) { regard.id = e.pointerId; regard.x = e.clientX; regard.y = e.clientY; }
+  });
+  conteneur.addEventListener('pointermove', e => {
+    if (e.pointerId === joy.id) { const dx = e.clientX - joy.cx, dy = e.clientY - joy.cy, l = Math.min(50, Math.hypot(dx, dy)) / (Math.hypot(dx, dy) || 1);
+      joy.x = dx * l / 50; joy.y = dy * l / 50; manche.style.transform = `translate(${dx * l}px,${dy * l}px)`; }
+    else if (e.pointerId === regard.id) { lacet -= (e.clientX - regard.x) * 0.005; tangage = Math.max(-1.2, Math.min(1.2, tangage - (e.clientY - regard.y) * 0.005));
+      regard.x = e.clientX; regard.y = e.clientY; }
+  });
+  const lacher = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; manche.style.transform = ''; } if (e.pointerId === regard.id) regard.id = null; };
+  conteneur.addEventListener('pointerup', lacher); conteneur.addEventListener('pointercancel', lacher);
+
+  // Mini-plan : vue de dessus rendue une fois, position et direction par-dessus
+  const plan = r('plan'), cp = plan.getContext('2d');
+  const dessus = new THREE.OrthographicCamera(boite.min.x, boite.max.x, boite.max.z, boite.min.z, 0.1, taille.y + 20);
+  dessus.position.set(0, boite.max.y + 10, 0); dessus.up.set(0, 0, -1); dessus.lookAt(0, 0, 0);
+  const cote = Math.max(taille.x, taille.z) / 2 + 0.5, c0 = boite.getCenter(new THREE.Vector3());
+  Object.assign(dessus, { left: -cote, right: cote, top: cote, bottom: -cote }); dessus.position.set(c0.x, boite.max.y + 10, c0.z); dessus.lookAt(c0.x, 0, c0.z); dessus.updateProjectionMatrix();
+  const cible = new THREE.WebGLRenderTarget(256, 256); cible.texture.colorSpace = THREE.SRGBColorSpace;   // couleurs réelles (sinon plan très sombre)
+  rendu.localClippingEnabled = true;
+  rendu.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), pos.y - OEIL + 2.0)];   // coupe à 2 m : plan, sans le toit
+  rendu.setRenderTarget(cible); rendu.render(scene, dessus); rendu.setRenderTarget(null);
+  rendu.clippingPlanes = [];
+  const px = new Uint8Array(256 * 256 * 4); rendu.readRenderTargetPixels(cible, 0, 0, 256, 256, px);
+  const fond = document.createElement('canvas'); fond.width = fond.height = 256; const img = fond.getContext('2d').createImageData(256, 256);
+  for (let y = 0; y < 256; y++) img.data.set(px.subarray((255 - y) * 1024, (256 - y) * 1024), y * 1024);
+  fond.getContext('2d').putImageData(img, 0, 0);
+  const dessinerPlan = () => {
+    cp.clearRect(0, 0, 160, 160); cp.globalAlpha = .9; cp.drawImage(fond, 0, 0, 160, 160); cp.globalAlpha = 1;
+    const u = (pos.x - (c0.x - cote)) / (2 * cote) * 160, v = (pos.z - (c0.z - cote)) / (2 * cote) * 160;
+    cp.fillStyle = '#f5a623'; cp.beginPath(); cp.arc(u, v, 5, 0, 7); cp.fill();
+    cp.strokeStyle = '#f5a623'; cp.lineWidth = 2; cp.beginPath(); cp.moveTo(u, v); cp.lineTo(u - Math.sin(lacet) * 14, v - Math.cos(lacet) * 14); cp.stroke();
+  };
+
+  // Boucle : déplacement avec collisions, suivi du sol (marches jusqu'à 45 cm), rendu
+  const horloge = new THREE.Clock(); let actif = true;
+  const etape = () => {
+    if (!actif) return;
+    const dt = Math.min(horloge.getDelta(), 0.05);
+    let ax = 0, az = 0;
+    if (touches.has('z') || touches.has('w') || touches.has('arrowup')) az -= 1;
+    if (touches.has('s') || touches.has('arrowdown')) az += 1;
+    if (touches.has('q') || touches.has('a') || touches.has('arrowleft')) ax -= 1;
+    if (touches.has('d') || touches.has('arrowright')) ax += 1;
+    ax += joy.x; az += joy.y;
+    const n = Math.hypot(ax, az);
+    if (n > 0.05) {
+      const v = (touches.has('shift') ? COURSE : VITESSE) * dt * Math.min(1, n);
+      const dir = new THREE.Vector3(ax / n, 0, az / n).applyAxisAngle(new THREE.Vector3(0, 1, 0), lacet);
+      const pied = pos.y - OEIL;
+      for (const essai of [dir, new THREE.Vector3(dir.x, 0, 0), new THREE.Vector3(0, 0, dir.z)]) {   // glisser le long des murs
+        if (essai.lengthSq() < 1e-4) continue;
+        const d = essai.clone().normalize();
+        const ok = [pied + MARCHE_MAX + 0.05, pied + 1.0, pied + 1.5].every(h => libre(new THREE.Vector3(pos.x, h, pos.z), d, RAYON + v));
+        if (!ok) continue;
+        const nx = pos.x + d.x * v * essai.length(), nz = pos.z + d.z * v * essai.length();
+        const y = sol(nx, pied + MARCHE_MAX + 0.1, nz);
+        if (y !== null && y - pied <= MARCHE_MAX && pied - y < 3) { pos.set(nx, y + OEIL, nz); break; }
+      }
+    }
+    const ici = sol(pos.x, pos.y - OEIL + MARCHE_MAX + 0.1, pos.z);
+    if (ici !== null) pos.y += ((ici + OEIL) - pos.y) * Math.min(1, dt * 12);   // monter / descendre en douceur
+    camera.position.copy(pos);
+    camera.rotation.set(tangage, lacet, 0, 'YXZ');
+    rendu.render(scene, camera);
+    dessinerPlan();
+    requestAnimationFrame(etape);
+  };
+  const redim = () => { rendu.setSize(largeur(), hauteur()); camera.aspect = largeur() / hauteur(); camera.updateProjectionMatrix(); };
+  const obs = new ResizeObserver(redim); obs.observe(conteneur);
+  etape();
+  const etat = { position: () => pos.clone(), regarder: (l) => { lacet = l; },
+    arreter: () => { actif = false; obs.disconnect(); removeEventListener('keydown', avant); removeEventListener('keyup', apres);
+      if (document.pointerLockElement) document.exitPointerLock(); rendu.dispose(); } };
+  window._visiteAPied = etat;   // aussi utilisé par les tests automatiques
+  return etat;
+}
+window.visiteAPied = visiteAPied;
 </script>
 </body>
 </html>
