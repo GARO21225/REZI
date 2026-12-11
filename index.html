@@ -1518,6 +1518,8 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   height:100%;background:var(--accent);
   border-radius:3px;transition:width .6s ease;
 }
+.msg-suppr { background:none; border:0; cursor:pointer; font-size:10px; opacity:.55; padding:0 0 0 4px; }
+.msg-suppr:hover, .msg-suppr:focus-visible { opacity:1; }
 .avis-card {
   padding:13px;border:1.5px solid var(--border);
   border-radius:12px;margin-bottom:10px;
@@ -3447,7 +3449,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 <div class="modal-overlay" id="modal-notifications">
   <div class="modal" style="max-width:380px">
     <button class="modal-close" onclick="closeModal('modal-notifications')">×</button>
-    <h2 style="font-size:18px;margin-bottom:14px">🔔 Notifications</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-right:30px"><h2 style="font-size:18px">🔔 Notifications</h2><button class="btn btn-outline btn-sm" style="font-size:11px" onclick="clearNotifs()">Tout supprimer</button></div>
     <div id="notif-list"></div>
   </div>
 </div>
@@ -6187,15 +6189,16 @@ async function renderAvisSection(residenceId) {
       : avis.map(a => `
         <div class="avis-card">
           <div class="avis-card-header">
-            <div class="avis-avatar">${a.initiales || a.auteur?.substring(0,2)?.toUpperCase() || '??'}</div>
+            <div class="avis-avatar">${esc(a.initiales || a.auteur?.substring(0,2)?.toUpperCase() || '??')}</div>
             <div>
-              <div class="avis-auteur">${a.auteur}</div>
+              <div class="avis-auteur">${esc(a.auteur)}</div>
               <div class="avis-date">${(a.date && !isNaN(Date.parse(a.date))) ? new Date(a.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}) : (a.date||'')} ${a.sejour ? '· Séjour : '+a.sejour : ''}</div>
             </div>
             ${a.verifie ? `<div class="avis-verifie"><i class="fas fa-check-circle"></i> Séjour vérifié</div>` : ''}
           </div>
           <div>${starsDisplay(a.note)}</div>
-          <div class="avis-texte" style="margin-top:7px">${a.texte}</div>
+          <div class="avis-texte" style="margin-top:7px">${esc(a.texte)}</div>
+          ${state.user && (a.user_id === state.user.id || state.user.role === 'admin') ? `<button class="btn btn-outline btn-sm" style="font-size:10px;margin-top:6px" onclick="supprimerAvis(${Number(a.id)},${Number(residenceId)})">🗑️ ${a.user_id === state.user.id ? 'Supprimer mon avis' : 'Retirer cet avis'}</button>` : ''}
           ${a.sous_notes ? `
             <div class="avis-sous-notes">
               ${a.sous_notes.proprete ? `<span class="avis-sous-note">🧹 ${a.sous_notes.proprete}/5</span>` : ''}
@@ -6205,11 +6208,17 @@ async function renderAvisSection(residenceId) {
             </div>` : ''}
           ${a.reponse ? `
             <div class="avis-reponse">
-              <strong>🏠 Réponse de ${a.reponse.auteur}</strong>
-              ${a.reponse.texte}
+              <strong>🏠 Réponse de ${esc(a.reponse.auteur)}</strong>
+              ${esc(a.reponse.texte)}
             </div>` : ''}
         </div>`).join('')}
   `;
+}
+
+async function supprimerAvis(id, residenceId){
+  if(!confirm('Supprimer cet avis ? La note de la résidence sera recalculée.')) return;
+  try { await apiCompte(`/reservations/avis/${id}`, {method:'DELETE'}); showToast('success','Avis supprimé'); renderAvisSection(residenceId); }
+  catch(e){ showToast('error', e.message); }
 }
 
 // ── Modal laisser un avis ──
@@ -6585,15 +6594,11 @@ let notifsList = MODE_DEMO ? [
   {id:3, icon:'💰', msg:'Offre spéciale : -20% sur les villas ce week-end !', time:'Il y a 1h', unread:false},
 ] : [];
 
-function ouvrirModalNotifs() {
+async function ouvrirModalNotifs() {
   const modal = document.getElementById('modal-notifs');
   if(modal) modal.classList.add('show');
+  await chargerNotifications();
   renderNotifs();
-  // Marquer toutes comme lues
-  setTimeout(() => {
-    notifsList.forEach(n => n.unread = false);
-    updateNotifsbadge();
-  }, 1000);
 }
 
 function fermerModalNotifs() {
@@ -6608,7 +6613,7 @@ function fermerModalNotifs() {
 function renderNotifs() {
   const body = document.getElementById('notif-body');
   if(!body) return;
-  if(!notifsList.length) {
+  if(!NOTIFS_DEMO.length) {
     body.innerHTML = `<div class="notif-empty">
       <i class="fas fa-bell-slash"></i>
       <div style="font-size:16px;font-weight:700;margin-bottom:8px">Aucune notification</div>
@@ -6616,22 +6621,37 @@ function renderNotifs() {
     </div>`;
     return;
   }
-  body.innerHTML = notifsList.map(n => `
-    <div class="notif-card ${n.unread?'unread':''}">
-      <div class="notif-icon">${n.icon}</div>
-      <div class="notif-content">
-        <div class="notif-msg">${n.msg}</div>
-        <div class="notif-time">${n.time}</div>
+  body.innerHTML = NOTIFS_DEMO.map(n => `
+    <div class="notif-card ${n.lue?'':'unread'}" style="cursor:pointer" onclick="fermerModalNotifs();naviguerVersNotif(${Number(n.id)})">
+      <div class="notif-icon">${esc(n.icon)}</div>
+      <div class="notif-content" style="flex:1;min-width:0">
+        <div class="notif-msg"><b>${esc(n.titre)}</b>${n.texte?' — '+esc(n.texte):''}</div>
+        <div class="notif-time">${esc(n.time)}</div>
       </div>
+      ${n.serveur?`<button class="btn btn-outline btn-sm" style="font-size:11px;padding:3px 8px;align-self:center" aria-label="Supprimer la notification" onclick="event.stopPropagation();supprimerNotif(${Number(n.id)})">🗑️</button>`:''}
     </div>
   `).join('');
 }
 
-function clearNotifs() {
-  notifsList = [];
-  renderNotifs();
-  updateNotifsbage();
-  showToast('success','Notifications effacées');
+async function supprimerNotif(id){
+  try {
+    await apiCompte(`/notifications/${id}`, {method:'DELETE'});
+    const k = NOTIFS_DEMO.findIndex(x => x.id === id); if(k >= 0) NOTIFS_DEMO.splice(k, 1);
+    _majPastilleNotif(); renderNotifs();
+    if(document.getElementById('modal-notifications')?.classList.contains('show')) ouvrirNotifications();
+  } catch(e){ showToast('error', e.message); }
+}
+
+async function clearNotifs() {
+  if(!NOTIFS_DEMO.length) return;
+  if(!confirm('Supprimer toutes vos notifications ?')) return;
+  try {
+    if(state.token) await apiCompte('/notifications/', {method:'DELETE'});
+    NOTIFS_DEMO.splice(0, NOTIFS_DEMO.length);
+    _majPastilleNotif(); renderNotifs();
+    if(document.getElementById('modal-notifications')?.classList.contains('show')) ouvrirNotifications();
+    showToast('success','Notifications supprimées');
+  } catch(e){ showToast('error', e.message); }
 }
 
 function addNotif(icon, msg) {
@@ -9758,7 +9778,7 @@ function renderDashTab(tab,u,myProps){
     case 'overview':
       setTimeout(()=>chargerOngletCompte('overview'),0);
       return`<div class="dash-title">Vue d'ensemble</div><div class="dash-grid" id="compte-kpis">${[1,2,3,4].map(()=>'<div class="dash-kpi" style="opacity:.5"><div class="k-val">…</div></div>').join('')}</div><div id="compte-a-faire"></div>`;
-    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${esc(r.photo_facade_url||'')}" onerror="this.style.visibility='hidden'"/><div class="res-row-info"><div class="res-row-title">${esc(r.titre)}</div><div class="res-row-meta">${esc(r.ville)} · ${esc(r.type_logement)}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><button onclick="event.stopPropagation();basculerDisponibilite(${r.id},this)" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px;margin-top:4px">${r.disponible?'Masquer':'Activer'}</button></div></div>`).join('')}`;
+    case 'residences':return`<div class="dash-title">Mes résidences</div><button onclick="closeModal('modal-profile');openModal('modal-add-res');setTimeout(initEquipCheckboxes,100)" class="btn btn-primary btn-sm" style="margin-bottom:14px">+ Ajouter</button>${myProps.length===0?'<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence.</p></div>':myProps.map(r=>`<div class="res-row" onclick="closeModal('modal-profile');openDetail(${r.id})"><img src="${esc(r.photo_facade_url||'')}" onerror="this.style.visibility='hidden'"/><div class="res-row-info"><div class="res-row-title">${esc(r.titre)}</div><div class="res-row-meta">${esc(r.ville)} · ${esc(r.type_logement)}</div></div><div style="text-align:right"><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px;flex-wrap:wrap"><button onclick="event.stopPropagation();basculerDisponibilite(${r.id},this)" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px">${r.disponible?'Masquer':'Activer'}</button><button onclick="event.stopPropagation();modifierAnnonce(${Number(r.id)})" class="btn btn-outline btn-sm" style="font-size:10px;padding:3px 8px">✏️ Modifier</button><button onclick="event.stopPropagation();supprimerAnnonce(${Number(r.id)})" class="btn btn-danger btn-sm" style="font-size:10px;padding:3px 8px">🗑️ Supprimer</button></div></div></div>`).join('')}`;
     case 'reservations':return`<div class="dash-title">Réservations reçues</div>${reservationsDemo.length?'':_vide('fa-calendar','Aucune réservation reçue','Les demandes de séjour sur vos résidences apparaîtront ici.')}${reservationsDemo.map(r=>`<div class="resa-row" style="flex-direction:column;align-items:flex-start;gap:7px"><div style="display:flex;justify-content:space-between;width:100%"><div><div style="font-weight:700;font-size:12px">${esc(r.residence)}</div><div style="font-size:11px;color:var(--text-muted)">👤 ${esc(r.usager)} · 📅 ${r.debut}→${r.fin} (${r.nb_nuits}n)</div></div><div style="text-align:right"><div style="font-weight:700;color:var(--accent);font-size:12px">${formatPrice(r.total)}</div><div class="resa-status ${r.statut}">${r.statut.replace('_',' ')}</div></div></div>${r.statut==='en_attente'?`<div style="display:flex;gap:7px"><button class="btn btn-success btn-sm" onclick="changerStatutResa(${r.id},'confirmee')">✓ Confirmer</button><button class="btn btn-danger btn-sm" onclick="changerStatutResa(${r.id},'annulee')">✗ Refuser</button></div>`:''}</div>`).join('')}`;
     case 'revenus':{
       // Calculé sur les réservations réellement reçues (confirmées ou terminées) — aucun chiffre estimé
@@ -9835,7 +9855,13 @@ function renderDashTab(tab,u,myProps){
     <!-- Déconnexion -->
     <button onclick="logout()" class="btn" style="width:100%;padding:12px;background:rgba(239,68,68,.1);border:1.5px solid rgba(239,68,68,.3);color:var(--danger);font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:9px">
       <i class="fas fa-sign-out-alt"></i> Déconnexion
-    </button>`;
+    </button>
+    ${u.role !== 'admin' ? `<details style="margin-top:18px;font-size:12px"><summary style="cursor:pointer;color:var(--text-muted)">Supprimer mon compte</summary>
+      <div style="margin-top:8px;padding:12px;border:1.5px solid rgba(239,68,68,.3);border-radius:10px">
+        <p style="font-size:11px;color:var(--text-muted);margin-bottom:8px">Vos informations personnelles (nom, e-mail, téléphone, documents) sont effacées, vos annonces retirées du site et vos messages remplacés par « message supprimé ». Les réservations et paiements passés restent pour la comptabilité, sans votre nom. Action définitive.</p>
+        <form onsubmit="event.preventDefault();supprimerMonCompte(this)" style="display:flex;gap:6px;flex-wrap:wrap">
+          <input name="mdp" type="password" class="form-input" style="flex:1;min-width:160px" placeholder="Votre mot de passe" autocomplete="current-password" required/>
+          <button class="btn btn-danger btn-sm" type="submit">Supprimer définitivement</button></form></div></details>` : ''}`;
     default:return'';
   }
 }
@@ -11207,6 +11233,83 @@ function facturerAffaire(o){
   _sousOnglet = 'factures'; compteAgence();
 }
 
+// ══ Gérer son annonce comme sur les plateformes de réservation : modifier, photos, supprimer ══
+const _TYPES_LOGEMENT = {hotel:'🏨 Hôtel', appartement:'🏢 Appartement', maison:'🏡 Maison', villa:'🏖️ Villa', studio:'🛋️ Studio', chambre:'🛏️ Chambre', duplex:'🏠 Duplex'};
+async function supprimerAnnonce(id){
+  const r = state.residences.find(x=>x.id===id);
+  if(!confirm(`Supprimer l'annonce « ${r?.titre||''} » ?\n\nSi elle a déjà eu des réservations ou des avis, elle est retirée du site mais son historique (factures, séjours) est conservé.`)) return;
+  try {
+    const d = await apiCompte(`/residences/${id}`, {method:'DELETE'});
+    state.residences = state.residences.filter(x=>x.id!==id);
+    document.getElementById('modal-annonce')?.remove();
+    renderAll(); renderDashboard(); showToast('success', d.message || 'Annonce supprimée');
+  } catch(e){ showToast('error', e.message); }
+}
+function modifierAnnonce(id){
+  const r = state.residences.find(x=>x.id===id); if(!r) return;
+  document.getElementById('modal-annonce')?.remove();
+  const fond = document.createElement('div'); fond.id = 'modal-annonce';
+  fond.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px';
+  const photos = (r.photos_supplementaires||[]);
+  fond.innerHTML = `<form class="modal" style="max-width:560px;width:100%;max-height:92vh;overflow:auto;position:relative" onsubmit="event.preventDefault();enregistrerAnnonce(${Number(id)},this)">
+    <button type="button" class="modal-close" onclick="document.getElementById('modal-annonce').remove()" aria-label="Fermer">×</button>
+    <h2 style="font-size:18px;margin-bottom:12px">✏️ Modifier l'annonce</h2>
+    <div class="form-group"><label>Titre</label><input name="titre" class="form-input" value="${esc(r.titre||'')}" required maxlength="150"/></div>
+    <div class="form-group"><label>Description</label><textarea name="description" class="form-input" rows="4" maxlength="5000">${esc(r.description||'')}</textarea></div>
+    <div class="form-row"><div class="form-group"><label>Adresse</label><input name="adresse" class="form-input" value="${esc(r.adresse||'')}" required maxlength="300"/></div>
+      <div class="form-group"><label>Ville</label><input name="ville" class="form-input" value="${esc(r.ville||'')}" maxlength="100"/></div></div>
+    <div class="form-row"><div class="form-group"><label>Type</label><select name="type_logement" class="form-input">${Object.entries(_TYPES_LOGEMENT).map(([k,v])=>`<option value="${k}" ${r.type_logement===k?'selected':''}>${v}</option>`).join('')}</select></div>
+      <div class="form-group"><label>Prix / nuit (${esc(r.devise||'XOF')})</label><input name="prix_par_nuit" type="number" min="1" class="form-input" value="${Number(r.prix_par_nuit)||''}" required/></div></div>
+    <div class="form-row"><div class="form-group"><label>Voyageurs</label><input name="capacite" type="number" min="1" max="100" class="form-input" value="${Number(r.capacite)||1}"/></div>
+      <div class="form-group"><label>Chambres</label><input name="nb_chambres" type="number" min="0" max="100" class="form-input" value="${Number(r.nb_chambres)||0}"/></div>
+      <div class="form-group"><label>Salles de bain</label><input name="nb_salles_bain" type="number" min="0" max="100" class="form-input" value="${Number(r.nb_salles_bain)||0}"/></div>
+      <div class="form-group"><label>m²</label><input name="superficie" type="number" min="0" class="form-input" value="${r.superficie??''}"/></div></div>
+    <div class="form-group"><label>Photos</label>
+      <div id="annonce-photos" style="display:flex;gap:6px;flex-wrap:wrap">
+        ${r.photo_facade_url?`<div style="position:relative"><img src="${esc(r.photo_facade_url)}" alt="Façade" style="width:84px;height:64px;object-fit:cover;border-radius:8px"/><span style="position:absolute;left:3px;bottom:3px;font-size:9px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;padding:0 4px">Façade</span></div>`:''}
+        ${photos.map((u,i)=>`<div style="position:relative"><img src="${esc(u)}" alt="Photo ${i+1}" style="width:84px;height:64px;object-fit:cover;border-radius:8px"/><button type="button" aria-label="Supprimer cette photo" onclick="supprimerPhotoAnnonce(${Number(id)},${i})" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(220,38,38,.9);color:#fff;cursor:pointer;font-size:12px">×</button></div>`).join('')}
+        <label style="width:84px;height:64px;border:2px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;text-align:center">+ Photo<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="ajouterPhotoAnnonce(${Number(id)},this)"/></label>
+      </div></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="btn btn-danger btn-sm" onclick="supprimerAnnonce(${Number(id)})">🗑️ Supprimer l'annonce</button>
+      <button class="btn btn-primary" type="submit">Enregistrer</button></div></form>`;
+  fond.addEventListener('click', e=>{ if(e.target===fond) fond.remove(); });
+  document.body.appendChild(fond);
+}
+async function enregistrerAnnonce(id, f){
+  const fd = new FormData();
+  ['titre','description','adresse','ville','type_logement','prix_par_nuit','capacite','nb_chambres','nb_salles_bain','superficie'].forEach(k=>{
+    const v = f[k].value.trim(); if(v !== '') fd.append(k, v); });
+  const bouton = f.querySelector('button[type=submit]'); bouton.disabled = true;
+  try {
+    const maj = await apiCompte(`/residences/${id}`, {method:'PUT', body:fd});
+    const k = state.residences.findIndex(x=>x.id===id); if(k>=0) state.residences[k] = {...state.residences[k], ...maj};
+    document.getElementById('modal-annonce')?.remove(); renderAll(); renderDashboard(); showToast('success','Annonce mise à jour');
+  } catch(e){ showToast('error', e.message); bouton.disabled = false; }
+}
+async function supprimerPhotoAnnonce(id, i){
+  const r = state.residences.find(x=>x.id===id); const url = (r?.photos_supplementaires||[])[i]; if(!url) return;
+  if(!confirm('Supprimer cette photo ?')) return;
+  try { const d = await apiCompte(`/residences/${id}/photos?photo_url=${encodeURIComponent(url)}`, {method:'DELETE'});
+        r.photos_supplementaires = d.photos; modifierAnnonce(id); renderAll(); }
+  catch(e){ showToast('error', e.message); }
+}
+async function ajouterPhotoAnnonce(id, input){
+  const f = input.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append('photo', f);
+  try { const d = await apiCompte(`/residences/${id}/photos`, {method:'POST', body:fd});
+        const r = state.residences.find(x=>x.id===id); if(r) r.photos_supplementaires = d.photos; modifierAnnonce(id); renderAll(); showToast('success','Photo ajoutée'); }
+  catch(e){ showToast('error', e.message); }
+}
+async function supprimerMonCompte(f){
+  const mdp = f.mdp.value;
+  if(!mdp || !confirm('Dernière confirmation : supprimer définitivement votre compte REZI ?')) return;
+  try {
+    await apiCompte('/users/me/supprimer', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({mot_de_passe: mdp})});
+    closeModal('modal-profile'); showToast('success','Votre compte a été supprimé'); logout();
+  } catch(e){ showToast('error', e.message); }
+}
+
 async function basculerDisponibilite(id, bouton){
   const r = state.residences.find(x=>x.id===id); if(!r) return;
   bouton.disabled = true;
@@ -11310,6 +11413,9 @@ function handleWsMessage(data) {
   switch(data.type) {
     case 'message':
       onNewMessage(data); break;
+    case 'message_supprime':
+      if(convActive === data.conversation_id) marquerMessageSupprime(data.id);
+      loadConversations().catch(()=>{}); break;
     case 'typing':
       onTypingUpdate(data); break;
     case 'presence':
@@ -11740,7 +11846,8 @@ async function ouvrirConversation(convId) {
       </div>
       ${state.apiConnected?`${convInfo.type&&convInfo.type!=='directe'?`<button class="btn btn-outline btn-sm" style="font-size:12px" title="Participants" aria-label="Participants" onclick="participantsConversation(${convId})">👥</button>`:''}
       <label class="btn btn-outline btn-sm" style="font-size:12px;cursor:pointer" title="Joindre un fichier" aria-label="Joindre un fichier">📎<input type="file" style="display:none" onchange="envoyerFichierConv(${convId},this)"/></label>
-      <button class="btn btn-outline btn-sm" style="font-size:12px" title="Visioconférence" aria-label="Lancer une visioconférence" onclick="lancerVisio(${convId})">🎥</button>`:''}
+      <button class="btn btn-outline btn-sm" style="font-size:12px" title="Visioconférence" aria-label="Lancer une visioconférence" onclick="lancerVisio(${convId})">🎥</button>
+      <button class="btn btn-outline btn-sm" style="font-size:12px" title="Supprimer la conversation" aria-label="Supprimer la conversation" onclick="supprimerConversation(${convId})">🗑️</button>`:''}
     </div>
     <div class="msg-chat-body" id="chat-body">
       <div style="text-align:center;padding:16px;font-size:11px;color:var(--text-muted)">Chargement des messages...</div>
@@ -11792,7 +11899,28 @@ function bulleMessage(m, typeConv){
   const nom = typeConv && typeConv !== 'directe' && !moi ? `<div style="font-size:9px;font-weight:700;color:var(--accent);margin-bottom:2px">${esc(m.sender_nom||'')}</div>` : '';
   const fichier = m.type === 'fichier' && m.fichier ? `<a href="#" onclick="event.preventDefault();compteTelecharger('/messages/conversations/${Number(m.conversation_id)}/fichiers/${Number(m.id)}','${esc(m.fichier.nom)}')">📎 ${esc(m.fichier.nom)}</a><br/>` : '';
   const texte = m.type === 'fichier' ? (m.contenu && m.contenu !== m.fichier?.nom ? esc(m.contenu) : '') : esc(m.contenu);
-  return `<div class="msg-bubble ${moi ? 'sent' : 'recv'}">${nom}${fichier}${texte}<div class="msg-time">${formatTime(m.created_at)}</div></div>`;
+  const retirable = moi && state.apiConnected && Number.isInteger(m.id) && m.contenu !== '🚫 Message supprimé';
+  const supprime = m.contenu === '🚫 Message supprimé' ? ' style="font-style:italic;opacity:.7"' : '';
+  return `<div class="msg-bubble ${moi ? 'sent' : 'recv'}" data-msg="${Number(m.id)||''}"${supprime}>${nom}${fichier}${texte}<div class="msg-time">${formatTime(m.created_at)}${retirable?` <button class="msg-suppr" title="Supprimer pour tout le monde" aria-label="Supprimer ce message" onclick="supprimerMessage(${Number(m.id)})">🗑️</button>`:''}</div></div>`;
+}
+async function supprimerMessage(id){
+  if(!confirm('Supprimer ce message pour tout le monde ?')) return;
+  try { await apiCompte(`/messages/${id}`, {method:'DELETE'}); marquerMessageSupprime(id); }
+  catch(e){ showToast('error', e.message); }
+}
+function marquerMessageSupprime(id){
+  const b = document.querySelector(`#chat-body .msg-bubble[data-msg="${Number(id)}"]`); if(!b) return;
+  const heure = b.querySelector('.msg-time'); heure?.querySelector('.msg-suppr')?.remove();
+  b.style.fontStyle = 'italic'; b.style.opacity = '.7';
+  b.innerHTML = '🚫 Message supprimé' + (heure ? heure.outerHTML : '');
+}
+async function supprimerConversation(convId){
+  if(!confirm('Supprimer cette conversation ? Elle disparaît de votre messagerie (les autres participants la gardent).')) return;
+  try {
+    await apiCompte(`/messages/conversations/${convId}`, {method:'DELETE'});
+    convActive = null; const p = document.getElementById('chat-panel'); if(p) p.innerHTML = '';
+    await loadConversations(); renderMessagerieUI(); showToast('success','Conversation supprimée');
+  } catch(e){ showToast('error', e.message); }
 }
 async function rechercherMessages(q){
   const z = document.getElementById('msg-resultats'); if(!z) return;
@@ -11954,10 +12082,10 @@ async function ouvrirNotifications(){
   document.getElementById('notif-list').innerHTML = NOTIFS_DEMO.length ? '' : '<p style="text-align:center;color:var(--text-muted);font-size:13px;padding:20px">Aucune notification pour le moment.</p>';
   document.getElementById('notif-list').innerHTML += NOTIFS_DEMO.map(n => `
     <div class="notif-item${n.lue?'':' notif-unread'}" style="cursor:pointer"
-      onclick="naviguerVersNotif(${n.id})">
-      <div class="notif-icon ${n.type}">${n.icon}</div>
-      <div style="flex:1">
-        <div class="notif-text"><strong>${n.titre}</strong> — ${n.texte}</div>
+      onclick="naviguerVersNotif(${Number(n.id)})">
+      <div class="notif-icon ${esc(n.type)}">${esc(n.icon)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="notif-text" style="display:flex;justify-content:space-between;gap:6px"><span><strong>${esc(n.titre)}</strong>${n.texte?' — '+esc(n.texte):''}</span>${n.serveur?`<button class="btn btn-outline btn-sm" style="font-size:10px;padding:2px 7px;flex-shrink:0" aria-label="Supprimer la notification" onclick="event.stopPropagation();supprimerNotif(${Number(n.id)})">🗑️</button>`:''}</div>
         <div class="notif-time" style="display:flex;align-items:center;gap:8px;margin-top:4px">
           <span>${n.time}</span>
           ${!n.lue ? '<span style="color:var(--accent);font-size:10px;font-weight:700">● Non lu</span>' : ''}

@@ -27,6 +27,7 @@ class ParticipantConversation(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     role = Column(String(10), nullable=False, default="membre")        # membre | admin
     dernier_lu_id = Column(Integer, nullable=False, default=0, server_default="0")
+    efface_jusqu_a_id = Column(Integer, nullable=False, default=0, server_default="0")   # « supprimer pour moi »
     actif = Column(Boolean, nullable=False, default=True, server_default="true")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

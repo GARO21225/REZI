@@ -235,7 +235,7 @@ def _recalculer_note(db: Session, residence_id: int):
 def avis_to_dict(a: Avis) -> dict:
     u = a.user
     return {
-        "id": a.id,
+        "id": a.id, "user_id": a.user_id,
         "auteur": f"{u.prenom} {u.nom[:1]}." if u else "Anonyme",
         "initiales": (u.prenom[:1] + u.nom[:1]).upper() if u else "??",
         "date": a.created_at.isoformat() if a.created_at else None,
@@ -306,6 +306,23 @@ def get_avis(residence_id: int, db: Session = Depends(get_db)):
 def create_avis(residence_id: int, data: AvisCreate,
                 current_user=Depends(get_current_active_user), db: Session = Depends(get_db)):
     return publier_avis(residence_id, data, current_user, db)
+
+
+@router.delete("/avis/{avis_id}")
+def supprimer_avis(avis_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """L'auteur retire son avis (ou un administrateur) ; la note de la résidence est recalculée."""
+    a = db.query(Avis).filter(Avis.id == avis_id).first()
+    if not a:
+        raise HTTPException(404, "Avis introuvable")
+    if a.user_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(403, "Seul l'auteur peut retirer son avis")
+    residence_id = a.residence_id
+    db.delete(a)
+    db.flush()
+    _recalculer_note(db, residence_id)
+    db.commit()
+    journaliser(db, current_user, "avis.supprime", "residence", residence_id, {"avis_id": avis_id})
+    return {"message": "Avis supprimé"}
 
 
 @router.get("/proprietaire")

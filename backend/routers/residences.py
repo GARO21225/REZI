@@ -230,6 +230,13 @@ def update_residence(
     prix_par_nuit: Optional[float] = Form(None),
     disponible: Optional[bool] = Form(None),
     equipements: Optional[str] = Form(None),
+    adresse: Optional[str] = Form(None),
+    ville: Optional[str] = Form(None),
+    type_logement: Optional[str] = Form(None),
+    capacite: Optional[int] = Form(None),
+    nb_chambres: Optional[int] = Form(None),
+    nb_salles_bain: Optional[int] = Form(None),
+    superficie: Optional[float] = Form(None),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
@@ -253,7 +260,38 @@ def update_residence(
     if equipements:
         try: r.equipements = json.loads(equipements)
         except: pass
+    if adresse is not None:
+        if not adresse.strip() or len(adresse) > 300:
+            raise HTTPException(400, "Adresse invalide (300 caractères)")
+        r.adresse = adresse.strip()
+    if ville is not None and ville.strip():
+        r.ville = ville.strip()[:100]
+    if type_logement is not None and type_logement.strip():
+        r.type_logement = type_logement.strip()[:50]
+    if capacite is not None:
+        if not 1 <= capacite <= 100:
+            raise HTTPException(400, "Capacité invalide")
+        r.capacite = capacite
+    for champ, val in (("nb_chambres", nb_chambres), ("nb_salles_bain", nb_salles_bain)):
+        if val is not None:
+            if not 0 <= val <= 100:
+                raise HTTPException(400, "Nombre de pièces invalide")
+            setattr(r, champ, val)
+    if superficie is not None:
+        if not 0 <= superficie <= 100000:
+            raise HTTPException(400, "Superficie invalide")
+        r.superficie = superficie
+    # La fiche « bien » liée (même annonce) suit les modifications
+    from modules.biens.models import Bien
+    b = db.query(Bien).filter(Bien.residence_id == r.id).first()
+    if b:
+        b.titre, b.description, b.prix_nuit = r.titre, r.description, r.prix_par_nuit
+        b.adresse, b.ville, b.nb_chambres, b.nb_salles_eau, b.surface_batie_m2 = r.adresse, r.ville, r.nb_chambres, r.nb_salles_bain, r.superficie
+        b.equipements = r.equipements
+        if not r.archived_at and b.statut in ("disponible", "indisponible"):
+            b.statut = "disponible" if r.disponible else "indisponible"
     db.commit(); db.refresh(r)
+    journaliser(db, current_user, "residence.modifiee", "residence", r.id, {"titre": r.titre})
     return res_to_dict(r)
 
 @router.delete("/{residence_id}")

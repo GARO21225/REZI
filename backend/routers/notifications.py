@@ -95,3 +95,20 @@ async def broadcast_notification(data: NotifTest, current_user: User = Depends(g
         total["success"] += r.get("success", 0)
         total["failure"] += r.get("failure", 0)
     return {**total, "total_tokens": len(tokens)}
+
+
+# ── Supprimer (après la route /token, pour qu'elle ne soit pas prise pour un identifiant) ──
+@router.delete("/")
+def supprimer_toutes(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    n = db.query(Notification).filter(Notification.user_id == current_user.id).delete(synchronize_session=False)
+    db.commit()
+    return {"message": f"{n} notification(s) supprimée(s)"}
+
+
+@router.delete("/{notif_id}")
+def supprimer_notification(notif_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    n = db.query(Notification).filter(Notification.id == notif_id, Notification.user_id == current_user.id).delete(synchronize_session=False)
+    if not n:
+        raise HTTPException(404, "Notification introuvable")
+    db.commit()
+    return {"message": "Notification supprimée"}
