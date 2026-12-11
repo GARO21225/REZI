@@ -170,7 +170,9 @@ class InterventionIn(BaseModel):
 class InterventionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    batiment_id: int
+    batiment_id: Optional[int] = None
+    bien_id: Optional[int] = None
+    bail_id: Optional[int] = None
     lot_id: Optional[int] = None
     equipement_id: Optional[int] = None
     titre: str
@@ -233,8 +235,15 @@ def suivre(intervention_id: int, data: SuiviIn, request: Request, user: User = D
     i = db.query(Intervention).filter(Intervention.id == intervention_id).with_for_update().first()
     if not i:
         raise HTTPException(404, "Intervention introuvable")
-    bat = _batiment(db, i.batiment_id)
-    if not (_gestionnaire(db, user, bat) or (i.assigne_a == user.id)):
+    bat = _batiment(db, i.batiment_id) if i.batiment_id else None
+    if bat is not None:
+        autorise = _gestionnaire(db, user, bat)
+    else:   # demande d'un locataire sur un bien sans bâtiment : le gestionnaire du bail
+        from modules.location.models import Bail
+        from modules.location.routes import gestionnaire as gestionnaire_bail
+        bail = db.query(Bail).filter(Bail.id == i.bail_id).first() if i.bail_id else None
+        autorise = bool(bail and gestionnaire_bail(db, user, bail))
+    if not (autorise or (i.assigne_a == user.id)):
         raise HTTPException(403, "Réservé au gestionnaire du bâtiment et à la personne assignée")
     if data.statut not in STATUTS_INTERVENTION:
         raise HTTPException(400, f"statut : {', '.join(STATUTS_INTERVENTION)}")
@@ -254,7 +263,8 @@ def suivre(intervention_id: int, data: SuiviIn, request: Request, user: User = D
             db.query(Equipement).filter(Equipement.id == i.equipement_id).update({"etat": data.etat_equipement_apres})
     db.commit()
     db.refresh(i)
-    journaliser(db, user, f"intervention.{i.statut}", "batiment", bat.id, {"intervention_id": i.id}, request)
+    journaliser(db, user, f"intervention.{i.statut}", "batiment" if bat else "bail", bat.id if bat else i.bail_id,
+                {"intervention_id": i.id}, request)
     if i.demandeur_id and i.demandeur_id != user.id:
         notifier(db, i.demandeur_id, "intervention", f"Intervention {i.statut.replace('_', ' ')}", i.titre,
                  action="patrimoine", donnees={"intervention_id": i.id})

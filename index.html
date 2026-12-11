@@ -10027,7 +10027,7 @@ async function compteLocations(id){
 }
 async function compteBail(id){
   const z = _zone(); if(!z) return;
-  const b = await apiCompte(`/location/baux/${id}`);
+  const [b, pbs] = await Promise.all([apiCompte(`/location/baux/${id}`), apiCompte(`/location/baux/${id}/interventions`).catch(()=>[])]);
   z.innerHTML = `
     <button class="btn btn-outline btn-sm" onclick="${_retourBail==='agence'?'_retourBail=null;compteAgence()':'compteLocations()'}" style="margin-bottom:10px">← ${_retourBail==='agence'?'Loyers':'Mes locations'}</button>
     <div style="font-weight:800;font-size:15px">${esc(b.bien?.titre||b.reference||'')}</div>
@@ -10042,6 +10042,7 @@ async function compteBail(id){
         <div style="font-size:10px;color:var(--text-muted)">à payer avant le ${_dateFr(e.date_limite)} · payé ${formatPrice(e.montant_paye,b.devise)} / ${formatPrice(e.montant_du,b.devise)}</div></div>
         <div style="text-align:right;font-size:11px"><span class="resa-status ${e.statut==='payee'?'confirmee':e.statut==='en_retard'?'annulee':'en_attente'}">${esc(_STATUT_ECH[e.statut]||e.statut)}</span>
         ${e.quittance_numero?`<br/><a href="#" style="font-size:10px" onclick="event.preventDefault();compteQuittance(${Number(e.id)})">🧾 Quittance</a>`:''}</div></div>`).join('')||'<p style="font-size:12px;color:var(--text-muted)">Aucune échéance.</p>'}</div>
+    ${problemesBail(b, pbs)}
     ${outilsBail(b)}`;
 }
 async function compteQuittance(echeanceId){
@@ -10581,6 +10582,47 @@ async function agenceBailCreer(f, cle){
     showToast('success','Bail créé — échéancier généré'); _retourBail='agence';
     document.getElementById('agence-zone').innerHTML = '<div id="compte-onglet"></div>'; compteBail(b.id);
   } catch(e){ showToast('error', e.message); f.querySelector('button[type=submit]').disabled = false; }
+}
+
+// Problèmes signalés dans le logement (fuite, panne…) : le locataire signale, le gestionnaire suit
+const _STATUT_PB = {ouverte:'Signalé', planifiee:'Intervention prévue', en_cours:'En cours', terminee:'Réglé', annulee:'Annulé'};
+function problemesBail(b, pbs){
+  const cle = _cleEnvoi();
+  return `<div class="dash-section"><h3>Problèmes dans le logement</h3>
+    ${pbs.length ? pbs.map(p=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:4px">
+      <div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">${esc(p.titre)}</b>
+        <span class="resa-status ${p.statut==='terminee'?'confirmee':p.statut==='annulee'?'annulee':'en_attente'}">${esc(_STATUT_PB[p.statut]||p.statut)}</span></div>
+      <div style="font-size:10px;color:var(--text-muted)">${_dateFr(p.created_at)} · priorité ${esc(p.priorite)}${p.prestataire?' · '+esc(p.prestataire):''}${p.date_prevue?' · prévu le '+_dateFr(p.date_prevue):''}</div>
+      ${p.description?`<div style="font-size:11px">${esc(p.description)}</div>`:''}
+      ${p.rapport?`<div style="font-size:11px;font-style:italic">Compte rendu : ${esc(p.rapport)}</div>`:''}
+      ${b.je_gere && !['terminee','annulee'].includes(p.statut)?`<div style="display:flex;gap:5px;flex-wrap:wrap">
+        ${p.statut==='ouverte'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="bailSuivi(${b.id},${p.id},'planifiee')">Planifier</button>`:''}
+        ${p.statut!=='en_cours'?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="bailSuivi(${b.id},${p.id},'en_cours')">En cours</button>`:''}
+        <button class="btn btn-success btn-sm" style="font-size:10px" onclick="bailSuivi(${b.id},${p.id},'terminee')">Réglé</button>
+        <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="bailSuivi(${b.id},${p.id},'annulee')">Annuler</button></div>`:''}
+    </div>`).join('') : '<p style="font-size:12px;color:var(--text-muted)">Aucun problème signalé.</p>'}
+    ${b.statut==='actif'?`<details style="margin-top:8px"${b.je_gere?'':' open'}><summary style="cursor:pointer;font-size:12px;font-weight:700">🔧 Signaler un problème</summary>
+      <form onsubmit="event.preventDefault();bailSignaler(${b.id},this,'${cle}')" style="display:grid;gap:6px;margin-top:6px;max-width:460px">
+        <input name="titre" class="form-input" placeholder="Ex. Fuite sous l'évier, climatiseur en panne…" required minlength="3" maxlength="200"/>
+        <textarea name="description" class="form-input" rows="2" placeholder="Détails (depuis quand, où…)" maxlength="5000"></textarea>
+        <select name="priorite" class="form-input"><option value="normale">Normal</option><option value="haute">Important</option><option value="urgente">Urgent (sécurité, eau, électricité)</option><option value="basse">Pas pressé</option></select>
+        <button class="btn btn-primary btn-sm" type="submit">Envoyer au ${b.je_gere?'service technique':'gestionnaire'}</button></form></details>`:''}
+  </div>`;
+}
+async function bailSignaler(id, f, cle){
+  f.querySelector('button').disabled = true;
+  try { await _envoyerJson(`/location/baux/${id}/interventions`, {titre:f.titre.value.trim(), description:f.description.value.trim()||null, priorite:f.priorite.value}, 'POST', cle);
+        showToast('success','Problème signalé — le gestionnaire est prévenu'); compteBail(id); }
+  catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
+}
+async function bailSuivi(bailId, id, statut){
+  const corps = {statut};
+  if(statut==='planifiee'){ const p = prompt('Prestataire (facultatif) :'); if(p===null) return; corps.prestataire = p.trim()||null;
+    const d = prompt('Date prévue (AAAA-MM-JJ) :', new Date(Date.now()+86400000).toISOString().slice(0,10)); if(d) corps.date_prevue = new Date(d+'T08:00').toISOString(); }
+  if(statut==='terminee'){ const r = prompt("Compte rendu (obligatoire) :"); if(r===null) return; if(!r.trim()) return showToast('error','Le compte rendu est obligatoire');
+    corps.rapport = r.trim(); const c = prompt('Coût (FCFA, facultatif) :'); if(c) corps.cout = Number(c.replace(/\s/g,'')); }
+  try { await _envoyerJson(`/patrimoine/interventions/${id}/suivi`, corps); showToast('success','Mis à jour — le locataire est prévenu'); compteBail(bailId); }
+  catch(e){ showToast('error', e.message); }
 }
 
 // Outils du gestionnaire sous le bail : encaissement, résiliation
