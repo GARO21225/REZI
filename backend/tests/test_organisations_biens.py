@@ -119,6 +119,14 @@ def test_structure_parcelle_batiment_lots(client, agence):
     rdc = client.post(f"/api/biens/structure/batiments/{bat['id']}/niveaux", headers=agent, json={"numero": 0, "nom": "RDC"}).json()
     n0 = rdc["niveaux"][0]["id"]
     assert client.post(f"/api/biens/structure/batiments/{bat['id']}/niveaux", headers=agent, json={"numero": 0}).status_code == 400
+    # plan du niveau (image ou PDF) : gestionnaire seulement, fichier contrôlé
+    avec_plan = client.post(f"/api/biens/structure/batiments/{bat['id']}/niveaux/{n0}/plan", headers=agent,
+                            files={"fichier": ("rdc.png", PNG, "image/png")})
+    assert avec_plan.status_code == 200 and avec_plan.json()["niveaux"][0]["plan_url"].endswith(".png")
+    assert client.post(f"/api/biens/structure/batiments/{bat['id']}/niveaux/{n0}/plan", headers=agent,
+                       files={"fichier": ("x.exe", b"MZ", "application/octet-stream")}).status_code == 400
+    assert client.post(f"/api/biens/structure/batiments/{bat['id']}/niveaux/999999/plan", headers=agent,
+                       files={"fichier": ("rdc.png", PNG, "image/png")}).status_code == 404
     lots = client.post(f"/api/biens/structure/batiments/{bat['id']}/lots", headers=agent,
                        json={"reference": "A-01", "niveau_id": n0, "type": "appartement", "surface_m2": "85"}).json()["lots"]
     assert client.post(f"/api/biens/structure/batiments/{bat['id']}/lots", headers=agent, json={"reference": "A-01"}).status_code == 400

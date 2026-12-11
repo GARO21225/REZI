@@ -676,6 +676,21 @@ def ajouter_niveau(batiment_id: int, data: NiveauIn, user: User = Depends(get_cu
     return batiment_dict(db, bat)
 
 
+@router.post("/structure/batiments/{batiment_id}/niveaux/{niveau_id}/plan")
+def plan_niveau(batiment_id: int, niveau_id: int, request: Request, fichier: UploadFile = File(...),
+                user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Plan d'un niveau (image ou PDF fourni par l'architecte / le géomètre) ; remplace le précédent."""
+    bat = _batiment_modifiable(db, user, batiment_id)
+    n = db.query(Niveau).filter(Niveau.id == niveau_id, Niveau.batiment_id == bat.id).first()
+    if not n:
+        raise HTTPException(404, "Niveau introuvable")
+    n.plan_url = stockage.enregistrer_public(fichier, stockage.IMAGES + ("pdf",))
+    db.commit()
+    journaliser(db, user, "batiment.plan_niveau", "batiment", bat.id, {"niveau": n.numero}, request)
+    db.refresh(bat)
+    return batiment_dict(db, bat)
+
+
 @router.post("/structure/batiments/{batiment_id}/lots")
 def ajouter_lot(batiment_id: int, data: LotIn, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
     bat = _batiment_modifiable(db, user, batiment_id)
