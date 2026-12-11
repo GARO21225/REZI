@@ -138,7 +138,7 @@ def test_etat_production_006_residences_updated_at(base_jetable):
     alembic_upgrade(url)
     assert ecarts(url) == []
     with eng.connect() as c:
-        assert c.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == "024_effacer_conversation"
+        assert c.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == "025_sejours"
         assert c.execute(sa.text("SELECT count(*) FROM residences WHERE updated_at IS NOT NULL")).scalar() == 1
         assert c.execute(sa.text("SELECT count(*) FROM users")).scalar() == 2
     eng.dispose()

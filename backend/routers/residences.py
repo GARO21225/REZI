@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, Request
 from geoalchemy2 import Geography
-from sqlalchemy import cast, func
+from sqlalchemy import String, cast, func
 from sqlalchemy.orm import Session
 from typing import Optional, List
 import json
@@ -14,6 +14,11 @@ from services.limitation import limiter, noter
 from services.devises import verifier_devise
 from services.audit import journaliser
 from decimal import Decimal
+from pydantic import BaseModel, Field
+from datetime import date
+from fastapi.responses import Response
+from services import sejours
+from services.sejours import POLITIQUES
 
 router = APIRouter()
 
@@ -45,6 +50,13 @@ def res_to_dict(r, user_lat=None, user_lng=None):
         "nb_avis": r.nb_avis or 0,
         "distance_km": dist,
         "archive": r.archived_at is not None,
+        "frais_menage": float(r.frais_menage or 0), "sejour_min_nuits": r.sejour_min_nuits or 1,
+        "reduction_semaine_pct": r.reduction_semaine_pct or 0, "reduction_mois_pct": r.reduction_mois_pct or 0,
+        "reservation_instantanee": bool(r.reservation_instantanee),
+        "politique_annulation": r.politique_annulation or "moderee",
+        "conditions_annulation": POLITIQUES.get(r.politique_annulation or "moderee", ""),
+        "heure_arrivee": r.heure_arrivee or "14:00", "heure_depart": r.heure_depart or "11:00",
+        "regles": r.regles,
         "created_at": str(r.created_at) if r.created_at else None,
         # Noms lus par l'application Flutter (mêmes valeurs)
         "type": r.type_logement, "prix": r.prix_par_nuit, "photos": photos, "note": r.note_moyenne or 0.0,
@@ -62,6 +74,11 @@ def list_residences(
     lng: Optional[float] = None,
     rayon_km: Optional[float] = None,
     search: Optional[str] = None,
+    date_debut: Optional[date] = None,
+    date_fin: Optional[date] = None,
+    voyageurs: Optional[int] = Query(None, ge=1, le=100),
+    equipements: Optional[str] = None,
+    tri: Optional[str] = Query(None, pattern="^(prix_asc|prix_desc|note|recent)$"),
     limit: int = Query(100, le=500),
     offset: int = 0,
     db: Session = Depends(get_db)
@@ -81,6 +98,23 @@ def list_residences(
             Residence.ville.ilike(s) |
             Residence.description.ilike(s)
         )
+    if date_debut and date_fin:
+        # Comme sur les plateformes de réservation : seuls les logements libres sur toute la période
+        if date_fin <= date_debut:
+            raise HTTPException(400, "La date de départ doit suivre la date d'arrivée")
+        occupes = sejours.ids_occupes(db, date_debut, date_fin)
+        if occupes:
+            q = q.filter(Residence.id.notin_(occupes))
+        q = q.filter(Residence.disponible.is_(True), Residence.sejour_min_nuits <= (date_fin - date_debut).days)
+    if voyageurs:
+        q = q.filter((Residence.capacite.is_(None)) | (Residence.capacite >= voyageurs))
+    if equipements:
+        for e in [x.strip() for x in equipements.split(",") if x.strip()][:10]:
+            q = q.filter(cast(Residence.equipements, String).ilike(f'%"{e}"%'))
+    if tri and not (lat is not None and lng is not None and rayon_km):
+        ordre = {"prix_asc": Residence.prix_par_nuit.asc(), "prix_desc": Residence.prix_par_nuit.desc(),
+                 "note": Residence.note_moyenne.desc(), "recent": Residence.id.desc()}[tri]
+        return [res_to_dict(r, lat, lng) for r in q.order_by(ordre, Residence.id.desc()).offset(offset).limit(limit).all()]
     if lat is not None and lng is not None and rayon_km:
         # Recherche par rayon avec PostGIS (index spatial GiST, distances géodésiques en mètres)
         point = _point(lat, lng)
@@ -237,6 +271,15 @@ def update_residence(
     nb_chambres: Optional[int] = Form(None),
     nb_salles_bain: Optional[int] = Form(None),
     superficie: Optional[float] = Form(None),
+    frais_menage: Optional[float] = Form(None),
+    sejour_min_nuits: Optional[int] = Form(None),
+    reduction_semaine_pct: Optional[int] = Form(None),
+    reduction_mois_pct: Optional[int] = Form(None),
+    reservation_instantanee: Optional[bool] = Form(None),
+    politique_annulation: Optional[str] = Form(None),
+    heure_arrivee: Optional[str] = Form(None),
+    heure_depart: Optional[str] = Form(None),
+    regles: Optional[str] = Form(None),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
@@ -281,6 +324,35 @@ def update_residence(
         if not 0 <= superficie <= 100000:
             raise HTTPException(400, "Superficie invalide")
         r.superficie = superficie
+    if frais_menage is not None:
+        if not 0 <= frais_menage <= 10_000_000:
+            raise HTTPException(400, "Frais de ménage invalides")
+        r.frais_menage = Decimal(str(frais_menage))
+    if sejour_min_nuits is not None:
+        if not 1 <= sejour_min_nuits <= 365:
+            raise HTTPException(400, "Séjour minimum : entre 1 et 365 nuits")
+        r.sejour_min_nuits = sejour_min_nuits
+    for champ, val in (("reduction_semaine_pct", reduction_semaine_pct), ("reduction_mois_pct", reduction_mois_pct)):
+        if val is not None:
+            if not 0 <= val <= 90:
+                raise HTTPException(400, "Réduction : entre 0 et 90 %")
+            setattr(r, champ, val)
+    if reservation_instantanee is not None:
+        r.reservation_instantanee = reservation_instantanee
+    if politique_annulation is not None:
+        if politique_annulation not in POLITIQUES:
+            raise HTTPException(400, "Conditions d'annulation : flexible, moderee ou stricte")
+        r.politique_annulation = politique_annulation
+    for champ, val in (("heure_arrivee", heure_arrivee), ("heure_depart", heure_depart)):
+        if val is not None:
+            import re as _re
+            if not _re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", val):
+                raise HTTPException(400, "Heure au format HH:MM")
+            setattr(r, champ, val)
+    if regles is not None:
+        if len(regles) > 3000:
+            raise HTTPException(400, "Règlement intérieur trop long (3000 caractères)")
+        r.regles = regles.strip() or None
     # La fiche « bien » liée (même annonce) suit les modifications
     from modules.biens.models import Bien
     b = db.query(Bien).filter(Bien.residence_id == r.id).first()
@@ -335,14 +407,121 @@ def delete_residence(residence_id: int, current_user: User = Depends(get_current
 @router.get("/{residence_id}/dates-reservees")
 def dates_reservees(residence_id: int, db: Session = Depends(get_db)):
     """Retourne les périodes réservées pour une résidence (pour bloquer le calendrier)"""
-    from models.reservation import Reservation
-    from datetime import datetime
-    resas = db.query(Reservation).filter(
-        Reservation.residence_id == residence_id,
-        Reservation.statut.in_(["confirmee","en_attente"]),
-        Reservation.date_fin >= datetime.now()
-    ).all()
-    return [{"debut": r.date_debut.strftime("%Y-%m-%d"), "fin": r.date_fin.strftime("%Y-%m-%d")} for r in resas]
+    # Réservations actives + dates bloquées par l'hôte + dates prises sur une autre plateforme (iCal) :
+    # le voyageur voit seulement « indisponible », jamais le motif.
+    return [{"debut": d1.isoformat(), "fin": d2.isoformat()} for d1, d2, _ in sejours.periodes_occupees(db, residence_id)]
+
+
+@router.get("/{residence_id}/devis")
+def devis(residence_id: int, date_debut: date, date_fin: date, nb_personnes: int = Query(1, ge=1, le=100),
+          db: Session = Depends(get_db)):
+    """Détail du prix AVANT de réserver (le même calcul que la réservation)."""
+    r = db.query(Residence).filter(Residence.id == residence_id, Residence.archived_at.is_(None)).first()
+    if not r:
+        raise HTTPException(404, "Résidence introuvable")
+    d = sejours.devis(r, date_debut, date_fin, nb_personnes)
+    d["disponible"] = bool(r.disponible) and sejours.libre(db, r.id, date_debut, date_fin)
+    d["reservation_instantanee"] = bool(r.reservation_instantanee)
+    return d
+
+
+def _ma_residence(db: Session, residence_id: int, user: User) -> Residence:
+    r = db.query(Residence).filter(Residence.id == residence_id).first()
+    if not r:
+        raise HTTPException(404, "Résidence introuvable")
+    if r.proprietaire_id != user.id and user.role != "admin":
+        raise HTTPException(403, "Non autorisé")
+    return r
+
+
+class IndispoIn(BaseModel):
+    date_debut: date
+    date_fin: date
+    motif: Optional[str] = Field(None, max_length=200)
+
+
+@router.get("/{residence_id}/calendrier")
+def calendrier_hote(residence_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Vue de l'hôte : réservations, dates bloquées, calendrier importé, lien iCal à donner aux autres plateformes."""
+    from models.reservation import Reservation, Indisponibilite
+    r = _ma_residence(db, residence_id, current_user)
+    resas = db.query(Reservation).filter(Reservation.residence_id == r.id, Reservation.statut.in_(sejours.STATUTS_ACTIFS),
+                                         Reservation.date_fin >= datetime.now()).order_by(Reservation.date_debut).all()
+    blocs = db.query(Indisponibilite).filter(Indisponibilite.residence_id == r.id, Indisponibilite.date_fin > date.today())\
+        .order_by(Indisponibilite.date_debut).all()
+    return {
+        "reservations": [{"id": x.id, "debut": x.date_debut.date().isoformat(), "fin": x.date_fin.date().isoformat(),
+                          "statut": x.statut, "nb_personnes": x.nb_personnes} for x in resas],
+        "indisponibilites": [{"id": b.id, "debut": b.date_debut.isoformat(), "fin": b.date_fin.isoformat(),
+                              "motif": b.motif, "source": b.source} for b in blocs],
+        "ical_export": f"/api/residences/{r.id}/calendrier.ics?jeton={sejours.jeton_ical(r.id)}",
+        "ical_import_url": r.ical_import_url, "ical_synchro_le": r.ical_synchro_le.isoformat() if r.ical_synchro_le else None,
+        "ical_erreur": r.ical_erreur,
+    }
+
+
+@router.post("/{residence_id}/indisponibilites")
+def bloquer(residence_id: int, data: IndispoIn, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    from models.reservation import Indisponibilite
+    r = _ma_residence(db, residence_id, current_user)
+    if data.date_fin <= data.date_debut:
+        raise HTTPException(400, "La date de fin doit suivre la date de début")
+    if (data.date_fin - data.date_debut).days > 730:
+        raise HTTPException(400, "Période trop longue (2 ans au plus)")
+    b = Indisponibilite(residence_id=r.id, date_debut=data.date_debut, date_fin=data.date_fin,
+                        motif=(data.motif or "").strip() or None, source="hote")
+    db.add(b)
+    db.commit()
+    return {"id": b.id, "debut": b.date_debut.isoformat(), "fin": b.date_fin.isoformat(), "motif": b.motif}
+
+
+@router.delete("/{residence_id}/indisponibilites/{indispo_id}")
+def debloquer(residence_id: int, indispo_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    from models.reservation import Indisponibilite
+    r = _ma_residence(db, residence_id, current_user)
+    n = db.query(Indisponibilite).filter(Indisponibilite.id == indispo_id, Indisponibilite.residence_id == r.id,
+                                         Indisponibilite.source == "hote").delete(synchronize_session=False)
+    if not n:
+        raise HTTPException(404, "Période introuvable (les dates importées d'une autre plateforme se gèrent là-bas)")
+    db.commit()
+    return {"message": "Dates débloquées"}
+
+
+@router.get("/{residence_id}/calendrier.ics")
+def calendrier_ics(residence_id: int, jeton: str, db: Session = Depends(get_db)):
+    """Calendrier à coller dans Airbnb, Booking… (lien secret : il ne contient que des dates « occupé »)."""
+    import hmac as _hmac
+    r = db.query(Residence).filter(Residence.id == residence_id).first()
+    if not r or not _hmac.compare_digest(jeton, sejours.jeton_ical(residence_id)):
+        raise HTTPException(404, "Calendrier introuvable")
+    return Response(sejours.export_ical(db, r), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": f'inline; filename="rezi-{r.id}.ics"'})
+
+
+class IcalIn(BaseModel):
+    url: Optional[str] = Field(None, max_length=500)
+
+
+@router.put("/{residence_id}/ical-import")
+def ical_import(residence_id: int, data: IcalIn, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Lien iCal d'une autre plateforme : ses réservations bloquent les dates ici (synchronisé chaque heure)."""
+    from models.reservation import Indisponibilite
+    r = _ma_residence(db, residence_id, current_user)
+    if not data.url:
+        r.ical_import_url, r.ical_erreur = None, None
+        db.query(Indisponibilite).filter(Indisponibilite.residence_id == r.id, Indisponibilite.source == "ical")\
+            .delete(synchronize_session=False)
+        db.commit()
+        return {"message": "Synchronisation arrêtée", "importees": 0}
+    try:
+        r.ical_import_url = sejours.verifier_url_ical(data.url)
+    except ValueError as e:
+        raise HTTPException(400, f"Lien refusé : {e}")
+    db.commit()
+    n = sejours.synchroniser_ical(db, r)
+    if r.ical_erreur:
+        raise HTTPException(400, f"Calendrier non lu : {r.ical_erreur}")
+    return {"message": "Calendrier synchronisé", "importees": n}
 
 
 @router.post("/{residence_id}/photos")

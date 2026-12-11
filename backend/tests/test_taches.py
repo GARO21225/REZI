@@ -34,7 +34,7 @@ def test_la_tache_fait_le_passage_et_notifie_depuis_un_processus_sans_boucle(cli
     t = threading.Thread(target=lambda: resultat.append(taches.passage_planifie.apply().get()))   # comme dans le worker
     t.start()
     t.join(30)
-    assert resultat == [{"loyers en retard": 0, "relances CRM": 1}]
+    assert resultat == [{"loyers en retard": 0, "relances CRM": 1, "calendriers iCal": 0}]
     assert envois == ["Relance à faire"]
     assert client.get("/api/notifications/", headers=h).json()["notifications"][0]["titre"] == "Relance à faire"
 

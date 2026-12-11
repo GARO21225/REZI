@@ -60,6 +60,28 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 | Supprimer son compte | Mon profil → Supprimer mon compte (mot de passe) | Anonymisation ; réservations et paiements gardés sans nom |
 | Agence : relances, déroulés de vente, plans par niveau | Espace agence | Voir lot D |
 
+## Séjours : comparaison avec Airbnb / Booking (11/12/2026)
+
+| Fonction des plateformes | Avant | Maintenant |
+|---|---|---|
+| Recherche par dates | Champs présents mais **sans effet** | Seuls les logements libres sur toute la période (réservations, dates bloquées, autres plateformes, séjour minimum) |
+| Nombre de voyageurs | Absent de la recherche ; boutons +/− **en panne** | Filtre « Voyageurs » ; +/− réparés, prix recalculé |
+| Tri | Prix, note (côté navigateur) | + `tri=prix_asc|prix_desc|note|recent` dans l'API |
+| Détail du prix | « Frais de service 5 % » affichés mais **jamais facturés** | Devis du serveur : nuits, réduction semaine / mois, frais de ménage ; le même calcul fixe la réservation |
+| Séjour minimum, réductions, ménage | Absents | Réglés par l'hôte (Modifier l'annonce → Tarifs) |
+| Réservation instantanée | Absente | Option de l'hôte : confirmée sans validation |
+| Heures d'arrivée / départ, règlement intérieur | Absents | Affichés sur la fiche (« Bon à savoir ») |
+| Conditions d'annulation | Absentes ; bouton « Annuler » **factice** | Flexible / modérée / stricte ; montant remboursable affiché avant de confirmer et enregistré |
+| Calendrier de l'hôte | Absent | Réservations à venir, dates bloquées / débloquées |
+| Synchronisation Airbnb / Booking | Absente | Export iCal (lien secret) + import de leur calendrier, mis à jour chaque heure |
+| Réponse de l'hôte aux avis | Absente | « Répondre » sous l'avis, l'auteur est prévenu |
+| « Donner une note » | **Factice** (rien n'était envoyé) | Retiré : seuls les vrais avis (séjour terminé) |
+| Facture | Numéro inventé, TVA et frais ajoutés, téléphone « XX XX » | Récapitulatif avec les montants enregistrés (n'est pas une facture fiscale) |
+| Vérification d'identité à la 1re réservation | Fenêtre **cachée derrière la fiche** : réservation impossible | Affichée au premier plan |
+
+Reste côté plateformes : paiement Mobile Money réel (comptes marchands à ouvrir), remboursement automatique
+(dépend du paiement), tarifs par saison / week-end, messages automatiques avant l'arrivée, application mobile.
+
 ## Prochaines étapes, dans l'ordre
 
 1. ~~Faire une offre~~ et ~~Autour du bien~~ : faits (10/12/2026).
