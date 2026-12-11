@@ -90,6 +90,7 @@ from modules.transactions.routes import router as transactions_router  # noqa: E
 from modules.patrimoine.routes import router as patrimoine_router  # noqa: E402
 from modules.location.routes import router as location_router  # noqa: E402
 from modules.sig.routes import router as sig_router  # noqa: E402
+from modules.facturation.routes import router as facturation_router  # noqa: E402
 
 app.include_router(organisations_router, prefix="/api/organisations", tags=["Organisations"])
 app.include_router(biens_router, prefix="/api/biens", tags=["Biens"])
@@ -98,6 +99,7 @@ app.include_router(transactions_router, prefix="/api/transactions", tags=["Trans
 app.include_router(patrimoine_router, prefix="/api/patrimoine", tags=["Jumeau numérique"])
 app.include_router(location_router, prefix="/api/location", tags=["Gestion locative"])
 app.include_router(sig_router, prefix="/api/sig", tags=["SIG"])
+app.include_router(facturation_router, prefix="/api/factures", tags=["Factures"])
 
 
 @app.get("/")

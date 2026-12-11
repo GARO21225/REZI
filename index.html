@@ -10056,7 +10056,7 @@ async function compteQuittance(echeanceId){
 // ══ ESPACE AGENCE (dans le site) : agence, tableau de bord, demandes, clients, affaires, agenda ══
 // Mêmes routes que l'ancien espace /pro/ ; transféré ici pour une seule application REZI.
 let _orgs = [], _orgId = Number(localStorage.getItem('rezi_org')) || null, _sousOnglet = 'tdb';
-const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['ventes','🤝 Ventes'],['loyers','🔑 Loyers'],['agenda','📅 Agenda'],['patrimoine','🏢 Patrimoine'],['carte','🗺️ Carte'],['membres','👤 Membres']];
+const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['ventes','🤝 Ventes'],['loyers','🔑 Loyers'],['factures','🧾 Factures'],['agenda','📅 Agenda'],['patrimoine','🏢 Patrimoine'],['carte','🗺️ Carte'],['membres','👤 Membres']];
 const _STATUT_LEAD = {nouveau:'Nouvelle', contacte:'Contacté', qualifie:'Qualifié', converti:'Convertie', perdu:'Perdue'};
 const _ETAPES_OPP = [['decouverte','Découverte'],['visite','Visite'],['offre','Offre'],['negociation','Négociation'],['accord','Accord'],['gagnee','Gagnée'],['perdue','Perdue']];
 const _cleEnvoi = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
@@ -10089,6 +10089,7 @@ async function compteAgence(){
     else if(_sousOnglet==='agenda') await agenceAgenda(a);
     else if(_sousOnglet==='ventes') await agenceVentes(a);
     else if(_sousOnglet==='loyers') await agenceLoyers(a);
+    else if(_sousOnglet==='factures') await agenceFactures(a);
     else if(_sousOnglet==='patrimoine') await agencePatrimoine(a);
     else if(_sousOnglet==='carte') await agenceCarte(a);
     else if(_sousOnglet==='membres') await agenceMembres(a);
@@ -10212,7 +10213,7 @@ async function agenceAffaires(a){
   a.innerHTML = _ETAPES_OPP.map(([cle,lib],i)=>{ const items = opps.filter(o=>o.etape===cle); if(!items.length) return '';
     return `<div class="dash-section"><h3>${lib} · ${items.length}</h3>${items.map(o=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:5px">
       <div style="display:flex;justify-content:space-between"><b style="font-size:12px">${esc(o.titre)}</b><span style="font-size:12px;color:var(--accent);font-weight:700">${formatPrice(o.montant_final??o.montant_estime??0,o.devise)}</span></div>
-      ${['gagnee','perdue'].includes(o.etape)?(o.motif_perte?`<div style="font-size:10px;color:var(--text-muted)">${esc(o.motif_perte)}</div>`:''):`<div style="display:flex;gap:5px;flex-wrap:wrap">
+      ${['gagnee','perdue'].includes(o.etape)?(o.motif_perte?`<div style="font-size:10px;color:var(--text-muted)">${esc(o.motif_perte)}</div>`:(o.etape==='gagnee'?`<button class="btn btn-outline btn-sm" style="font-size:10px;align-self:flex-start" onclick='facturerAffaire(${JSON.stringify({client_id:o.client_id,titre:o.titre,commission:o.commission}).replace(/'/g,"&#39;")})'>🧾 Facturer la commission</button>`:'')):`<div style="display:flex;gap:5px;flex-wrap:wrap">
         ${i<4?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'${_ETAPES_OPP[i+1][0]}')">→ ${_ETAPES_OPP[i+1][1]}</button>`:''}
         <button class="btn btn-success btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'gagnee')">Gagnée</button>
         <button class="btn btn-danger btn-sm" style="font-size:10px" onclick="agenceEtape(${o.id},'perdue')">Perdue</button></div>`}
@@ -11039,6 +11040,78 @@ async function afficherAutour(zoneId, url, centre, titre){
   if(pts.length > 1) m.fitBounds(pts, {padding:[20,20], maxZoom:16});
   (window._autourCartes = window._autourCartes || {})[idCarte] = m;
   setTimeout(() => m.invalidateSize(), 250);
+}
+
+// ══ ESPACE AGENCE · FACTURES D'HONORAIRES ══
+const _STATUT_FA = {brouillon:'Brouillon', emise:'Émise', payee:'Réglée', annulee:'Annulée'};
+let _factureModele = null;   // pré-remplissage (ex. commission d'une affaire gagnée)
+
+async function agenceFactures(a){
+  const [l, clients] = await Promise.all([apiCompte(`/factures/?organisation_id=${_orgId}`), apiCompte(`/crm/${_orgId}/clients`).catch(()=>[])]);
+  const k = (v,lib)=>`<div class="dash-kpi"><div class="k-val" style="font-size:15px">${v}</div><div class="k-lbl">${lib}</div></div>`;
+  const cle = _cleEnvoi(), m = _factureModele || {}; _factureModele = null;
+  a.innerHTML = `<div class="dash-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${k(formatPrice(l.a_encaisser),'À encaisser')}${k(formatPrice(l.encaisse_annee),'Encaissé cette année')}${k(l.en_retard,'En retard')}</div>
+    <div class="dash-section"><h3>Factures</h3>${l.factures.length?l.factures.map(f=>`<div class="resa-row" style="flex-direction:column;align-items:stretch;gap:4px">
+      <div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">${esc(f.numero||'Brouillon')} · ${esc(f.client_nom)}</b>
+        <span class="resa-status ${f.statut==='payee'?'confirmee':f.statut==='annulee'||f.en_retard?'annulee':'en_attente'}">${f.en_retard?'En retard':esc(_STATUT_FA[f.statut]||f.statut)}</span></div>
+      <div style="font-size:11px">${esc(f.objet)} · <b style="color:var(--accent)">${formatPrice(f.montant_ttc,f.devise)} TTC</b>${f.date_echeance&&f.statut==='emise'?' · échéance '+_dateFr(f.date_echeance):''}${f.payee_le?' · réglée le '+_dateFr(f.payee_le):''}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" style="font-size:10px" onclick="factureVoir(${f.id})">🧾 Voir / imprimer</button>
+        ${f.statut==='brouillon'?`<button class="btn btn-primary btn-sm" style="font-size:10px" onclick="factureAgir(${f.id},'emettre')">Émettre</button>`:''}
+        ${f.statut==='emise'?`<button class="btn btn-success btn-sm" style="font-size:10px" onclick="factureAgir(${f.id},'payee')">Réglée</button>`:''}
+        ${['brouillon','emise'].includes(f.statut)?`<button class="btn btn-danger btn-sm" style="font-size:10px" onclick="factureAgir(${f.id},'annuler')">Annuler</button>`:''}</div>
+    </div>`).join(''):'<p style="font-size:12px;color:var(--text-muted)">Aucune facture.</p>'}</div>
+    <details ${m.objet?'open':''}><summary style="cursor:pointer;font-size:12px;font-weight:700">+ Nouvelle facture</summary>
+      <form onsubmit="event.preventDefault();factureCreer(this,'${cle}')" style="display:grid;gap:6px;margin-top:8px">
+        <select name="client" class="form-input" onchange="if(this.value){const o=this.selectedOptions[0];this.form.client_nom.value=o.dataset.nom;}">
+          <option value="">Client du CRM (facultatif)</option>${clients.map(c=>`<option value="${c.id}" data-nom="${esc(_nomClient(c))}" ${m.client_id===c.id?'selected':''}>${esc(_nomClient(c))}</option>`).join('')}</select>
+        <input name="client_nom" class="form-input" placeholder="Facturé à (nom ou raison sociale) *" required minlength="2" maxlength="200" value="${esc(m.client_nom||'')}"/>
+        <input name="client_adresse" class="form-input" placeholder="Adresse du client (facultatif)" maxlength="1000"/>
+        <input name="objet" class="form-input" placeholder="Objet * (ex. Honoraires de vente — Villa Cocody)" required minlength="3" maxlength="300" value="${esc(m.objet||'')}"/>
+        <div id="fa-lignes">${_ligneFacture(m.libelle||'', 1, m.montant||'')}</div>
+        <button type="button" class="btn btn-outline btn-sm" style="justify-self:start" onclick="document.getElementById('fa-lignes').insertAdjacentHTML('beforeend', _ligneFacture('',1,''))">+ Ligne</button>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px">
+          <label style="font-size:11px">TVA %<input name="tva" class="form-input" inputmode="decimal" value="18"/></label>
+          <label style="font-size:11px">Délai de paiement (jours)<input name="delai" type="number" min="0" max="365" class="form-input" value="30"/></label>
+          <label style="font-size:11px">Devise<select name="devise" class="form-input"><option>XOF</option><option>EUR</option><option>USD</option></select></label></div>
+        <textarea name="notes" class="form-input" rows="2" placeholder="Mentions (coordonnées bancaires, RCCM, conditions…)" maxlength="3000"></textarea>
+        <button class="btn btn-primary btn-sm" type="submit">Enregistrer le brouillon</button></form></details>`;
+}
+function _ligneFacture(lib, q, pu){
+  return `<div class="fa-ligne" style="display:grid;grid-template-columns:3fr 70px 1.4fr 30px;gap:5px;margin-bottom:5px">
+    <input class="form-input" data-c="libelle" placeholder="Désignation" value="${esc(lib)}" required minlength="2" maxlength="300"/>
+    <input class="form-input" data-c="quantite" inputmode="decimal" value="${esc(String(q))}" required/>
+    <input class="form-input" data-c="prix" inputmode="decimal" placeholder="Prix unitaire HT" value="${esc(String(pu))}" required/>
+    <button type="button" aria-label="Retirer la ligne" onclick="this.parentElement.remove()" style="border:none;background:none;color:#dc2626;cursor:pointer">×</button></div>`;
+}
+async function factureCreer(f, cle){
+  const n = v => Number(String(v).replace(/\s/g,'').replace(',','.'));
+  const lignes = [...f.querySelectorAll('.fa-ligne')].map(d=>({libelle: d.querySelector('[data-c=libelle]').value.trim(),
+    quantite: n(d.querySelector('[data-c=quantite]').value), prix_unitaire: n(d.querySelector('[data-c=prix]').value)}));
+  if(!lignes.length) return showToast('error','Ajoutez au moins une ligne');
+  f.querySelector('button[type=submit]').disabled = true;
+  try { await _envoyerJson('/factures/', {organisation_id:_orgId, client_id: f.client.value?Number(f.client.value):null, client_nom:f.client_nom.value.trim(),
+          client_adresse:f.client_adresse.value.trim()||null, objet:f.objet.value.trim(), lignes, tva_pct:n(f.tva.value||0), devise:f.devise.value,
+          delai_paiement_jours:Number(f.delai.value)||30, notes:f.notes.value.trim()||null}, 'POST', cle);
+        showToast('success','Brouillon enregistré — vérifiez-le puis émettez-le'); compteAgence(); }
+  catch(e){ showToast('error', e.message); f.querySelector('button[type=submit]').disabled = false; }
+}
+async function factureVoir(id){
+  try { const html = await apiCompte(`/factures/${id}/document`);
+        const url = URL.createObjectURL(new Blob([html], {type:'text/html'})); window.open(url, '_blank'); setTimeout(()=>URL.revokeObjectURL(url), 60000); }
+  catch(e){ showToast('error', e.message); }
+}
+async function factureAgir(id, action){
+  let corps = {};
+  if(action==='emettre' && !confirm("Émettre la facture ? Elle reçoit son numéro définitif et ne pourra plus être modifiée.")) return;
+  if(action==='payee'){ const d = prompt('Date du paiement (AAAA-MM-JJ) :', new Date().toISOString().slice(0,10)); if(!d) return;
+    const m = prompt('Mode (mobile_money, virement, especes, cheque, autre) :', 'mobile_money'); if(!m) return; corps = {payee_le:d, mode:m.trim()}; }
+  if(action==='annuler'){ const m = prompt("Motif de l'annulation (conservé) :"); if(!m || m.trim().length<3) return; corps = {motif:m.trim()}; }
+  try { await _envoyerJson(`/factures/${id}/${action}`, corps); showToast('success', {emettre:'Facture émise', payee:'Facture réglée', annuler:'Facture annulée'}[action]); compteAgence(); }
+  catch(e){ showToast('error', e.message); }
+}
+function facturerAffaire(o){
+  _factureModele = {client_id:o.client_id, client_nom:o._client||'', objet:`Honoraires — ${o.titre}`, libelle:`Commission — ${o.titre}`, montant:o.commission||''};
+  _sousOnglet = 'factures'; compteAgence();
 }
 
 async function basculerDisponibilite(id, bouton){
