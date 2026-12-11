@@ -13,7 +13,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
-from geoalchemy2 import Geography
+from geoalchemy2 import Geography, Geometry
 from sqlalchemy import cast, func, or_
 from sqlalchemy.orm import Session
 
@@ -131,7 +131,8 @@ def _collection(lignes):
 
 @router.get("/export")
 def exporter(couche: str = Query(...), format: str = "geojson", organisation_id: Optional[int] = None,
-             bbox: Optional[str] = None, user=Depends(utilisateur_optionnel), db: Session = Depends(get_db)):
+             bbox: Optional[str] = None, categories: Optional[str] = None,
+             user=Depends(utilisateur_optionnel), db: Session = Depends(get_db)):
     """couche : biens | parcelles | zones | poi ; format : geojson | kml."""
     enveloppe = None
     if bbox:
@@ -166,6 +167,8 @@ def exporter(couche: str = Query(...), format: str = "geojson", organisation_id:
         q = _visibilite(db.query(M.id, func.ST_AsGeoJSON(M.geom), M.nom, attr, M.source), M, user, db)
         if organisation_id:
             q = q.filter(M.organisation_id == organisation_id)
+        if categories:   # ex. « ecole,sante » (carte des infrastructures)
+            q = q.filter(attr.in_([c.strip() for c in categories.split(",") if c.strip()]))
         if enveloppe is not None:
             q = q.filter(func.ST_Intersects(M.geom, enveloppe))
         lignes = [(r[0], r[1], {"nom": r[2], "type" if couche == "zones" else "categorie": r[3], "source": r[4]})
@@ -195,11 +198,13 @@ def environnement(bien_id: int, rayon_m: int = Query(1000, ge=50, le=10000), use
     zones = _visibilite(db.query(ZoneGeo.nom, ZoneGeo.type, ZoneGeo.source), ZoneGeo, user, db, b.organisation_id)\
         .filter(func.ST_Intersects(ZoneGeo.geom, b.geom)).all()
     dist = func.ST_Distance(PointInteret.geom, b.geom)
-    pois = _visibilite(db.query(PointInteret.nom, PointInteret.categorie, dist), PointInteret, user, db, b.organisation_id)\
+    g = cast(PointInteret.geom, Geometry)
+    pois = _visibilite(db.query(PointInteret.nom, PointInteret.categorie, dist, func.ST_Y(g), func.ST_X(g), PointInteret.source),
+                       PointInteret, user, db, b.organisation_id)\
         .filter(func.ST_DWithin(PointInteret.geom, b.geom, rayon_m)).order_by(dist).limit(200).all()
     par_categorie = {}
-    for nom, cat, d in pois:
-        par_categorie.setdefault(cat, []).append({"nom": nom, "distance_m": round(d)})
+    for nom, cat, d, lat, lng, src in pois:
+        par_categorie.setdefault(cat, []).append({"nom": nom, "distance_m": round(d), "lat": lat, "lng": lng, "source": src})
     alertes = [z.nom for z in zones if z.type in ("zone_inondable", "zone_non_aedificandi")]
     return {
         "bien": {"id": b.id, "reference": b.reference, "latitude": b.latitude, "longitude": b.longitude},
@@ -209,6 +214,31 @@ def environnement(bien_id: int, rayon_m: int = Query(1000, ge=50, le=10000), use
         "points_interet": par_categorie,
         "plus_proches": {cat: liste[0] for cat, liste in par_categorie.items()},
         "avertissement": "Données issues des couches importées et de leurs sources ; elles ne remplacent ni un "
+                         "certificat d'urbanisme ni une vérification sur place.",
+    }
+
+
+@router.get("/autour")
+def autour(lat: float, lng: float, rayon_m: int = Query(1500, ge=50, le=10000), db: Session = Depends(get_db)):
+    """Infrastructures publiques (écoles, santé, marchés…) et zones à risque autour d'un point, du plus proche au plus loin."""
+    p = _point(lat, lng)
+    zones = db.query(ZoneGeo.nom, ZoneGeo.type, ZoneGeo.source).filter(ZoneGeo.organisation_id.is_(None),
+                                                                        func.ST_Intersects(ZoneGeo.geom, p)).all()
+    dist = func.ST_Distance(PointInteret.geom, p)
+    g = cast(PointInteret.geom, Geometry)
+    pois = db.query(PointInteret.nom, PointInteret.categorie, dist, func.ST_Y(g), func.ST_X(g), PointInteret.source)\
+        .filter(PointInteret.organisation_id.is_(None), func.ST_DWithin(PointInteret.geom, p, rayon_m))\
+        .order_by(dist).limit(200).all()
+    par_categorie = {}
+    for nom, cat, d, la, lo, src in pois:
+        par_categorie.setdefault(cat, []).append({"nom": nom, "distance_m": round(d), "lat": la, "lng": lo, "source": src})
+    return {
+        "rayon_m": rayon_m,
+        "zones": [{"nom": z.nom, "type": z.type, "source": z.source} for z in zones],
+        "alertes": [z.nom for z in zones if z.type in ("zone_inondable", "zone_non_aedificandi")],
+        "points_interet": par_categorie,
+        "plus_proches": {c: l[0] for c, l in par_categorie.items()},
+        "avertissement": "Données issues des couches publiques et de leurs sources ; elles ne remplacent ni un "
                          "certificat d'urbanisme ni une vérification sur place.",
     }
 

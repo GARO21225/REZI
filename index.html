@@ -219,6 +219,8 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .map-controls{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:7px;z-index:500;}
 .map-btn{width:38px;height:38px;background:var(--surface);border:1.5px solid var(--border);border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);font-size:15px;transition:all .2s;}
 .map-btn:hover{border-color:var(--accent);color:var(--accent);}
+.map-btn.actif{border-color:var(--accent);color:var(--accent);background:rgba(245,166,35,.12)}
+#panneau-infra{position:absolute;top:14px;right:62px;z-index:600;width:min(300px,calc(100vw - 90px));background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .map-stats-popup{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:500;display:flex;gap:8px;pointer-events:none;}
 .stat-chip{background:var(--surface);border:1.5px solid var(--border);border-radius:30px;padding:7px 14px;font-size:12px;font-weight:600;color:var(--text);backdrop-filter:blur(8px);white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.5);display:flex;align-items:center;gap:7px;}
 .stat-chip .dot{width:7px;height:7px;border-radius:50%;}
@@ -2723,7 +2725,11 @@ body.rayon-mode #map * { cursor: crosshair !important; }
       <div class="map-btn" id="btn-rayon" onclick="toggleRayonMode()" title="Recherche par rayon">
         <i class="fas fa-circle-dot"></i>
       </div>
+      <div class="map-btn" id="btn-infra" onclick="basculerInfrastructures()" title="Infrastructures : écoles, santé, marchés, transports…" aria-label="Afficher les infrastructures">
+        <i class="fas fa-school"></i>
+      </div>
     </div>
+    <div id="panneau-infra" role="region" aria-label="Infrastructures sur la carte"></div>
     <!-- Compteur résidences mobile -->
     <div id="mobile-count-badge"><span id="mobile-count">0</span> résidence(s)</div>
     <!-- Bouton effacer itinéraire mobile -->
@@ -3878,26 +3884,14 @@ function ouvrirDetailBien(r){
   openModal('modal-bien');
   const visites=(b.medias||[]).filter(m=>m.type==='visite_360'&&m.url.startsWith('/uploads/'));
   if(visites.length)afficherVisite('immersion-b'+b.id, visites, visites[0].id);
-  chargerEnvironnement(b.id);
+  chargerEnvironnement(b.id, r.latitude, r.longitude);
 }
 
 // « Autour du bien » : zones à risque et points d'intérêt proches (couches importées avec leur source)
 const _CAT_POI = {ecole:'🏫 École', sante:'🏥 Santé', commerce:'🛒 Commerce', marche:'🧺 Marché', transport:'🚌 Transport', lieu_culte:'🕌 Lieu de culte', banque:'🏦 Banque', loisirs:'🌳 Loisirs', administration:'🏛️ Administration', securite:'🚓 Sécurité', autre:'📍 Autre'};
-async function chargerEnvironnement(bienId){
-  const z = document.getElementById('environnement-b'+bienId); if(!z) return;
-  try {
-    const r = await fetch(`${API}/sig/biens/${bienId}/environnement?rayon_m=1500`, {headers: state.token?{'Authorization':`Bearer ${state.token}`}:{} , signal: AbortSignal.timeout(8000)});
-    if(!r.ok) return;
-    const e = await r.json();
-    const cats = Object.entries(e.plus_proches||{});
-    if(!cats.length && !(e.zones||[]).length) return;   // aucune couche importée autour : rien à afficher
-    const dist = m => m < 1000 ? `${m} m` : `${(m/1000).toFixed(1)} km`;
-    z.innerHTML = `<div class="dash-section" style="margin:12px 0"><h3>Autour du bien <span style="font-weight:400;font-size:10px;color:var(--text-muted)">(rayon 1,5 km)</span></h3>
-      ${(e.alertes||[]).length?`<div class="alert alert-error" style="font-size:12px">⚠️ Le bien est situé dans : ${[...new Set(e.alertes)].map(esc).join(', ')}</div>`:''}
-      ${cats.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">${cats.map(([c,p])=>`<div style="background:var(--surface2);border-radius:8px;padding:6px 8px;font-size:11px"><div style="font-weight:700">${esc(_CAT_POI[c]||c)}</div><div>${esc(p.nom||'')} · <b>${dist(p.distance_m)}</b></div><div style="font-size:10px;color:var(--text-muted)">${(e.points_interet[c]||[]).length} à proximité</div></div>`).join('')}</div>`:''}
-      ${(e.zones||[]).filter(x=>!(e.alertes||[]).includes(x.nom)).length?`<div style="font-size:11px;margin-top:6px">Zones : ${e.zones.filter(x=>!(e.alertes||[]).includes(x.nom)).map(x=>esc(x.nom)).join(', ')}</div>`:''}
-      <div style="font-size:9px;color:var(--text-muted);margin-top:6px">Sources : ${[...new Set((e.zones||[]).map(x=>x.source).filter(Boolean))].map(esc).join(', ')||'couches importées'}. ${esc(e.avertissement||'')}</div></div>`;
-  } catch(err){ /* pas de données d'environnement : la fiche reste complète */ }
+function chargerEnvironnement(bienId, lat, lng, titre){
+  if(lat==null || lng==null) return;
+  afficherAutour('environnement-b'+bienId, `${API}/sig/biens/${bienId}/environnement?rayon_m=1500`, [Number(lat), Number(lng)], titre);
 }
 
 async function faireOffre(bienId, form){
@@ -8287,6 +8281,7 @@ function openDetail(id){
       <div class="photo-count">📸 ${totalPhotos}</div>
     </div>
     <div id="immersion-r${r.id}" class="immersion-zone"></div>
+    <div id="autour-r${r.id}"></div>
     <div class="detail-info">
       <div class="detail-stat"><div class="val">${r.nb_chambres}</div><div class="lbl">Chambre(s)</div></div>
       <div class="detail-stat"><div class="val">${r.capacite}</div><div class="lbl">Personnes max</div></div>
@@ -8451,6 +8446,7 @@ function openDetail(id){
   openModal('modal-detail');
   setTimeout(() => renderAvisSection(id), 200);
   chargerImmersionResidence(r);
+  if(r.latitude!=null && r.longitude!=null) afficherAutour('autour-r'+r.id, `${API}/sig/autour?lat=${Number(r.latitude)}&lng=${Number(r.longitude)}&rayon_m=1500`, [Number(r.latitude), Number(r.longitude)]);
   selectResidence(id);
   
   // Initialiser le calendrier après que le modal soit affiché
@@ -10902,7 +10898,7 @@ function diapo(i){
       <div style="font-size:16px">${ligne('Type',b.type_bien)}${ligne('Pièces',b.nb_pieces)}${ligne('Chambres',b.nb_chambres)}${ligne("Salles d'eau",b.nb_salles_eau)}${ligne('Surface bâtie',b.surface_batie_m2?b.surface_batie_m2+' m²':null)}${ligne('Terrain',b.surface_terrain_m2?b.surface_terrain_m2+' m²':null)}</div>
       ${b.description?`<p style="font-size:16px;line-height:1.7;white-space:pre-line;color:rgba(255,255,255,.85);margin-top:18px">${esc(b.description)}</p>`:''}
       <div id="environnement-b${b.id}" style="margin-top:14px"></div></div>${fleches}`;
-    chargerEnvironnement(b.id);
+    chargerEnvironnement(b.id, b.latitude, b.longitude);
   } else if(d.t==='photo' || (d.t==='plan' && !/\.pdf($|\?)/i.test(d.url))){
     z.innerHTML = `<img src="${esc(d.url)}" alt="${esc(d.titre)}"/>${fleches}`;
   } else if(d.t==='plan'){
@@ -10914,6 +10910,93 @@ function diapo(i){
     z.innerHTML = `<div id="pr-3d" style="width:100%;height:100%"></div><div style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%)">${_boutonPied(d.url, b.titre, 'min-height:52px;font-size:15px')}</div>${fleches}`;
     afficherMaquette3D('pr-3d', d.url);
   }
+}
+
+// ══ INFRASTRUCTURES SUR LA CARTE (écoles, santé, marchés…) : vraies données importées, source affichée ══
+const _INFRA = {
+  ecole:{icone:'🏫', lib:'Écoles', c:'#2563eb'}, sante:{icone:'🏥', lib:'Santé', c:'#dc2626'},
+  marche:{icone:'🧺', lib:'Marchés', c:'#d97706'}, commerce:{icone:'🛒', lib:'Commerces', c:'#7c3aed'},
+  transport:{icone:'🚌', lib:'Transports', c:'#0891b2'}, banque:{icone:'🏦', lib:'Banques', c:'#059669'},
+  lieu_culte:{icone:'🕌', lib:'Lieux de culte', c:'#9333ea'}, securite:{icone:'🚓', lib:'Sécurité', c:'#1e3a8a'},
+  administration:{icone:'🏛️', lib:'Administration', c:'#475569'}, loisirs:{icone:'🌳', lib:'Loisirs', c:'#16a34a'},
+};
+let _infraActives = new Set(JSON.parse(localStorage.getItem('rezi_infra') || '["ecole","sante","marche","transport"]'));
+let _infraCouche = null, _infraAffichee = false, _infraMinuteur = null, _infraDemande = 0;
+const _iconeInfra = (cat) => L.divIcon({className:'', iconSize:[28,28], iconAnchor:[14,14],
+  html:`<div style="width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid ${(_INFRA[cat]||{}).c||'#64748b'};display:grid;place-items:center;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.25)">${(_INFRA[cat]||{}).icone||'📍'}</div>`});
+const _distTexte = m => m < 1000 ? `${m} m` : `${(m/1000).toFixed(1).replace('.', ',')} km`;
+
+function basculerInfrastructures(){
+  _infraAffichee = !_infraAffichee;
+  document.getElementById('btn-infra')?.classList.toggle('actif', _infraAffichee);
+  const p = document.getElementById('panneau-infra');
+  if(p) p.style.display = _infraAffichee ? 'block' : 'none';
+  if(!_infraCouche) _infraCouche = L.layerGroup().addTo(map);
+  if(_infraAffichee){ dessinerPanneauInfra(); chargerInfrastructures(); map.on('moveend', _infraPlanifier); }
+  else { _infraCouche.clearLayers(); map.off('moveend', _infraPlanifier); }
+}
+function _infraPlanifier(){ clearTimeout(_infraMinuteur); _infraMinuteur = setTimeout(chargerInfrastructures, 350); }
+function dessinerPanneauInfra(n){
+  const p = document.getElementById('panneau-infra'); if(!p) return;
+  p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:12px">Infrastructures</b>
+      <button onclick="basculerInfrastructures()" aria-label="Fermer" style="border:none;background:none;color:var(--text-muted);font-size:16px;cursor:pointer">×</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:5px">${Object.entries(_INFRA).map(([k,v])=>`<button type="button" aria-pressed="${_infraActives.has(k)}" onclick="basculerCategorieInfra('${k}')"
+      style="min-height:34px;border-radius:17px;padding:0 10px;font-size:11px;font-weight:600;cursor:pointer;border:1.5px solid ${v.c};background:${_infraActives.has(k)?v.c:'transparent'};color:${_infraActives.has(k)?'#fff':'var(--text)'}">${v.icone} ${v.lib}</button>`).join('')}</div>
+    <div id="infra-etat" style="font-size:10px;color:var(--text-muted);margin-top:6px">${n ?? ''}</div>`;
+}
+function basculerCategorieInfra(k){
+  _infraActives.has(k) ? _infraActives.delete(k) : _infraActives.add(k);
+  localStorage.setItem('rezi_infra', JSON.stringify([..._infraActives]));
+  dessinerPanneauInfra(); chargerInfrastructures();
+}
+async function chargerInfrastructures(){
+  if(!_infraAffichee || !_infraCouche) return;
+  const etat = t => { const e = document.getElementById('infra-etat'); if(e) e.textContent = t; };
+  if(!_infraActives.size){ _infraCouche.clearLayers(); return etat('Choisissez au moins une catégorie.'); }
+  if(map.getZoom() < 12){ _infraCouche.clearLayers(); return etat('Rapprochez-vous (zoom) pour voir les infrastructures du quartier.'); }
+  const b = map.getBounds(), n = ++_infraDemande;
+  try {
+    const r = await fetch(`${API}/sig/export?couche=poi&categories=${[..._infraActives].join(',')}&bbox=${[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(x=>x.toFixed(5)).join(',')}`, {signal: AbortSignal.timeout(12000)});
+    if(n !== _infraDemande) return;   // une demande plus récente est partie
+    const g = await r.json();
+    _infraCouche.clearLayers();
+    (g.features||[]).forEach(f => {
+      const [lng, lat] = f.geometry.coordinates, p = f.properties || {};
+      L.marker([lat, lng], {icon: _iconeInfra(p.categorie), keyboard: false})
+        .bindPopup(`<b>${esc(p.nom)}</b><br/><span style="font-size:11px">${esc((_INFRA[p.categorie]||{}).lib||p.categorie)}</span><br/><span style="font-size:10px;color:#64748b">Source : ${esc(p.source||'')}</span>`)
+        .addTo(_infraCouche);
+    });
+    const nb = (g.features||[]).length;
+    etat(nb ? `${nb} lieu(x) dans cette zone${nb>=10000?' (affichage limité : rapprochez-vous)':''}` : "Aucune donnée importée dans cette zone pour ces catégories.");
+  } catch(e){ etat("Les infrastructures n'ont pas pu être chargées."); }
+}
+
+// « Autour » d'un bien ou d'une résidence : mini-carte + liste par catégorie avec distances
+async function afficherAutour(zoneId, url, centre, titre){
+  const z = document.getElementById(zoneId); if(!z) return;
+  let e;
+  try { const r = await fetch(url, {headers: state.token?{'Authorization':`Bearer ${state.token}`}:{}, signal: AbortSignal.timeout(8000)}); if(!r.ok) return; e = await r.json(); }
+  catch(err){ return; }
+  const cats = Object.entries(e.points_interet || {});
+  if(!cats.length && !(e.zones||[]).length) return;   // aucune donnée importée autour : rien à afficher
+  const idCarte = zoneId + '-carte';
+  z.innerHTML = `<div class="dash-section" style="margin:12px 0"><h3>À proximité${titre?' de « '+esc(titre)+' »':''} <span style="font-weight:400;font-size:10px;color:var(--text-muted)">(rayon ${_distTexte(e.rayon_m||1500)})</span></h3>
+    ${(e.alertes||[]).length?`<div class="alert alert-error" style="font-size:12px">⚠️ Situé dans : ${[...new Set(e.alertes)].map(esc).join(', ')}</div>`:''}
+    <div id="${idCarte}" style="height:240px;border-radius:12px;overflow:hidden;margin-bottom:8px"></div>
+    ${cats.map(([c,l])=>`<details style="margin:4px 0"><summary style="cursor:pointer;font-size:12px"><b>${(_INFRA[c]||{}).icone||'📍'} ${esc((_INFRA[c]||{}).lib||c)}</b> · ${l.length} · le plus proche : ${esc(l[0].nom)} à <b>${_distTexte(l[0].distance_m)}</b></summary>
+      ${l.slice(0,10).map(p=>`<div style="font-size:11px;padding:2px 0 2px 18px;cursor:pointer" onclick="window._autourCartes&&window._autourCartes['${idCarte}']&&window._autourCartes['${idCarte}'].setView([${Number(p.lat)},${Number(p.lng)}],17)">${esc(p.nom)} · ${_distTexte(p.distance_m)}</div>`).join('')}</details>`).join('')}
+    <div style="font-size:9px;color:var(--text-muted);margin-top:6px">Sources : ${[...new Set(cats.flatMap(([,l])=>l.map(p=>p.source)).concat((e.zones||[]).map(x=>x.source)).filter(Boolean))].map(esc).join(', ')}. ${esc(e.avertissement||'')}</div></div>`;
+  // mini-carte (Leaflet, même fond que la carte principale)
+  const m = L.map(idCarte, {zoomControl:true, attributionControl:true, scrollWheelZoom:false}).setView(centre, 15);
+  fondLocalDisponible().then(local => (local ? protomapsL.leafletLayer({url:FOND_LOCAL, flavor:'light', lang:'fr', maxZoom:19})
+    : L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:19})).addTo(m));
+  L.circle(centre, {radius: e.rayon_m||1500, color:'#f5a623', weight:1, fillOpacity:.04}).addTo(m);
+  L.marker(centre, {icon: L.divIcon({className:'', iconSize:[30,30], iconAnchor:[15,30], html:'<div style="font-size:28px;line-height:30px">🏠</div>'})}).addTo(m);
+  const pts = [centre];
+  cats.forEach(([c,l]) => l.forEach(p => { L.marker([p.lat, p.lng], {icon: _iconeInfra(c)}).bindPopup(`<b>${esc(p.nom)}</b><br/>${_distTexte(p.distance_m)}`).addTo(m); pts.push([p.lat, p.lng]); }));
+  if(pts.length > 1) m.fitBounds(pts, {padding:[20,20], maxZoom:16});
+  (window._autourCartes = window._autourCartes || {})[idCarte] = m;
+  setTimeout(() => m.invalidateSize(), 250);
 }
 
 async function basculerDisponibilite(id, bouton){
