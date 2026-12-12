@@ -13,3 +13,9 @@ tuiles/*
 # certificats HTTPS (scripts/activer-https.sh) : jamais dans le dépôt
 certificats/*
 !certificats/.gitkeep
+
+# application mobile : dépendances et projet Android générés par la construction
+mobile/node_modules/
+mobile/android/
+*.jks
+*.keystore

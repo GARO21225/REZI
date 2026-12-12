@@ -1,0 +1,1 @@
+{"natif_min": 0, "_note": "versionCode (numéro de build) de la PREMIÈRE APK qui contient un nouveau module natif / permission. Les applis plus anciennes ne reçoivent alors plus de mise à jour d'interface et sont invitées à installer la nouvelle APK."}

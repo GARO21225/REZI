@@ -1,0 +1,19 @@
+{
+  "name": "rezi-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application Android de REZI : le site embarqué, mis à jour depuis le serveur (même système que rzi-camp).",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
+    "@capgo/capacitor-updater": "^8.54.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,14 +1,30 @@
-# Site public REZI (index.html) + configuration nginx, COPIÉS dans l'image.
+# Site public REZI (index.html) + configuration nginx, COPIÉS dans l'image, et publication de l'interface
+# pour l'application installée (même mécanisme que rzi-camp) :
+#   /mobile/version.json          { version, url, sha256, natif_min }
+#   /mobile/bundle-<version>.zip  l'interface (index.html + manifest.json) que l'APK télécharge
+# version = horodatage AAAAMMJJHHMMSS de la construction (l'appli ne revient jamais en arrière).
 #
-# Avant : ces fichiers étaient montés un par un depuis le dépôt (volumes « ./index.html:… »). Or `git pull`
-# remplace le fichier (nouvel inode) et le conteneur gardait l'ANCIEN ; `docker compose up -d --build` ne
-# recréait pas ce conteneur (rien de changé dans sa configuration) → le site restait figé sur sa première
-# version, quelles que soient les mises à jour. Désormais toute modification reconstruit l'image et
-# `docker compose up -d --build` redémarre le conteneur avec la nouvelle version.
+# Les fichiers ne sont plus montés un par un depuis le dépôt : après `git pull` le conteneur gardait
+# l'ANCIENNE version (site figé). Toute modification reconstruit l'image.
+FROM alpine:3.20 AS interface
+RUN apk add --no-cache zip
+WORKDIR /travail
+COPY index.html manifest.json mobile/natif-min.json ./
+RUN set -e; V=$(date -u +%Y%m%d%H%M%S); \
+    sed -i "s/__REZI_VERSION__/$V/" index.html; \
+    mkdir -p paquet publie/mobile; cp index.html manifest.json paquet/; \
+    (cd paquet && zip -qr "../publie/mobile/bundle-$V.zip" .); \
+    SHA=$(sha256sum "publie/mobile/bundle-$V.zip" | cut -d' ' -f1); \
+    NMIN=$(sed -n 's/.*"natif_min": *\([0-9]*\).*/\1/p' natif-min.json); \
+    printf '{"version":"%s","url":"/mobile/bundle-%s.zip","sha256":"%s","natif_min":%s}\n' "$V" "$V" "$SHA" "${NMIN:-0}" \
+      > publie/mobile/version.json; \
+    cp index.html publie/; cat publie/mobile/version.json
+
 FROM nginx:alpine
-COPY index.html manifest.json sw.js /usr/share/nginx/legacy/
+COPY --from=interface /travail/publie/ /usr/share/nginx/legacy/
+COPY manifest.json sw.js /usr/share/nginx/legacy/
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx/site.conf /etc/nginx/rezi/site.conf
 COPY nginx/https.conf.modele /etc/nginx/rezi/https.conf.modele
 COPY nginx/activer-https.sh /docker-entrypoint.d/40-rezi-https.sh
-RUN chmod 755 /docker-entrypoint.d/40-rezi-https.sh && nginx -t -c /etc/nginx/nginx.conf 2>/dev/null || true
+RUN chmod 755 /docker-entrypoint.d/40-rezi-https.sh

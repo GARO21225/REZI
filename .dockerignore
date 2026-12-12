@@ -8,3 +8,4 @@
 !nginx/site.conf
 !nginx/https.conf.modele
 !nginx/activer-https.sh
+!mobile/natif-min.json
