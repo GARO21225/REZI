@@ -98,8 +98,19 @@ def importer(db: Session, elements: Iterable[dict]) -> dict:
     return {"ajoutes": ajoutes, "deja_presents": presents, "ignores": ignores}
 
 
-def telecharger(requete: str = REQUETE_CI, url: str = OVERPASS) -> list:
+# Serveurs Overpass publics : le premier refuse parfois les grosses requêtes (429 / 504) ; on essaie le suivant.
+SERVEURS_OVERPASS = (OVERPASS, "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter")
+
+
+def telecharger(requete: str = REQUETE_CI, url: str = None) -> list:
     import httpx
-    r = httpx.post(url, data={"data": requete}, timeout=1000, headers={"User-Agent": "REZI (import des infrastructures)"})
-    r.raise_for_status()
-    return r.json().get("elements", [])
+    erreurs = []
+    for adresse in ((url,) if url else SERVEURS_OVERPASS):
+        try:
+            r = httpx.post(adresse, data={"data": requete}, timeout=1000,
+                           headers={"User-Agent": "REZI (import des infrastructures)"})
+            r.raise_for_status()
+            return r.json().get("elements", [])
+        except Exception as e:   # serveur saturé ou injoignable : le suivant
+            erreurs.append(f"{adresse} : {e}")
+    raise RuntimeError("OpenStreetMap (Overpass) injoignable — " + " | ".join(erreurs))

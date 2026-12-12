@@ -6,6 +6,9 @@ class Reservation {
   final DateTime dateFin;
   final double montant;
   final String statut; // en_attente, confirmee, refusee, annulee, terminee
+  final int nbPersonnes;
+  final Map<String, dynamic>? detailPrix;   // devis figé par le serveur à la réservation
+  final double? montantRemboursable;        // après annulation, selon les conditions
 
   Reservation({
     required this.id,
@@ -15,7 +18,12 @@ class Reservation {
     required this.dateFin,
     required this.montant,
     required this.statut,
+    this.nbPersonnes = 1,
+    this.detailPrix,
+    this.montantRemboursable,
   });
+
+  static double _nb(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
 
   factory Reservation.fromJson(Map<String, dynamic> json) => Reservation(
         id: json['id'].toString(),
@@ -23,9 +31,14 @@ class Reservation {
         residenceTitre: json['residence_titre'] ?? json['titre'] ?? '',
         dateDebut: DateTime.parse(json['date_debut']),
         dateFin: DateTime.parse(json['date_fin']),
-        montant: (json['montant'] ?? 0).toDouble(),
+        montant: _nb(json['montant'] ?? json['prix_total']),
         statut: json['statut'] ?? 'en_attente',
+        nbPersonnes: (json['nb_personnes'] as num?)?.toInt() ?? 1,
+        detailPrix: json['detail_prix'] as Map<String, dynamic>?,
+        montantRemboursable: json['montant_remboursable'] == null ? null : _nb(json['montant_remboursable']),
       );
+
+  bool get annulable => (statut == 'en_attente' || statut == 'confirmee') && dateDebut.isAfter(DateTime.now());
 }
 
 class Avis {

@@ -41,7 +41,30 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final c = items[i];
+              // Appui long : supprimer la conversation POUR MOI (l'autre personne garde la sienne)
               return ListTile(
+                onLongPress: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Supprimer cette conversation ?'),
+                      content: const Text('Elle disparaît de votre messagerie ; les autres participants la gardent.'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Garder')),
+                        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
+                      ],
+                    ),
+                  );
+                  if (ok != true) return;
+                  try {
+                    await _api.supprimerConversation(c.id);
+                    if (!context.mounted) return;
+                    setState(() => _future = _api.fetchConversations());
+                  } catch (e) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                  }
+                },
                 leading: ReziAvatar(initials: c.autreUtilisateur.isNotEmpty ? c.autreUtilisateur[0] : '?'),
                 title: Text(c.autreUtilisateur),
                 subtitle: c.dernierMessage != null

@@ -6,10 +6,15 @@ import '../models/residence.dart';
 import '../models/extra_models.dart';
 import '../services/api_service.dart';
 import '../theme/rezi_theme.dart';
+import '../widgets/residence_card.dart' show ResidenceCard;
+import 'package:intl/intl.dart';
 
 class ResidenceDetailScreen extends StatefulWidget {
   final String id;
-  const ResidenceDetailScreen({super.key, required this.id});
+  /// Dates et voyageurs déjà choisis dans la recherche (repris dans la réservation).
+  final DateTimeRange? dates;
+  final int voyageurs;
+  const ResidenceDetailScreen({super.key, required this.id, this.dates, this.voyageurs = 1});
 
   @override
   State<ResidenceDetailScreen> createState() => _ResidenceDetailScreenState();
@@ -27,21 +32,138 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
   void initState() {
     super.initState();
     _future = _api.fetchResidence(widget.id);
+    _autour = _chargerAutour();
+    _api.isLoggedIn.then((ok) async {
+      if (!ok) return;
+      try {
+        final f = await _api.fetchFavoris();
+        if (mounted) setState(() => _favori = f.any((x) => x.id == widget.id));
+      } catch (_) {}
+    });
   }
 
+  late Future<Map<String, dynamic>> _autour;
+
+  Future<Map<String, dynamic>> _chargerAutour() async {
+    try {
+      final r = await _future;
+      if (r.latitude == 0 && r.longitude == 0) return {};
+      return await _api.autour(r.latitude, r.longitude);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _basculerFavori() async {
+    if (!await _api.isLoggedIn) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connectez-vous pour enregistrer vos favoris')));
+      }
+      return;
+    }
+    final v = !_favori;
+    setState(() => _favori = v);
+    try {
+      await _api.toggleFavori(widget.id, v);
+    } catch (_) {
+      if (mounted) setState(() => _favori = !v);
+    }
+  }
+
+  /// Réservation : dates + voyageurs, puis le DÉTAIL DU PRIX CALCULÉ PAR LE SERVEUR (nuits, réduction,
+  /// ménage, séjour minimum, disponibilité) avant de confirmer. Avant : dates seules, prix jamais montré.
   Future<void> _reserver(BuildContext context, Residence r) async {
+    if (!await _api.isLoggedIn) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connectez-vous pour réserver')));
+      }
+      return;
+    }
+    if (!context.mounted) return;
     final now = DateTime.now();
-    final range = await showDateRangePicker(
+    DateTimeRange? dates = widget.dates;
+    dates ??= await showDateRangePicker(
       context: context,
-      firstDate: now,
+      firstDate: DateTime(now.year, now.month, now.day),
       lastDate: now.add(const Duration(days: 365)),
+      helpText: 'Arrivée → départ',
     );
-    if (range == null || !context.mounted) return;
+    if (dates == null || !context.mounted) return;
+    var voyageurs = widget.voyageurs.clamp(1, r.capacite < 1 ? 1 : r.capacite);
+    Future<Devis> chiffrer() => _api.devis(r.id, dates!.start, dates.end, voyageurs);
+    var devis = chiffrer();
+    final confirme = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, maj) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: FutureBuilder<Devis>(
+            future: devis,
+            builder: (ctx, snap) {
+              final d = snap.data;
+              final t = Theme.of(ctx).textTheme;
+              String f(double v) => ResidenceCard.prix(v, r.devise);
+              Widget ligne(String a, String b, {Color? c, bool gras = false}) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(children: [
+                      Expanded(child: Text(a, style: TextStyle(color: c, fontWeight: gras ? FontWeight.w700 : null))),
+                      Text(b, style: TextStyle(color: c, fontWeight: gras ? FontWeight.w700 : null)),
+                    ]),
+                  );
+              return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(r.titre, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Text('${DateFormat('d MMM', 'fr_FR').format(dates!.start)} → ${DateFormat('d MMM yyyy', 'fr_FR').format(dates.end)}',
+                    style: t.bodyMedium),
+                const SizedBox(height: 10),
+                Row(children: [
+                  const Expanded(child: Text('Voyageurs', style: TextStyle(fontWeight: FontWeight.w600))),
+                  IconButton(tooltip: 'Moins', onPressed: voyageurs > 1 ? () => maj(() { voyageurs--; devis = chiffrer(); }) : null,
+                      icon: const Icon(Icons.remove_circle_outline)),
+                  Text('$voyageurs', style: t.titleMedium),
+                  IconButton(tooltip: 'Plus', onPressed: voyageurs < r.capacite ? () => maj(() { voyageurs++; devis = chiffrer(); }) : null,
+                      icon: const Icon(Icons.add_circle_outline)),
+                ]),
+                const Divider(),
+                if (snap.connectionState == ConnectionState.waiting)
+                  const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+                else if (snap.hasError)
+                  Text(snap.error.toString().replaceFirst('Exception: ', ''), style: const TextStyle(color: ReziTokens.danger))
+                else if (d != null) ...[
+                  ligne('${f(d.prixParNuit)} × ${d.nuits} nuit${d.nuits > 1 ? 's' : ''}', f(d.sousTotal)),
+                  if (d.reduction > 0) ligne('${d.reductionLibelle ?? 'Réduction'} (−${d.reductionPct} %)', '− ${f(d.reduction)}', c: ReziTokens.success),
+                  if (d.fraisMenage > 0) ligne('Frais de ménage', f(d.fraisMenage)),
+                  const Divider(),
+                  ligne('Total', f(d.total), gras: true),
+                  const SizedBox(height: 4),
+                  Text(d.instantanee ? 'Confirmée immédiatement · aucun frais caché' : "Envoyée à l'hôte, qui confirme · aucun frais caché",
+                      style: t.bodySmall),
+                  if (!d.disponible)
+                    const Padding(padding: EdgeInsets.only(top: 6),
+                        child: Text('Ces dates ne sont plus disponibles.', style: TextStyle(color: ReziTokens.danger))),
+                ],
+                const SizedBox(height: 16),
+                ReziPrimaryButton(
+                  label: d == null ? 'Réserver' : (d.instantanee ? 'Réserver — ${f(d.total)}' : 'Demander — ${f(d.total)}'),
+                  fullWidth: true,
+                  onPressed: (d != null && d.disponible) ? () => Navigator.pop(ctx, true) : null,
+                ),
+              ]);
+            },
+          ),
+        ),
+      ),
+    );
+    if (confirme != true || !context.mounted) return;
     try {
       final reservation = await _api.creerReservation(
-        residenceId: r.id, debut: range.start, fin: range.end,
+        residenceId: r.id, debut: dates.start, fin: dates.end, nbPersonnes: voyageurs,
       );
       if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(reservation.statut == 'confirmee' ? 'Réservation confirmée' : "Demande envoyée à l'hôte"),
+      ));
       await _proposerPaiement(context, reservation);
     } catch (e) {
       if (!context.mounted) return;
@@ -224,7 +346,7 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
                           bottom: 26, left: 16,
                           child: Row(
                             children: [
-                              if (r.note != null)
+                              if (r.note != null && r.nbAvis > 0)
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                   decoration: BoxDecoration(
@@ -292,7 +414,7 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
                                   ],
                                 ),
                               ),
-                              if (r.note != null)
+                              if (r.note != null && r.nbAvis > 0)
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                   decoration: BoxDecoration(
@@ -314,7 +436,7 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
                           // ── Équipements clés (icônes rapides, façon référence 3) ──
                           Row(
                             children: [
-                              _InfoPill(icon: Icons.home_work_outlined, label: r.type),
+                              _InfoPill(icon: Icons.home_work_outlined, label: ResidenceCard.libelleType(r.type)),
                               const SizedBox(width: 10),
                               _InfoPill(
                                 icon: r.disponible ? Icons.check_circle_outline : Icons.cancel_outlined,
@@ -343,6 +465,63 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
                             ),
                           ],
                           const SizedBox(height: 24),
+                          // ── Bon à savoir (réglé par l'hôte) ──
+                          Text('Bon à savoir', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 8),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            _InfoPill(
+                              icon: r.reservationInstantanee ? Icons.bolt_rounded : Icons.mark_email_unread_outlined,
+                              label: r.reservationInstantanee ? 'Réservation instantanée' : "Sur demande : l'hôte confirme",
+                            ),
+                            _InfoPill(icon: Icons.schedule_rounded, label: 'Arrivée dès ${r.heureArrivee} · départ avant ${r.heureDepart}'),
+                            _InfoPill(icon: Icons.group_outlined, label: '${r.capacite} voyageur${r.capacite > 1 ? 's' : ''} · ${r.nbChambres} ch.'),
+                            if (r.sejourMinNuits > 1) _InfoPill(icon: Icons.nights_stay_outlined, label: '${r.sejourMinNuits} nuits minimum'),
+                            if (r.reductionSemainePct > 0) _InfoPill(icon: Icons.percent_rounded, label: '−${r.reductionSemainePct} % dès 7 nuits'),
+                            if (r.reductionMoisPct > 0) _InfoPill(icon: Icons.percent_rounded, label: '−${r.reductionMoisPct} % dès 28 nuits'),
+                            if (r.fraisMenage > 0) _InfoPill(icon: Icons.cleaning_services_outlined, label: 'Ménage ${ResidenceCard.prix(r.fraisMenage, r.devise)}'),
+                          ]),
+                          if (r.conditionsAnnulation != null) ...[
+                            const SizedBox(height: 10),
+                            Text('Annulation : ${r.conditionsAnnulation}', style: Theme.of(context).textTheme.bodyMedium),
+                          ],
+                          if ((r.regles ?? '').isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text('Règlement intérieur', style: Theme.of(context).textTheme.titleSmall),
+                            Text(r.regles!, style: Theme.of(context).textTheme.bodyMedium),
+                          ],
+                          const SizedBox(height: 24),
+                          // ── Autour du logement (OpenStreetMap) ──
+                          FutureBuilder<Map<String, dynamic>>(
+                            future: _autour,
+                            builder: (context, snap) {
+                              final proches = (snap.data?['plus_proches'] as Map?)?.cast<String, dynamic>() ?? {};
+                              if (proches.isEmpty) return const SizedBox.shrink();
+                              const libelles = {
+                                'ecole': ('🏫', 'École'), 'sante': ('🏥', 'Santé'), 'marche': ('🛒', 'Marché'),
+                                'commerce': ('🏬', 'Commerce'), 'transport': ('🚌', 'Transport'), 'banque': ('🏦', 'Banque'),
+                                'lieu_culte': ('⛪', 'Lieu de culte'), 'securite': ('👮', 'Sécurité'),
+                                'administration': ('🏛️', 'Administration'), 'loisirs': ('🌳', 'Loisirs'),
+                              };
+                              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('Autour du logement', style: Theme.of(context).textTheme.titleMedium),
+                                const SizedBox(height: 6),
+                                ...proches.entries.map((e) {
+                                  final p = e.value as Map<String, dynamic>;
+                                  final lib = libelles[e.key] ?? ('📍', e.key);
+                                  final dm = (p['distance_m'] as num).toInt();
+                                  return ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Text(lib.$1, style: const TextStyle(fontSize: 20)),
+                                    title: Text('${lib.$2} · ${p['nom']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    trailing: Text(dm >= 1000 ? '${(dm / 1000).toStringAsFixed(1).replaceAll('.', ',')} km' : '$dm m'),
+                                  );
+                                }),
+                                Text('© contributeurs OpenStreetMap', style: Theme.of(context).textTheme.bodySmall),
+                                const SizedBox(height: 24),
+                              ]);
+                            },
+                          ),
                           Text('Localisation', style: Theme.of(context).textTheme.titleMedium),
                           const SizedBox(height: 10),
                           SizedBox(
@@ -455,12 +634,10 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
                     ),
                     Row(
                       children: [
-                        ReziGhostIconButton(icon: Icons.ios_share_rounded, onTap: () {}),
-                        const SizedBox(width: 8),
                         ReziGhostIconButton(
                           icon: _favori ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                           iconColor: _favori ? ReziTokens.danger : ReziTokens.primary,
-                          onTap: () => setState(() => _favori = !_favori),
+                          onTap: _basculerFavori,
                           animateScale: _favori,
                         ),
                       ],
@@ -507,12 +684,12 @@ class _ResidenceDetailScreenState extends State<ResidenceDetailScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 12),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Icon(Icons.calendar_today_rounded, size: 14, color: Colors.white70),
-                                  SizedBox(width: 6),
+                                children: [
+                                  const Icon(Icons.calendar_today_rounded, size: 14, color: Colors.white70),
+                                  const SizedBox(width: 6),
                                   Flexible(
-                                    child: Text('Choisir les dates',
-                                        style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                                    child: Text(widget.dates == null ? 'Choisir les dates' : '${DateFormat('d MMM', 'fr_FR').format(widget.dates!.start)} → ${DateFormat('d MMM', 'fr_FR').format(widget.dates!.end)}',
+                                        style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
                                         overflow: TextOverflow.ellipsis),
                                   ),
                                 ],

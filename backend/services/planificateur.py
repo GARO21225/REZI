@@ -130,6 +130,16 @@ def executer_une_fois() -> dict:
 VERROU_OSM = 724_133_002
 
 
+def _noter_etat(marque: str, etat: dict):
+    """Résultat du dernier import, lu par /api/sig/infrastructures/etat (diagnostic depuis le site ou curl)."""
+    import json
+    try:
+        with open(marque + ".etat.json", "w") as f:
+            json.dump(etat, f, ensure_ascii=False)
+    except OSError:
+        pass
+
+
 def infrastructures_si_besoin(maintenant: datetime = None) -> dict:
     """Écoles, santé, marchés… de la Côte d'Ivoire (OpenStreetMap) : importés AUTOMATIQUEMENT la première fois,
     puis mis à jour une fois par mois (rien n'est jamais supprimé ni ajouté deux fois). Avant, il fallait lancer
@@ -158,9 +168,14 @@ def infrastructures_si_besoin(maintenant: datetime = None) -> dict:
                     return {"statut": "à jour"}
                 with open(marque, "w") as f:          # noté AVANT : un échec n'est pas retenté à chaque passage
                     f.write(maintenant.isoformat())
-                logger.info("Infrastructures : téléchargement OpenStreetMap…")
-                r = osm.importer(db, osm.telecharger())
-                logger.info("Infrastructures : %s", r)
+                logger.warning("Infrastructures : téléchargement OpenStreetMap…")
+                try:
+                    r = osm.importer(db, osm.telecharger())
+                except Exception as e:
+                    _noter_etat(marque, {"statut": "échec", "le": maintenant.isoformat(), "erreur": str(e)[:500]})
+                    raise
+                _noter_etat(marque, {"statut": "importé", "le": maintenant.isoformat(), **r})
+                logger.warning("Infrastructures : %s", r)
                 return {"statut": "importé", **r}
             finally:
                 db.close()

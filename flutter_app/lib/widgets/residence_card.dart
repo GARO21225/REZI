@@ -5,12 +5,16 @@ import '../theme/rezi_theme.dart';
 
 /// Card éditoriale minimaliste, façon référence : pas de cadre, photo pleine,
 /// pastille note en haut à gauche, titre + sous-titre en dessous.
+/// Carte d'annonce façon plateformes de réservation : grande photo, favori, étiquettes réelles
+/// (« Instantanée », « Indisponible »), puis titre + note (ou « Nouveau »), lieu, caractéristiques et prix.
 class ResidenceCard extends StatelessWidget {
   final Residence residence;
   final VoidCallback onTap;
   final bool isFavori;
   final ValueChanged<bool>? onToggleFavori;
   final double photoAspectRatio;
+  /// Nombre de nuits choisies dans la recherche : affiche le total indicatif du séjour.
+  final int nuits;
 
   const ResidenceCard({
     super.key,
@@ -19,98 +23,134 @@ class ResidenceCard extends StatelessWidget {
     this.isFavori = false,
     this.onToggleFavori,
     this.photoAspectRatio = 1.0,
+    this.nuits = 0,
   });
 
-  static const _pillColors = [
-    ReziTokens.primary, Color(0xFF7A8B3F), Color(0xFFC98A4B), ReziTokens.primaryLight,
-  ];
+  static String prix(double v, [String devise = 'XOF']) {
+    final s = v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '\u202f');
+    return devise == 'XOF' ? '$s FCFA' : '$s $devise';
+  }
+
+  Widget _etiquette(String texte, {IconData? icone}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(ReziTokens.radiusPill),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 4)],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icone != null) ...[Icon(icone, size: 13, color: ReziTokens.accent), const SizedBox(width: 3)],
+          Text(texte, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ReziTokens.text)),
+        ]),
+      );
+
+  /// Libellé lisible d'un type de logement (l'API renvoie « hotel », « villa »…).
+  static String libelleType(String t) => const {
+        'hotel': 'Hôtel', 'appartement': 'Appartement', 'maison': 'Maison', 'villa': 'Villa', 'studio': 'Studio',
+        'chambre': 'Chambre', 'duplex': 'Duplex',
+      }[t] ?? (t.isEmpty ? 'Logement' : '${t[0].toUpperCase()}${t.substring(1)}');
 
   @override
   Widget build(BuildContext context) {
-    final pillColor = _pillColors[residence.id.hashCode.abs() % _pillColors.length];
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: photoAspectRatio,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(ReziTokens.radiusLg),
-                  child: Hero(
-                    tag: 'residence-photo-${residence.id}',
-                    child: residence.photos.isNotEmpty
-                        ? CachedNetworkImage(
-                            imageUrl: residence.photos.first,
-                            fit: BoxFit.cover,
-                            placeholder: (_, __) => const _ShimmerBox(),
-                            errorWidget: (_, __, ___) => Container(
+    final r = residence;
+    final muted = Theme.of(context).textTheme.bodyMedium;
+    return Semantics(
+      button: true,
+      label: r.titre,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: photoAspectRatio,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(ReziTokens.radiusMd),
+                    child: Hero(
+                      tag: 'residence-photo-${r.id}',
+                      child: r.photos.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: r.photos.first,
+                              fit: BoxFit.cover,
+                              placeholder: (_, __) => const _ShimmerBox(),
+                              errorWidget: (_, __, ___) => Container(
+                                color: ReziTokens.surface2,
+                                child: const Icon(Icons.home_outlined, color: ReziTokens.textMuted, size: 40),
+                              ),
+                            )
+                          : Container(
                               color: ReziTokens.surface2,
-                              child: const Icon(Icons.image_not_supported_outlined, color: ReziTokens.textMuted),
+                              child: const Icon(Icons.home_outlined, color: ReziTokens.textMuted, size: 40),
                             ),
-                          )
-                        : Container(color: ReziTokens.surface2),
-                  ),
-                ),
-                // ── Pastille note, en haut à gauche façon référence ("5.0") ──
-                Positioned(
-                  top: 10, left: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(color: pillColor, borderRadius: BorderRadius.circular(ReziTokens.radiusSm)),
-                    child: Text(
-                      residence.note?.toStringAsFixed(1) ?? '—',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
                     ),
                   ),
-                ),
-                if (!residence.disponible)
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(ReziTokens.radiusLg),
+                  if (!r.disponible) Positioned(top: 12, left: 12, child: _etiquette('Indisponible')),
+                  if (r.reservationInstantanee) Positioned(bottom: 12, left: 12, child: _etiquette('Instantanée', icone: Icons.bolt_rounded)),
+                  if (r.photos.length > 1)
+                    Positioned(
+                      bottom: 12, right: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(ReziTokens.radiusPill)),
+                        child: Text('1 / ${r.photos.length}', style: const TextStyle(color: Colors.white, fontSize: 11)),
                       ),
                     ),
-                  ),
-                // ── Favori discret en haut à droite ──
-                Positioned(
-                  top: 10, right: 10,
-                  child: GestureDetector(
-                    onTap: () => onToggleFavori?.call(!isFavori),
-                    child: AnimatedScale(
-                      scale: isFavori ? 1.15 : 1.0,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutBack,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), shape: BoxShape.circle),
-                        child: Icon(
-                          isFavori ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                          size: 14,
-                          color: isFavori ? ReziTokens.accent : Colors.white,
+                  // ── Favori : zone tactile de 44 px ──
+                  if (onToggleFavori != null)
+                    Positioned(
+                      top: 4, right: 4,
+                      child: IconButton(
+                        tooltip: isFavori ? 'Retirer des favoris' : 'Ajouter aux favoris',
+                        onPressed: () => onToggleFavori!.call(!isFavori),
+                        icon: Container(
+                          width: 34, height: 34,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92), shape: BoxShape.circle,
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 4)],
+                          ),
+                          child: Icon(isFavori ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              size: 18, color: isFavori ? const Color(0xFFE11D48) : ReziTokens.text),
                         ),
                       ),
                     ),
-                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(r.titre, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  r.nbAvis > 0 ? '★ ${r.note!.toStringAsFixed(1).replaceAll('.', ',')} (${r.nbAvis})' : 'Nouveau',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ReziTokens.text),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(residence.titre,
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 2),
-          Text(
-            residence.description?.isNotEmpty == true ? residence.description! : residence.type,
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ],
+            if (r.lieu.isNotEmpty || (r.adresse ?? '').isNotEmpty)
+              Text(r.lieu.isNotEmpty ? r.lieu : r.adresse!, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+            Text('${libelleType(r.type)} · ${r.capacite} voyageur${r.capacite > 1 ? 's' : ''} · ${r.nbChambres} ch.',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+            const SizedBox(height: 4),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: prix(r.prix, r.devise), style: const TextStyle(fontWeight: FontWeight.w700, color: ReziTokens.text)),
+              const TextSpan(text: ' nuit', style: TextStyle(color: ReziTokens.text)),
+              if (nuits > 0)
+                TextSpan(
+                  text: ' · ${prix(r.prix * nuits, r.devise)} pour $nuits nuit${nuits > 1 ? 's' : ''}',
+                  style: const TextStyle(color: ReziTokens.textMuted, decoration: TextDecoration.underline),
+                ),
+            ]), style: const TextStyle(fontSize: 14)),
+          ],
+        ),
       ),
     );
   }
