@@ -107,13 +107,25 @@ class ApiService {
     return token;
   }
 
-  /// Connexion/inscription automatique via Google ou Apple : échange le
-  /// jeton d'ID Firebase contre notre propre JWT.
-  Future<String> socialLogin(String firebaseIdToken) async {
+  /// Identifiants publics Google / Apple configurés sur le serveur (null = bouton masqué).
+  Future<Map<String, String?>> fournisseursConnexion() async {
+    final res = await http.get(Uri.parse('$baseUrl/auth/fournisseurs'));
+    if (res.statusCode != 200) return {'google': null, 'apple': null};
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return {'google': data['google'] as String?, 'apple': data['apple'] as String?};
+  }
+
+  /// Connexion / inscription avec Google ou Apple : le jeton d'identité signé par le
+  /// fournisseur est vérifié par le serveur REZI, qui renvoie notre propre jeton de session.
+  Future<String> socialLogin(String fournisseur, String idToken, {String? prenom, String? nom}) async {
     final res = await http.post(
-      Uri.parse('$baseUrl/auth/social-login'),
+      Uri.parse('$baseUrl/auth/$fournisseur'),
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {'id_token': firebaseIdToken},
+      body: {
+        'id_token': idToken,
+        if (prenom != null && prenom.isNotEmpty) 'prenom': prenom,
+        if (nom != null && nom.isNotEmpty) 'nom': nom,
+      },
     );
     if (res.statusCode != 200) {
       final data = jsonDecode(res.body);

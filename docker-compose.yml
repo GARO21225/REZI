@@ -33,6 +33,8 @@ services:
       FORWARDED_ALLOW_IPS: "*"
       LOG_JSON: ${LOG_JSON:-true}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      APPLE_CLIENT_IDS: ${APPLE_CLIENT_IDS:-}
       RESEND_FROM: ${RESEND_FROM:-}
       # Paiements : disabled tant qu'aucun compte marchand n'est configuré (voir .env.example)
       PAYMENT_MODE: ${PAYMENT_MODE:-disabled}

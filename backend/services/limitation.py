@@ -20,6 +20,7 @@ LIMITES = {
     "reset": (5, 20, 60),           # demandes de code de réinitialisation
     "code": (20, 40, 15),           # saisies de code (en plus des 5 essais par code)
     "residence": (20, 0, 24 * 60),  # annonces publiées par compte et par jour
+    "social": (0, 60, 15),          # connexions Google / Apple par adresse IP
 }
 
 

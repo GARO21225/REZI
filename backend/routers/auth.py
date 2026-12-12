@@ -361,6 +361,52 @@ def social_login(id_token: str = Form(...), db: Session = Depends(get_db)):
     return reponse_connexion(user)
 
 
+def _compte_social(db: Session, email: str, prenom: str, nom: str):
+    user = db.query(User).filter(User.email == email.lower()).first()
+    if not user:
+        user = User(email=email.lower(), prenom=(prenom or "Utilisateur")[:100], nom=(nom or "REZI")[:100],
+                    hashed_password=hash_password(str(uuid.uuid4())),   # mot de passe aléatoire, jamais utilisé
+                    is_verified=True)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    if not user.is_active:
+        raise HTTPException(403, "Compte désactivé")
+    return user
+
+
+@router.get("/fournisseurs")
+def fournisseurs():
+    """Boutons de connexion à afficher (identifiants publics seulement)."""
+    return {"google": settings.GOOGLE_CLIENT_IDS[0] if settings.GOOGLE_CLIENT_IDS else None,
+            "apple": settings.APPLE_CLIENT_IDS[0] if settings.APPLE_CLIENT_IDS else None}
+
+
+@router.post("/google")
+def connexion_google(request: Request, id_token: str = Form(..., max_length=5000), db: Session = Depends(get_db)):
+    """« Continuer avec Google » : jeton d'identité Google → compte REZI (créé à la première connexion)."""
+    from services.connexion_sociale import verifier
+    limiter(db, request, "social")
+    noter(db, "social", request)
+    info = verifier("google", id_token)
+    user = _compte_social(db, info["email"], info["prenom"], info["nom"])
+    journaliser(db, user, "connexion.google", "user", user.id, None, request)
+    return reponse_connexion(user)
+
+
+@router.post("/apple")
+def connexion_apple(request: Request, id_token: str = Form(..., max_length=5000), prenom: Optional[str] = Form(None, max_length=100),
+                    nom: Optional[str] = Form(None, max_length=100), db: Session = Depends(get_db)):
+    """« Continuer avec Apple » : Apple ne transmet le nom qu'à la toute première connexion (hors jeton)."""
+    from services.connexion_sociale import verifier
+    limiter(db, request, "social")
+    noter(db, "social", request)
+    info = verifier("apple", id_token)
+    user = _compte_social(db, info["email"], (prenom or "").strip(), (nom or "").strip())
+    journaliser(db, user, "connexion.apple", "user", user.id, None, request)
+    return reponse_connexion(user)
+
+
 @router.get("/me")
 def me(current_user=Depends(get_current_active_user)):
     return user_to_dict(current_user)
