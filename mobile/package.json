@@ -1,0 +1,14 @@
+{
+  "name": "rezi-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application Android / iOS de REZI : une enveloppe qui affiche LE site du serveur (une seule interface).",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}
