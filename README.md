@@ -115,10 +115,16 @@ L'ancienne adresse `/pro/` y renvoie. Le dossier `web/` ne sert plus que la vitr
 (`/pro/luxe/<id>`), expérience premium volontairement distincte.
 
 
+En production, Luxury 360 est servie par le MÊME serveur que tout REZI, sur le port 8081 :
+`https://<serveur>:8081/pro/luxe/<id>` (nginx, conteneur `frontend`). Aucun autre port à ouvrir.
+
+Développement sur un poste seulement (le 5173 est le port du serveur de développement Vite, jamais utilisé
+sur le serveur) :
+
 ```bash
 cd web
 npm install
-npm run dev        # http://localhost:5173/pro/luxe/<id> (l'API locale est relayée sur /api)
+npm run dev        # poste de développement : http://localhost:5173/pro/luxe/<id>
 npm run build && npx vitest run
 ```
 

@@ -1,13 +1,19 @@
 # Application mobile REZI (Android)
 
-**Une seule interface** : l'application affiche le site du serveur REZI (comme rzi-camp). Toute modification
-du site (`index.html`) est visible dans l'application dès que le serveur est mis à jour — pas besoin de
-réinstaller l'APK. Une nouvelle APK n'est nécessaire que si l'enveloppe elle-même change (nom, icône,
-permissions, adresse du serveur).
+**Même système que rzi-camp — une seule interface** : le site (`index.html`) est embarqué dans l'APK et se
+**met à jour tout seul** depuis le serveur. À chaque mise à jour du site (`docker compose up -d --build`), le
+serveur publie `/mobile/version.json` + `/mobile/bundle-<version>.zip` ; l'application télécharge la version
+plus récente en arrière-plan et l'applique au prochain retour dans l'appli (ou tout de suite : Mon profil →
+Application → « Installer maintenant »). Si une nouvelle interface ne démarre pas, l'appli revient seule à la
+précédente.
+
+Une nouvelle APK n'est nécessaire que si l'enveloppe change (nom, icône, permissions, nouveau module natif,
+adresse du serveur). Dans ce cas, mettre dans `mobile/natif-min.json` le numéro de build de cette APK : les
+anciennes applis ne reçoivent plus d'interface et invitent à installer la nouvelle.
 
 ## Télécharger l'APK
 
-https://github.com/GARO21225/REZI/releases/latest/download/REZI.apk
+https://<serveur>:8081/telecharger/android (renvoie vers https://github.com/GARO21225/REZI/releases/latest/download/REZI.apk)
 
 Construite automatiquement par GitHub (`.github/workflows/android.yml`) à chaque modification de `mobile/`
 sur `main`, ou à la demande (onglet Actions → « Android — APK REZI » → Run workflow).

@@ -8,8 +8,10 @@
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.3",
     "@capacitor/cli": "^6.2.0",
-    "@capacitor/core": "^6.2.0"
+    "@capacitor/core": "^6.2.0",
+    "@capgo/capacitor-updater": "^6.53.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

@@ -3,9 +3,10 @@ name: Android — APK REZI
 # Construit l'APK REZI sur les serveurs GitHub (Java + SDK Android déjà fournis) et la publie en
 # « Release » : lien fixe https://github.com/GARO21225/REZI/releases/latest/download/REZI.apk
 #
-# L'application affiche LE SITE du serveur (mobile/capacitor.config.ts) : une modification du site
-# est visible dans l'application sans nouvelle APK. Une nouvelle construction n'est utile que si
-# l'enveloppe change (mobile/**) ; elle se lance alors toute seule, ou à la demande (Run workflow).
+# Même système que rzi-camp : l'interface (le site, index.html) est EMBARQUÉE dans l'APK et se met à jour
+# toute seule depuis le serveur (/mobile/version.json, publié à chaque mise à jour du site). Une nouvelle APK
+# n'est utile que si l'enveloppe change (mobile/** : nom, icône, permissions, modules natifs) ; elle se
+# construit alors toute seule, ou à la demande (Run workflow).
 
 on:
   workflow_dispatch:
@@ -43,6 +44,12 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci
+      - name: Interface embarquée (le site) + adresse du serveur + version
+        run: |
+          cp ../index.html ../manifest.json www/
+          V=$(date -u +%Y%m%d%H%M%S)
+          sed -i "s/__REZI_VERSION__/$V/; s#window.REZI_SERVEUR = '[^']*'#window.REZI_SERVEUR = '${REZI_URL%/}'#" www/index.html
+          grep -o "window.REZI_SERVEUR = '[^']*'" www/index.html; grep -o "window.REZI_VERSION = '[^']*'" www/index.html
       - name: Projet Android (généré, jamais versionné)
         run: npx cap add android
       - name: Permissions (position pour la carte, appareil photo pour les pièces et les annonces)
@@ -91,4 +98,4 @@ jobs:
           TAG="android-build${{ github.run_number }}"
           gh release create "$TAG" REZI.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "REZI Android — build ${{ github.run_number }}" \
-            --notes "Application Android REZI (affiche le site du serveur ${REZI_URL}). Installation : ouvrir https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/REZI.apk sur le téléphone."
+            --notes "Application Android REZI (interface embarquée, mises à jour automatiques depuis ${REZI_URL}). Installation : ouvrir https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/REZI.apk sur le téléphone."

@@ -2,6 +2,17 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8"/>
+<script>
+// ══ Application installée (APK, comme rzi-camp) ══
+// L'interface est EMBARQUÉE dans l'application et se met à jour toute seule depuis le serveur
+// (/mobile/version.json + /mobile/bundle-<version>.zip, publiés à chaque mise à jour du site).
+// Le serveur est ailleurs que l'interface : <base> fait partir vers lui toutes les adresses
+// relatives (/api, /uploads, /tuiles…). Sur le web, rien ne change.
+window.REZI_SERVEUR = 'https://204.168.229.74:8081';   // remplacé à la construction de l'APK (REZI_URL)
+window.REZI_VERSION = '__REZI_VERSION__';               // horodatage de l'interface, posé par le serveur
+window.REZI_NATIF = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+if (window.REZI_NATIF) document.write('<base href="' + window.REZI_SERVEUR + '/">');
+</script>
   <meta name="color-scheme" content="dark"/>
   <!-- Préconnexion DNS pour les tuiles de carte -->
   <link rel="preconnect" href="https://a.basemaps.cartocdn.com"/>
@@ -3892,7 +3903,8 @@ function renderEquipements(equipements){
 
 // ══ STATE ══
 // ── URL API ──
-const API = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+const API = window.REZI_NATIF ? window.REZI_SERVEUR + '/api'      // application installée : le serveur REZI
+  : (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://localhost:8000/api'
   : '/api';
 let state = {
@@ -7933,6 +7945,51 @@ function onAuthSuccess(data){
   resetSessionTimer(); // Démarrer le timer de session
   if(window._apresConnexion){ const t = window._apresConnexion; window._apresConnexion = null; setTimeout(()=>ouvrirDashboard(t), 400); }
 }
+// ══ Mise à jour de l'interface dans l'application installée (même mécanisme que rzi-camp) ══
+// Au démarrage : confirmer que cette interface fonctionne (sinon, retour automatique à la précédente
+// au bout de 15 s). Puis, au démarrage et à chaque retour dans l'appli (au plus toutes les 15 min) :
+// si le serveur a une interface PLUS RÉCENTE, la télécharger ; elle s'applique au prochain passage en
+// arrière-plan ou redémarrage. Ce qui exige une nouvelle APK : icône, nom, permissions, module natif
+// (version.json → natif_min).
+const majAppli = { etape: 'non_verifiee', detail: '', serveur: '' };
+const _LIBELLES_MAJ = {non_verifiee:'Pas encore vérifiée', verification:'Vérification en cours…', a_jour:'✅ Interface à jour',
+  telechargement:'Téléchargement de la nouvelle version…', prete:'✅ Nouvelle version prête : fermez et rouvrez l\'appli (ou « Installer maintenant »)',
+  nouvelle_apk:'Une nouvelle version de l\'application est nécessaire : téléchargez la dernière APK', erreur:'❌ Échec de la vérification'};
+async function verifierMajAppli(force){
+  const P = window.Capacitor && window.Capacitor.Plugins, U = P && P.CapacitorUpdater;
+  if(!window.REZI_NATIF || !U) return;
+  if(!force && Date.now() - (verifierMajAppli._dernier || 0) < 15*60*1000) return;
+  verifierMajAppli._dernier = Date.now();
+  try {
+    majAppli.etape = 'verification';
+    const r = await fetch(window.REZI_SERVEUR + '/mobile/version.json', {cache:'no-store'});
+    if(!r.ok) throw new Error('version.json : HTTP ' + r.status);
+    const m = await r.json(); majAppli.serveur = String(m.version || '');
+    if(!m.version || !m.url || String(m.version) <= String(window.REZI_VERSION)){ majAppli.etape = 'a_jour'; return; }
+    const info = P.App ? await P.App.getInfo().catch(()=>null) : null;
+    if(info && Number(info.build) < Number(m.natif_min || 0)){ majAppli.etape = 'nouvelle_apk'; return; }
+    const {bundles = []} = await U.list();
+    let b = bundles.find(x => x.version === String(m.version) && x.status !== 'error');
+    if(!b){ majAppli.etape = 'telechargement';
+      b = await U.download({url: /^https?:/.test(m.url) ? m.url : window.REZI_SERVEUR + m.url, version: String(m.version), ...(m.sha256 ? {checksum: m.sha256} : {})}); }
+    await U.next({id: b.id});
+    majAppli.etape = 'prete';
+    const {bundle: actuel} = await U.current();
+    bundles.forEach(x => { if(x.id !== b.id && x.id !== (actuel && actuel.id) && x.id !== 'builtin') U.delete({id: x.id}).catch(()=>{}); });
+  } catch(e){ majAppli.etape = 'erreur'; majAppli.detail = String(e && e.message || e); }
+}
+async function installerMajAppli(){
+  const U = window.Capacitor?.Plugins?.CapacitorUpdater; if(!U) return;
+  const {bundles = []} = await U.list();
+  const b = bundles.filter(x => x.id !== 'builtin' && x.status !== 'error').sort((a,c) => String(c.version).localeCompare(String(a.version)))[0];
+  if(b && String(b.version) > String(window.REZI_VERSION)) await U.set({id: b.id});
+}
+if(window.REZI_NATIF){
+  window.Capacitor?.Plugins?.CapacitorUpdater?.notifyAppReady?.().catch?.(()=>{});
+  window.addEventListener('load', () => setTimeout(() => verifierMajAppli(true), 4000));
+  window.Capacitor?.Plugins?.App?.addListener?.('resume', () => verifierMajAppli(false));
+}
+
 // Accueil : la LISTE des logements par défaut (comme les plateformes de réservation), la carte à un clic.
 // Le dernier choix de la personne est retenu.
 window.addEventListener('load', () => {
@@ -9841,6 +9898,15 @@ function renderDashTab(tab,u,myProps){
       ${_badgePieces(u)}
     </div>
 
+    ${window.REZI_NATIF ? `<div style="background:var(--surface2);border-radius:12px;padding:16px;margin-bottom:16px" id="bloc-appli">
+      <div style="font-size:14px;font-weight:700;margin-bottom:6px">📱 Application</div>
+      <div style="font-size:12px;color:var(--text-muted)">Version de l'interface : <b>${esc(window.REZI_VERSION)}</b></div>
+      <div style="font-size:12px;margin-top:4px" id="etat-maj">${esc(_LIBELLES_MAJ[majAppli.etape] || majAppli.etape)}${majAppli.detail ? ' — ' + esc(majAppli.detail) : ''}</div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" onclick="verifierMajAppli(true).then(()=>switchDashTab('profil'))">Vérifier les mises à jour</button>
+        ${majAppli.etape === 'prete' ? '<button class="btn btn-primary btn-sm" onclick="installerMajAppli()">Installer maintenant</button>' : ''}
+      </div></div>` : (/Android/i.test(navigator.userAgent) ? `<a class="btn btn-outline" style="display:block;text-align:center;margin-bottom:16px" href="/telecharger/android">📱 Télécharger l'application Android</a>` : '')}
+
     <!-- Vérification d'identité : pièces envoyées au serveur, contrôlées par un administrateur -->
     <div style="background:var(--surface2);border-radius:12px;padding:16px;margin-bottom:16px" id="bloc-pieces">
       <div style="font-size:14px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px">🪪 Vérification d'identité</div>
@@ -11358,7 +11424,7 @@ async function calendrierHote(id){
   document.getElementById('modal-annonce')?.remove();
   const fond = document.createElement('div'); fond.id = 'modal-annonce';
   fond.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px';
-  const lienExport = location.origin + c.ical_export;
+  const lienExport = (window.REZI_NATIF ? window.REZI_SERVEUR : location.origin) + c.ical_export;
   const ligne = (a, b) => `<div class="resa-row" style="gap:6px;align-items:center"><div style="flex:1;font-size:12px">${a}</div>${b||''}</div>`;
   fond.innerHTML = `<div class="modal" style="max-width:560px;width:100%;max-height:92vh;overflow:auto;position:relative">
     <button type="button" class="modal-close" onclick="document.getElementById('modal-annonce').remove()" aria-label="Fermer">×</button>
@@ -11495,7 +11561,9 @@ function connectWS() {
   if(!state.token || !state.user) return;
   if(ws && ws.readyState === WebSocket.OPEN) return;
 
-  const wsUrl = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  const wsUrl = window.REZI_NATIF
+    ? `${window.REZI_SERVEUR.replace(/^http/, 'ws')}/api/messages/ws/${state.user.id}?token=${state.token}`
+    : (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
     ? `ws://localhost:8000/api/messages/ws/${state.user.id}?token=${state.token}`
     : `wss://${window.location.host}/api/messages/ws/${state.user.id}?token=${state.token}`;
 
@@ -11747,6 +11815,7 @@ async function requestNotifPermission() {
 
 async function enregistrerTokenFCM() {
   if(!fcmMessaging || !state.token) return;
+  if(window.REZI_NATIF) return;   // application installée : pas de service worker web
   try {
     // Enregistrer le Service Worker Firebase
     const registration = await navigator.serviceWorker.register('/sw.js');
