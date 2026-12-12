@@ -1520,6 +1520,12 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 }
 /* Fenêtres ouvertes PAR-DESSUS la fiche d'un logement (même niveau 2000 sinon : elles restaient cachées derrière) */
 #modal-verify-id, #modal-paiement { z-index: 2100; }
+.connexion-sociale{margin-top:12px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.sep-ou{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:11px}
+.sep-ou::before,.sep-ou::after{content:"";flex:1;height:1px;background:var(--border)}
+.cs-google{display:flex;justify-content:center;min-height:40px}
+.cs-apple{width:100%;padding:10px;background:#000;color:#fff;border:1px solid #000;border-radius:999px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.cs-apple span::before{content:"";font-family:-apple-system,system-ui,sans-serif;font-size:17px}
 .msg-suppr { background:none; border:0; cursor:pointer; font-size:10px; opacity:.55; padding:0 0 0 4px; }
 .msg-suppr:hover, .msg-suppr:focus-visible { opacity:1; }
 .avis-card {
@@ -3245,6 +3251,11 @@ body.rayon-mode #map * { cursor: crosshair !important; }
       <div class="form-group"><label>Email</label><input type="email" id="login-email" placeholder="votre@email.com"/></div>
       <div class="form-group"><label>Mot de passe</label><input type="password" id="login-password" placeholder="••••••••"/></div>
       <button class="btn btn-primary" style="width:100%;padding:12px" onclick="login()">Se connecter</button>
+      <div class="connexion-sociale" data-zone="login" style="display:none">
+        <div class="sep-ou"><span>ou</span></div>
+        <div class="cs-google"></div>
+        <button type="button" class="btn cs-apple" style="display:none" onclick="connexionApple()"><span aria-hidden="true"></span> Continuer avec Apple</button>
+      </div>
       <div style="text-align:center;margin-top:10px">
         <button onclick="setTab('tab-forgot')" 
           style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif">
@@ -3308,6 +3319,11 @@ body.rayon-mode #map * { cursor: crosshair !important; }
       <input type="hidden" id="reg-role" value="usager"/>
 
       <button class="btn btn-primary" style="width:100%;padding:12px" onclick="register()">Créer mon compte</button>
+      <div class="connexion-sociale" data-zone="register" style="display:none">
+        <div class="sep-ou"><span>ou</span></div>
+        <div class="cs-google"></div>
+        <button type="button" class="btn cs-apple" style="display:none" onclick="connexionApple()"><span aria-hidden="true"></span> Continuer avec Apple</button>
+      </div>
     </div>
   </div>
 </div>
@@ -3330,7 +3346,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
     <div class="form-group"><label>Titre</label><input type="text" id="res-titre" placeholder="Bel appartement au Plateau"/></div>
     <div class="form-group"><label>Description</label><textarea id="res-desc" placeholder="Décrivez votre logement..."></textarea></div>
     <div class="form-row">
-      <div class="form-group"><label>Adresse</label><input type="text" id="res-adresse" placeholder="Rue Mozart, Cocody"/></div>
+      <div class="form-group"><label>Adresse *</label><input type="text" id="res-adresse" placeholder="Rue Mozart, Cocody" required/></div>
       <div class="form-group"><label>Ville</label><input type="text" id="res-ville" placeholder="Abidjan"/></div>
     </div>
     <!-- ══ BLOC GPS INTELLIGENT ══ -->
@@ -3390,7 +3406,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
           <option value="duplex">🏠 Duplex</option>
         </select>
       </div>
-      <div class="form-group"><label>Prix/nuit (FCFA)</label><input type="number" id="res-prix" placeholder="25000"/></div>
+      <div class="form-group"><label>Prix/nuit (FCFA) *</label><input type="number" id="res-prix" min="1" placeholder="25000" required/></div>
     </div>
     <div class="form-row">
       <div class="form-group"><label>Capacité</label><input type="number" id="res-capacite" value="2" min="1"/></div>
@@ -3489,6 +3505,39 @@ function nettoyerDonnees(v){
   return v;
 }
 // Échappement explicite (idempotent : n'échappe pas deux fois une donnée déjà nettoyée).
+// Message d'erreur lisible depuis une réponse de l'API. FastAPI renvoie parfois une LISTE d'erreurs de
+// champ ({detail:[{loc:['body','adresse'],msg:'Field required'}]}) : affichée telle quelle, elle donnait
+// « [object Object] » à l'écran.
+const _CHAMPS_LISIBLES = {titre:'le titre', adresse:"l'adresse", ville:'la ville', latitude:'la position sur la carte', longitude:'la position sur la carte',
+  type_logement:'le type de logement', prix_par_nuit:'le prix par nuit', capacite:'la capacité', nb_chambres:'le nombre de chambres',
+  nb_salles_bain:'le nombre de salles de bain', photo_facade:'la photo de façade', email:"l'e-mail", password:'le mot de passe',
+  mot_de_passe:'le mot de passe', telephone:'le téléphone', montant:'le montant', date_debut:"la date d'arrivée", date_fin:'la date de départ',
+  nom:'le nom', prenom:'le prénom', description:'la description', superficie:'la superficie'};
+function messageErreur(data, defaut){
+  const d = data && data.detail;
+  if(typeof d === 'string' && d) return d;
+  if(Array.isArray(d) && d.length){
+    return d.slice(0,3).map(e=>{
+      const champ = (e.loc||[]).filter(x=>!['body','query','path'].includes(x)).pop();
+      const nom = _CHAMPS_LISIBLES[champ] || (champ ? `« ${champ} »` : 'une donnée');
+      if(e.type==='missing') return `Renseignez ${nom}.`;
+      if(/^(int|float|decimal)_/.test(e.type||'')) return `${nom.charAt(0).toUpperCase()+nom.slice(1)} doit être un nombre.`;
+      return `${nom.charAt(0).toUpperCase()+nom.slice(1)} : ${String(e.msg||'valeur invalide').replace(/^Value error, /,'')}`;
+    }).join(' ');
+  }
+  if(data && typeof data.message === 'string' && data.message) return data.message;
+  return defaut || 'Une erreur est survenue';
+}
+// Réponse JSON… ou page d'erreur (fichier trop lourd, serveur en maintenance) : jamais de plantage du message
+async function lireReponse(resp){
+  const brut = await resp.text();
+  try { return JSON.parse(brut); }
+  catch(e){
+    if(resp.status === 413) return {detail:'Fichier trop lourd : 10 Mo au maximum par envoi (réduisez la taille des photos).'};
+    if(resp.status >= 500) return {detail:'Le serveur est momentanément indisponible, réessayez dans un instant.'};
+    return {detail: resp.ok ? '' : `Erreur ${resp.status}`};
+  }
+}
 function esc(t){
   return String(t??'').replace(/&(?!(amp|lt|gt|quot);)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
@@ -3926,7 +3975,7 @@ async function contacterAgence(bienId, form){
       bien_id:bienId, nom:f.get('nom'), telephone:f.get('telephone')||null, email:f.get('email')||null,
       message:f.get('message')||null, souhaite_visite:!!f.get('visite'), consentement_contact:!!f.get('consentement')})});
     const data=await resp.json().catch(()=>({}));
-    if(!resp.ok)throw new Error(typeof data.detail==='string'?data.detail:'Envoi impossible pour le moment.');
+    if(!resp.ok)throw new Error(messageErreur(data, 'Envoi impossible pour le moment.'));
     closeModal('modal-bien');
     showToast('success','Demande envoyée : le conseiller vous recontacte.');
   }catch(e){
@@ -4039,7 +4088,7 @@ async function ajouterVisite360(bienId,residenceId,form){
   try{
     const resp=await fetch(`${API}/biens/${bienId}/medias`,{method:'POST',headers:{'Authorization':`Bearer ${state.token}`},body:corps});
     const data=await resp.json().catch(()=>({}));
-    if(!resp.ok)throw new Error(typeof data.detail==='string'?data.detail:'Envoi impossible.');
+    if(!resp.ok)throw new Error(messageErreur(data, 'Envoi impossible.'));
     showToast('success','Visite 360° ajoutée.');
     const r=state.residences.find(x=>x.id===residenceId);if(r)chargerImmersionResidence(r);
   }catch(e){showToast('error',e.message);bouton.disabled=false;bouton.textContent='Ajouter';}
@@ -6161,7 +6210,7 @@ async function soumettreAvis() {
       });
       if(!resp.ok) {
         const d = await resp.json().catch(() => ({}));
-        showToast('error', typeof d.detail === 'string' ? d.detail : 'Erreur lors de la publication');
+        showToast('error', messageErreur(d, 'Erreur lors de la publication'));
         return;
       }
     } catch(e) { showToast('error','Erreur réseau, réessayez.'); return; }
@@ -6581,7 +6630,7 @@ async function validerReset() {
     });
     const data = await resp.json().catch(() => ({}));
     hideLoader();
-    if(!resp.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Code invalide');
+    if(!resp.ok) throw new Error(messageErreur(data, 'Code invalide'));
     showToast('success', '🔑 Mot de passe modifié. Connectez-vous.');
     document.getElementById('forgot-etape2').style.display = 'none';
     document.getElementById('forgot-success').style.display = 'none';
@@ -7093,7 +7142,7 @@ function continuerReservationApresVerif() {
         date_fin: d.d2+'T00:00:00',
         nb_personnes: d.nbPers
       })
-    }).then(async r=>{ const data = await r.json().catch(()=>({})); if(!r.ok) throw new Error(typeof data.detail==='string'?data.detail:'Réservation impossible'); return data; })
+    }).then(async r=>{ const data = await r.json().catch(()=>({})); if(!r.ok) throw new Error(messageErreur(data, 'Réservation impossible')); return data; })
     .then(data=>{
       closeModal('modal-detail');
       showToast('success', data.statut==='confirmee' ? '⚡ Réservation confirmée !' : '✉️ Demande envoyée à l\'hôte');
@@ -7215,7 +7264,7 @@ async function changerMotDePasse() {
     });
     const data = await resp.json();
     hideLoader();
-    if(!resp.ok) throw new Error(data.detail || 'Erreur');
+    if(!resp.ok) throw new Error(messageErreur(data, 'Erreur'));
     // Le serveur ferme les autres sessions et renvoie un nouveau jeton pour cet appareil.
     if(data.access_token){ state.token = data.access_token; localStorage.setItem('token', state.token); }
     // Vider les champs
@@ -7328,7 +7377,7 @@ async function confirmerChangementMdpTemp() {
     });
     const data = await resp.json();
     hideLoader();
-    if(!resp.ok) throw new Error(data.detail || 'Erreur');
+    if(!resp.ok) throw new Error(messageErreur(data, 'Erreur'));
     if(data.access_token) state.token = data.access_token;
 
     // Finaliser la connexion
@@ -7402,7 +7451,7 @@ async function changerStatutResa(id, statut) {
       });
       if(!resp.ok) {
         const data = await resp.json().catch(()=>({}));
-        throw new Error(data.detail || 'Erreur serveur');
+        throw new Error(messageErreur(data, 'Erreur serveur'));
       }
     }
     hideLoader();
@@ -7453,7 +7502,59 @@ function showToast(type,msg){
   document.getElementById('toast-container').appendChild(t);
   setTimeout(()=>t.remove(),4000);
 }
-function openModal(id){document.getElementById(id).classList.add('open');}
+function openModal(id){document.getElementById(id).classList.add('open'); if(id==='modal-auth') preparerConnexionSociale();}
+
+// ══ Connexion avec Google / Apple ══
+// Le navigateur obtient un jeton d'identité signé par Google ou Apple ; le serveur REZI le vérifie
+// (signature, destinataire, email vérifié) et ouvre la session. Boutons affichés seulement si le
+// serveur a les identifiants (GOOGLE_CLIENT_IDS / APPLE_CLIENT_IDS dans .env).
+let _fournisseurs = null, _scriptsSociaux = {};
+function _chargerScript(src){
+  return _scriptsSociaux[src] ||= new Promise((ok, ko)=>{ const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+}
+async function preparerConnexionSociale(){
+  if(_fournisseurs === null){
+    try { const r = await fetch(`${API}/auth/fournisseurs`, {signal: AbortSignal.timeout(6000)}); _fournisseurs = r.ok ? await r.json() : {}; }
+    catch(e){ _fournisseurs = null; return; }
+  }
+  const {google, apple} = _fournisseurs || {};
+  if(!google && !apple) return;
+  document.querySelectorAll('.connexion-sociale').forEach(z => z.style.display = '');
+  if(google){
+    try {
+      await _chargerScript('https://accounts.google.com/gsi/client');
+      if(!window._googleInit){ google_init(google); window._googleInit = true; }
+      document.querySelectorAll('.cs-google').forEach(el=>{ if(!el.dataset.rendu){ el.dataset.rendu = '1';
+        window.google.accounts.id.renderButton(el, {theme:'outline', size:'large', shape:'pill', text: el.closest('[data-zone=register]') ? 'signup_with' : 'continue_with', locale:'fr', width: Math.min(360, el.clientWidth || 320)}); } });
+    } catch(e){ document.querySelectorAll('.cs-google').forEach(el=>el.innerHTML='<div style="font-size:11px;color:var(--text-muted)">Google est injoignable pour le moment.</div>'); }
+  }
+  if(apple){
+    document.querySelectorAll('.cs-apple').forEach(b => b.style.display = '');
+    try { await _chargerScript('https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/fr_FR/appleid.auth.js');
+          window.AppleID.auth.init({clientId: apple, scope: 'name email', redirectURI: location.origin + '/', usePopup: true}); } catch(e){}
+  }
+}
+function google_init(clientId){
+  window.google.accounts.id.initialize({client_id: clientId, ux_mode: 'popup', context: 'signin',
+    callback: r => connexionSociale('google', {id_token: r.credential})});
+}
+async function connexionApple(){
+  if(!window.AppleID){ showToast('error','Apple est injoignable pour le moment'); return; }
+  try {
+    const r = await window.AppleID.auth.signIn();
+    const nom = r.user && r.user.name || {};
+    connexionSociale('apple', {id_token: r.authorization.id_token, prenom: nom.firstName || '', nom: nom.lastName || ''});
+  } catch(e){ if(e && e.error !== 'popup_closed_by_user') showToast('error','Connexion Apple interrompue'); }
+}
+async function connexionSociale(fournisseur, champs){
+  const f = new FormData(); Object.entries(champs).forEach(([k,v])=>{ if(v) f.append(k, v); });
+  try {
+    const resp = await fetch(`${API}/auth/${fournisseur}`, {method:'POST', body:f});
+    const data = await lireReponse(resp);
+    if(!resp.ok) throw new Error(messageErreur(data, 'Connexion impossible'));
+    closeModal('modal-auth'); onAuthSuccess(data);
+  } catch(e){ showToast('error', e.message); }
+}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 function setTab(tab){
   document.getElementById('tab-login').classList.toggle('active',tab==='tab-login');
@@ -7572,7 +7673,7 @@ async function login(){
     const resp=await fetch(`${API}/auth/login`,{method:'POST',body:form,signal:AbortSignal.timeout(15000)});
     const data=await resp.json();
     hideLoader();
-    if(!resp.ok) throw new Error(data.detail||'Identifiants incorrects');
+    if(!resp.ok) throw new Error(messageErreur(data, 'Identifiants incorrects'));
     // Si c'est après un reset → afficher bannière changement mdp
     if(hadReset) {
       localStorage.removeItem('rezi_pwd_reset_' + email);
@@ -7628,7 +7729,7 @@ async function register(){
     const data = await resp.json();
     hideLoader();
 
-    if(!resp.ok) throw new Error(data.detail||'Erreur');
+    if(!resp.ok) throw new Error(messageErreur(data, 'Erreur'));
 
     // Afficher le formulaire OTP
     otpState = { email, prenom, enAttente: true };
@@ -7733,7 +7834,7 @@ async function verifierOTP() {
     });
     const data = await resp.json();
     hideLoader();
-    if(!resp.ok) throw new Error(data.detail||'Code incorrect');
+    if(!resp.ok) throw new Error(messageErreur(data, 'Code incorrect'));
     onAuthSuccess(data);
     fermerFormulaireOTP();
     closeModal('modal-auth');
@@ -8352,7 +8453,7 @@ async function afficherDevis(residenceId){
   try {
     const r = await fetch(`${API}/residences/${residenceId}/devis?date_debut=${d1}&date_fin=${d2}&nb_personnes=${nb}`);
     const d = await r.json();
-    if(!r.ok){ el.innerHTML = `<div class="alert alert-error" style="margin-top:8px">${esc(d.detail||'Dates impossibles')}</div>`; if(resume) resume.style.display='none'; return bloquer('Choisissez d\'autres dates'); }
+    if(!r.ok){ el.innerHTML = `<div class="alert alert-error" style="margin-top:8px">${esc(messageErreur(d, 'Dates impossibles'))}</div>`; if(resume) resume.style.display='none'; return bloquer('Choisissez d\'autres dates'); }
     _devisCourant = {...d, residenceId, d1, d2, nb};
     const dev = d.devise;
     el.innerHTML = `<div class="price-breakdown">
@@ -8447,7 +8548,7 @@ async function confirmerPaiement(){
         })
       });
       const data=await resp.json();
-      if(!resp.ok)throw new Error(typeof data.detail==='string'?data.detail:'Erreur paiement');
+      if(!resp.ok)throw new Error(messageErreur(data, 'Erreur paiement'));
       paiementState.paiementId=data.paiement_id||data.id;
       afficherAttenteValidation(data);
     }catch(e){
@@ -9488,17 +9589,26 @@ async function addResidence(){
   const lat=parseFloat(document.getElementById('res-lat').value);
   const lng=parseFloat(document.getElementById('res-lng').value);
   if(!lat||!lng){showToast('error','Définissez la position sur la carte (cliquez dessus).');return;}
+  // Vérifications AVANT l'envoi, avec un message clair (le serveur les refusait sans explication lisible)
+  const adresse=(document.getElementById('res-adresse').value||'').trim();
+  if(adresse.length<3){showToast('error',"Renseignez l'adresse (rue, quartier…).");document.getElementById('res-adresse').focus();return;}
+  const prix=Number(document.getElementById('res-prix').value);
+  if(!(prix>0)){showToast('error','Indiquez un prix par nuit supérieur à 0.');document.getElementById('res-prix').focus();return;}
+  const photosChoisies=[facade,...(document.getElementById('upload-photos')?.files||[])];
+  const trop=photosChoisies.find(f=>f.size>8*1024*1024);
+  if(trop){showToast('error',`La photo « ${trop.name} » dépasse 8 Mo : réduisez-la ou prenez-la en qualité normale.`);return;}
+  if(photosChoisies.reduce((t,f)=>t+f.size,0)>11*1024*1024){showToast('error','Les photos dépassent 11 Mo au total : ajoutez les autres ensuite (Mes résidences → Modifier).');return;}
 
   const equips=[...document.querySelectorAll('#equip-checkboxes input[name="equip"]:checked')].map(cb=>cb.value);
   const form=new FormData();
   form.append('titre',titre);
   form.append('description',document.getElementById('res-desc').value||'');
-  form.append('adresse',document.getElementById('res-adresse').value||'');
+  form.append('adresse',adresse);
   form.append('ville',document.getElementById('res-ville').value||'Abidjan');
   form.append('latitude',lat);
   form.append('longitude',lng);
   form.append('type_logement',document.getElementById('res-type').value);
-  form.append('prix_par_nuit',document.getElementById('res-prix').value||20000);
+  form.append('prix_par_nuit',prix);
   form.append('capacite',document.getElementById('res-capacite').value||2);
   form.append('nb_chambres',document.getElementById('res-chambres').value||1);
   form.append('nb_salles_bain',document.getElementById('res-sdb').value||1);
@@ -9511,8 +9621,8 @@ async function addResidence(){
   if(btn){btn.disabled=true;btn.textContent='Publication...';}
   try{
     const resp=await fetch(`${API}/residences/`,{method:'POST',headers:{'Authorization':`Bearer ${state.token}`},body:form});
-    const data=await resp.json();
-    if(!resp.ok)throw new Error(data.detail||'Erreur publication');
+    const data=await lireReponse(resp);
+    if(!resp.ok)throw new Error(messageErreur(data, 'Publication impossible'));
     showToast('success',`🏠 Résidence publiée avec ${equips.length} équipement(s) !`);
     closeModal('modal-add-res');
     await loadResidences();
@@ -9718,8 +9828,8 @@ async function apiCompte(chemin, opts={}){
   const r = await fetch(`${API}${chemin}`, {...opts, headers:{...(opts.headers||{}), 'Authorization':`Bearer ${state.token}`},
                                             signal: AbortSignal.timeout(12000)});
   const ct = r.headers.get('content-type')||'';
-  const d = ct.includes('json') ? await r.json() : await r.text();
-  if(!r.ok) throw new Error((d && d.detail) || `Erreur ${r.status}`);
+  const d = ct.includes('json') ? await r.json() : (r.ok ? await r.text() : await lireReponse(r));
+  if(!r.ok) throw new Error(messageErreur(d, `Erreur ${r.status}`));
   return d;
 }
 const _STATUT_TX = {en_cours:'En cours', finalisee:'Finalisée', annulee:'Annulée', suspendue:'Suspendue'};
@@ -11905,20 +12015,20 @@ async function chargerAdmin(){
 async function traiterDemande(id,decision){
   const r=await fetch(`${API}/users/demandes-proprietaire/${id}/${decision}`,{method:'POST',headers:{'Authorization':`Bearer ${state.token}`}});
   const d=await r.json().catch(()=>({}));
-  showToast(r.ok?'success':'error',r.ok?(decision==='valider'?'✅ Propriétaire validé':'Demande refusée'):(d.detail||'Erreur'));
+  showToast(r.ok?'success':'error',r.ok?(decision==='valider'?'✅ Propriétaire validé':'Demande refusée'):(messageErreur(d, 'Erreur')));
   await chargerAdmin();
 }
 async function modifierCompteAdmin(id,changes){
   const r=await fetch(`${API}/admin/utilisateurs/${id}`,{method:'PATCH',headers:{'Authorization':`Bearer ${state.token}`,'Content-Type':'application/json'},body:JSON.stringify(changes)});
   const d=await r.json().catch(()=>({}));
-  showToast(r.ok?'success':'error',r.ok?'✅ Compte mis à jour':(typeof d.detail==='string'?d.detail:'Erreur'));
+  showToast(r.ok?'success':'error',r.ok?'✅ Compte mis à jour':(messageErreur(d, 'Erreur')));
   if(r.ok) await chargerAdmin();
 }
 async function retirerResidenceAdmin(id){
   if(!confirm('Retirer cette résidence ? Elle sera archivée si elle a des réservations ou des avis.'))return;
   const r=await fetch(`${API}/residences/${id}`,{method:'DELETE',headers:{'Authorization':`Bearer ${state.token}`}});
   const d=await r.json().catch(()=>({}));
-  showToast(r.ok?'success':'error',d.message||d.detail||'Erreur');
+  showToast(r.ok?'success':'error',r.ok?(d.message||'Fait'):messageErreur(d, 'Erreur'));
   if(r.ok){await loadResidences();renderAdmin();}
 }
 function renderAdmin(){document.getElementById('admin-root').innerHTML=`<div><div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--bg);border-bottom:1px solid var(--border)"><div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700">🛡️ Panel Admin</div><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-admin')">×</button></div><div class="admin-tabs"><button class="admin-tab${adminTab==='users'?' active':''}" onclick="switchAdminTab('users')">👤 Utilisateurs</button><button class="admin-tab${adminTab==='residences'?' active':''}" onclick="switchAdminTab('residences')">🏠 Résidences</button><button class="admin-tab${adminTab==='stats'?' active':''}" onclick="switchAdminTab('stats')">📊 Stats</button></div><div class="admin-body" id="admin-body">${renderAdminTab(adminTab)}</div></div>`;}

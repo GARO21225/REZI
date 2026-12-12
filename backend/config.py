@@ -51,6 +51,13 @@ class Settings:
         self.CODE_VERIFICATION_MINUTES = int(os.getenv("CODE_VERIFICATION_MINUTES", "10"))
         self.CODE_VERIFICATION_ESSAIS_MAX = int(os.getenv("CODE_VERIFICATION_ESSAIS_MAX", "5"))
 
+        # ── Connexion avec Google / Apple (identifiants PUBLICS, aucun secret) ──
+        # Google : « ID client OAuth » (type Application Web, + Android / iOS pour l'application mobile),
+        # séparés par des virgules ; le premier est celui du site. Apple : « Services ID » (site) et
+        # identifiant de l'application iOS. Vides = boutons masqués.
+        self.GOOGLE_CLIENT_IDS = [x.strip() for x in os.getenv("GOOGLE_CLIENT_IDS", "").split(",") if x.strip()]
+        self.APPLE_CLIENT_IDS = [x.strip() for x in os.getenv("APPLE_CLIENT_IDS", "").split(",") if x.strip()]
+
         # ── Email (Resend) ──
         self.RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
         # Expéditeur sur un domaine VÉRIFIÉ dans Resend (sinon Resend refuse l'envoi).
