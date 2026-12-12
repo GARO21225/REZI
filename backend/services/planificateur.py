@@ -14,7 +14,7 @@ arrêter les autres ni la boucle.
 """
 import asyncio
 import logging
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import anyio.to_thread
 from sqlalchemy import text
@@ -127,11 +127,57 @@ def executer_une_fois() -> dict:
     return resultats
 
 
+VERROU_OSM = 724_133_002
+
+
+def infrastructures_si_besoin(maintenant: datetime = None) -> dict:
+    """Écoles, santé, marchés… de la Côte d'Ivoire (OpenStreetMap) : importés AUTOMATIQUEMENT la première fois,
+    puis mis à jour une fois par mois (rien n'est jamais supprimé ni ajouté deux fois). Avant, il fallait lancer
+    `importer_infrastructures.py` à la main sur le serveur : la carte restait vide si personne ne le faisait.
+    Un échec (Overpass indisponible) est réessayé au bout de 6 heures."""
+    import os
+    from modules.sig import osm
+    from modules.sig.models import PointInteret
+    if not settings.INFRA_IMPORT_AUTO:
+        return {"statut": "désactivé"}
+    maintenant = maintenant or datetime.now(timezone.utc)
+    marque = os.path.join(settings.UPLOAD_DIR, ".infrastructures_osm")
+    try:
+        derniere = datetime.fromisoformat(open(marque).read().strip())
+    except (OSError, ValueError):
+        derniere = None
+    with engine.connect() as verrou:
+        if not verrou.execute(text("SELECT pg_try_advisory_lock(:v)"), {"v": VERROU_OSM}).scalar():
+            return {"statut": "déjà en cours"}
+        try:
+            db = SessionLocal()
+            try:
+                vide = not db.query(PointInteret.id).filter(PointInteret.source == osm.SOURCE_OSM).first()
+                delai = timedelta(hours=6) if vide else timedelta(days=30)
+                if derniere and maintenant - derniere < delai:
+                    return {"statut": "à jour"}
+                with open(marque, "w") as f:          # noté AVANT : un échec n'est pas retenté à chaque passage
+                    f.write(maintenant.isoformat())
+                logger.info("Infrastructures : téléchargement OpenStreetMap…")
+                r = osm.importer(db, osm.telecharger())
+                logger.info("Infrastructures : %s", r)
+                return {"statut": "importé", **r}
+            finally:
+                db.close()
+        except Exception:
+            logger.exception("Infrastructures : import OpenStreetMap impossible (nouvel essai dans 6 h)")
+            return {"statut": "échec"}
+        finally:
+            verrou.execute(text("SELECT pg_advisory_unlock(:v)"), {"v": VERROU_OSM})
+            verrou.commit()
+
+
 async def _boucle():
     await asyncio.sleep(30)   # laisse l'API démarrer
     while True:
         try:
             await anyio.to_thread.run_sync(executer_une_fois)
+            await anyio.to_thread.run_sync(infrastructures_si_besoin)
         except Exception:
             logger.exception("Planificateur : passage interrompu")
         await asyncio.sleep(settings.PLANIFICATEUR_INTERVALLE)

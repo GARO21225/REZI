@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from config import settings, verifier_configuration, ConfigurationInvalide
-from routers import auth, residences, users, reservations, paiements, messages, notifications, admin, devises
+from routers import auth, residences, users, reservations, paiements, messages, notifications, admin, devises, pieces
 from services import planificateur
 
 import journalisation
@@ -79,6 +79,8 @@ app.include_router(reservations.router, prefix="/api/reservations", tags=["Rése
 app.include_router(paiements.router, prefix="/api/paiements", tags=["Paiements Mobile Money"])
 app.include_router(messages.router, prefix="/api/messages", tags=["Messagerie"])
 app.include_router(notifications.router, prefix="/api/notifications", tags=["Notifications Push"])
+app.include_router(pieces.router, prefix="/api/users", tags=["Pièces d'identité"])
+app.include_router(pieces.router_admin, prefix="/api/admin/pieces", tags=["Pièces d'identité"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Administration"])
 app.include_router(devises.router, prefix="/api/devises", tags=["Devises"])
 

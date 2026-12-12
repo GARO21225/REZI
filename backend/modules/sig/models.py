@@ -9,7 +9,7 @@ from database import Base
 TYPES_ZONE = ("quartier", "commune", "zone_inondable", "zone_lotie", "zone_non_aedificandi", "zone_commerciale",
               "perimetre_projet", "autre")
 CATEGORIES_POI = ("ecole", "sante", "commerce", "marche", "transport", "lieu_culte", "banque", "loisirs",
-                  "administration", "securite", "autre")
+                  "administration", "securite", "quartier", "autre")
 
 
 class ZoneGeo(Base):

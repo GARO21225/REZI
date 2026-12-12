@@ -122,6 +122,8 @@ def user_to_dict(user):
         "nom": user.nom, "telephone": user.telephone or "",
         "role": user.role, "is_active": user.is_active,
         "documents_verified": user.documents_verified,
+        "pieces_statut": getattr(user, "pieces_statut", None) or "aucune",
+        "pieces_motif": getattr(user, "pieces_motif", None),
         "created_at": str(user.created_at) if user.created_at else None,
     }
 

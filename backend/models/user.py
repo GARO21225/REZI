@@ -16,6 +16,10 @@ class User(Base):
     carte_identite_url = Column(String)
     justificatif_domicile_url = Column(String)
     documents_verified = Column(Boolean, default=False)
+    # Vérification des pièces (migration 026) : aucune | a_verifier | verifiee | refusee
+    pieces_statut = Column(String(20), nullable=False, default="aucune", server_default="aucune")
+    pieces_motif = Column(String(300))                 # motif d'un refus, montré à la personne
+    pieces_envoyees_le = Column(DateTime(timezone=True))
     fcm_token = Column(String)
     fcm_platform = Column(String, default="web")
     # Incrémenté à chaque changement / réinitialisation du mot de passe ou « déconnecter
