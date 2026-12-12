@@ -26,6 +26,7 @@ area["ISO3166-1"="CI"][admin_level=2]->.ci;
   nwr["shop"~"^(supermarket|mall)$"](area.ci);
   nwr["public_transport"="station"](area.ci);
   nwr["leisure"~"^(park|sports_centre|stadium)$"](area.ci);
+  node["place"~"^(city|town|village|suburb|quarter|neighbourhood)$"]["name"](area.ci);
 );
 out center tags;"""
 
@@ -47,8 +48,12 @@ CORRESPONDANCES = {
     ("amenity", "bus_station"): ("transport", "Gare routière"), ("public_transport", "station"): ("transport", "Gare / station"),
     ("leisure", "park"): ("loisirs", "Parc"), ("leisure", "sports_centre"): ("loisirs", "Centre sportif"),
     ("leisure", "stadium"): ("loisirs", "Stade"),
+    # Lieux habités : servent à la recherche « Riviera », « Yopougon », « Bingerville »… (pas affichés comme infrastructures)
+    ("place", "city"): ("quartier", "Ville"), ("place", "town"): ("quartier", "Ville"),
+    ("place", "village"): ("quartier", "Village"), ("place", "suburb"): ("quartier", "Quartier"),
+    ("place", "quarter"): ("quartier", "Quartier"), ("place", "neighbourhood"): ("quartier", "Quartier"),
 }
-ORDRE_CLES = ("amenity", "healthcare", "shop", "public_transport", "leisure")
+ORDRE_CLES = ("amenity", "healthcare", "shop", "public_transport", "leisure", "place")
 
 
 def convertir(element: dict) -> Optional[dict]:
@@ -62,6 +67,8 @@ def convertir(element: dict) -> Optional[dict]:
     if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
         return None
     categorie, libelle = CORRESPONDANCES[trouve]
+    if trouve[0] == "place" and not (tags.get("name:fr") or tags.get("name")):
+        return None
     nom = (tags.get("name:fr") or tags.get("name") or libelle).strip()[:200]
     return {"osm": f"{element.get('type')}/{element.get('id')}", "categorie": categorie, "nom": nom,
             "lat": float(lat), "lng": float(lon), "type": trouve[1], "libelle": libelle}

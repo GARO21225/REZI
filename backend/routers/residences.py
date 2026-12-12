@@ -36,7 +36,7 @@ def res_to_dict(r, user_lat=None, user_lng=None):
     photos = [p for p in [r.photo_facade_url, *(r.photos_supplementaires or [])] if p]
     return {
         "id": r.id, "titre": r.titre, "description": r.description,
-        "adresse": r.adresse, "ville": r.ville,
+        "adresse": r.adresse, "ville": r.ville, "commune": r.commune, "quartier": r.quartier,
         "latitude": r.latitude, "longitude": r.longitude,
         "type_logement": r.type_logement, "prix_par_nuit": r.prix_par_nuit, "devise": r.devise or "XOF",
         "capacite": r.capacite, "nb_chambres": r.nb_chambres,

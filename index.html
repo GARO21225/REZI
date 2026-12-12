@@ -76,10 +76,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding:0 1
 .logo-text{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;letter-spacing:-.5px;white-space:nowrap;}
 .logo-text span{color:var(--accent);}
 nav{display:flex;gap:2px;flex-wrap:wrap;overflow:hidden;}
-nav button{background:none;border:none;color:var(--text-muted);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;padding:6px 10px;border-radius:7px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+nav button{background:none;border:none;color:var(--text-muted);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;padding:6px 10px;border-radius:7px;cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;white-space:nowrap;}
 nav button:hover,nav button.active{background:var(--surface2);color:var(--text);}
 .header-right{display:flex;gap:8px;align-items:center;flex-shrink:0;}
-.btn{padding:8px 14px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;border:none;transition:all .2s;white-space:nowrap;}
+.btn{padding:8px 14px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;border:none;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;white-space:nowrap;}
 .btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text);}
 .btn-outline:hover{border-color:var(--accent);color:var(--accent);}
 .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;}
@@ -88,7 +88,7 @@ nav button:hover,nav button.active{background:var(--surface2);color:var(--text);
 .btn-danger{background:var(--danger);color:#fff;}
 .btn-success{background:var(--success);color:#fff;}
 .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;cursor:pointer;flex-shrink:0;}
-.notif-bell{width:34px;height:34px;border-radius:50%;background:var(--surface2);border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;position:relative;transition:all .2s;}
+.notif-bell{width:34px;height:34px;border-radius:50%;background:var(--surface2);border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;position:relative;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .notif-bell:hover{border-color:var(--accent);}
 .notif-dot{position:absolute;top:4px;right:4px;width:7px;height:7px;background:var(--danger);border-radius:50%;border:2px solid var(--bg);}
 .nav-badge{background:var(--danger);color:#fff;border-radius:10px;padding:1px 5px;font-size:9px;font-weight:700;margin-left:3px;}
@@ -106,7 +106,7 @@ main{display:flex;flex:1;overflow:hidden;overflow-x:hidden !important;min-height
 .sidebar-params::-webkit-scrollbar{width:3px;}
 .sidebar-params::-webkit-scrollbar-thumb{background:var(--accent);border-radius:3px;}
 .params-header{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--accent);padding-bottom:6px;border-bottom:1px solid var(--border);}
-.btn-icon-sm{width:24px;height:24px;border-radius:6px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.btn-icon-sm{width:24px;height:24px;border-radius:6px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;}
 .btn-icon-sm:hover{border-color:var(--accent);color:var(--accent);}
 
 /* Barre recherche */
@@ -115,9 +115,9 @@ main{display:flex;flex:1;overflow:hidden;overflow-x:hidden !important;min-height
 .search-box:focus-within{border-color:var(--accent);}
 .search-box i{color:var(--text-muted);font-size:13px;flex-shrink:0;}
 .search-box input{background:none;border:none;outline:none;color:var(--text);flex:1;padding:9px 0;font-size:12px;min-width:0;}
-.btn-chercher{display:flex;align-items:center;gap:4px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:9px;padding:9px 10px;font-size:10px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;flex-shrink:0;transition:all .2s;}
+.btn-chercher{display:flex;align-items:center;gap:4px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:9px;padding:9px 10px;font-size:10px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;flex-shrink:0;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .btn-chercher:hover{transform:translateY(-1px);}
-.btn-effacer-search{display:flex;align-items:center;gap:4px;background:rgba(226,85,85,.12);border:1.5px solid var(--danger);color:var(--danger);border-radius:9px;padding:9px 9px;font-size:10px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;flex-shrink:0;transition:all .2s;}
+.btn-effacer-search{display:flex;align-items:center;gap:4px;background:rgba(226,85,85,.12);border:1.5px solid var(--danger);color:var(--danger);border-radius:9px;padding:9px 9px;font-size:10px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;flex-shrink:0;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .btn-effacer-search:hover{background:rgba(226,85,85,.25);}
 
 /* Dates */
@@ -143,7 +143,7 @@ select,input[type=number]{background:var(--surface2);border:1.5px solid var(--bo
 select:focus,input[type=number]:focus{border-color:var(--accent);}
 .filter-price{display:flex;flex-direction:column;gap:4px;width:100%;}
 .filter-price .prix-sep{display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:11px;padding:2px 0;}
-.geo-btn{display:flex;align-items:center;gap:7px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);border-radius:8px;padding:8px 12px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s;width:100%;}
+.geo-btn{display:flex;align-items:center;gap:7px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);border-radius:8px;padding:8px 12px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;width:100%;}
 .geo-btn:hover{border-color:var(--accent);color:var(--accent);}
 .geo-btn.active{border-color:var(--success);color:var(--success);background:rgba(62,207,142,.08);}
 .nearby-header{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--text-muted);padding:6px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;}
@@ -168,7 +168,7 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .star-filter{display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--surface);}
 .star-filter-label{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;white-space:nowrap;}
 .star-btns{display:flex;gap:3px;flex-wrap:wrap;}
-.star-btn{background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);border-radius:20px;padding:3px 8px;font-size:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;transition:all .15s;}
+.star-btn{background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);border-radius:20px;padding:3px 8px;font-size:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;}
 .star-btn:hover{border-color:var(--accent);color:var(--accent);}
 .star-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
 
@@ -192,7 +192,7 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 #listing .empty-state,#listing .loading{grid-column:1/-1;}
 
 /* ── CARD CARRÉ ── */
-.card{background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;overflow:hidden;cursor:pointer;transition:all .2s;display:flex;flex-direction:column;width:100%;}
+.card{background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;overflow:hidden;cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;display:flex;flex-direction:column;width:100%;}
 .card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:var(--shadow);}
 .card.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(245,166,35,.3);}
 .card-img{position:relative;width:100%;overflow:hidden;flex-shrink:0;}
@@ -214,10 +214,10 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 /* ── MAP ── */
 #map-container{flex:1;position:relative;}
 #map{width:100%;height:100%;}
-.sidebar-toggle{position:absolute;top:14px;left:14px;z-index:500;width:38px;height:38px;background:var(--surface);border:1.5px solid var(--border);border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);font-size:15px;transition:all .2s;}
+.sidebar-toggle{position:absolute;top:14px;left:14px;z-index:500;width:38px;height:38px;background:var(--surface);border:1.5px solid var(--border);border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);font-size:15px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .sidebar-toggle:hover{border-color:var(--accent);color:var(--accent);}
 .map-controls{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:7px;z-index:500;}
-.map-btn{width:38px;height:38px;background:var(--surface);border:1.5px solid var(--border);border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);font-size:15px;transition:all .2s;}
+.map-btn{width:38px;height:38px;background:var(--surface);border:1.5px solid var(--border);border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);font-size:15px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .map-btn:hover{border-color:var(--accent);color:var(--accent);}
 .map-btn.actif{border-color:var(--accent);color:var(--accent);background:rgba(245,166,35,.12)}
 #panneau-infra{position:absolute;top:14px;right:62px;z-index:600;width:min(300px,calc(100vw - 90px));background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -238,7 +238,7 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .carousel-track{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 14px;overflow-x:hidden;}
 
 
-.carousel-card{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .2s;}
+.carousel-card{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .carousel-card:hover{border-color:var(--accent);transform:translateY(-3px);}
 .carousel-card img{width:100%;height:90px;object-fit:cover;display:block;}
 .cc-body{padding:7px;}
@@ -255,7 +255,7 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 
 /* ── TRANSPORT ── */
 .transport-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
-.transport-btn{background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:all .2s;font-family:'DM Sans',sans-serif;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:3px;}
+.transport-btn{background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;font-family:'DM Sans',sans-serif;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:3px;}
 .transport-btn:hover{transform:translateY(-2px);box-shadow:var(--shadow);}
 .transport-btn.yango{border-color:#ff3232;}
 .transport-btn.yango:hover{background:rgba(255,50,50,.12);}
@@ -265,7 +265,7 @@ select:focus,input[type=number]:focus{border-color:var(--accent);}
 .transport-icon{font-size:22px;line-height:1;}
 .transport-label{font-size:11px;font-weight:700;}
 .transport-sub{font-size:9px;color:var(--text-muted);}
-.yango-btn{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#ff3232,#ff6b00);color:#fff;border:none;border-radius:9px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;width:100%;justify-content:center;transition:all .2s;}
+.yango-btn{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#ff3232,#ff6b00);color:#fff;border:none;border-radius:9px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;width:100%;justify-content:center;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .yango-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(255,50,50,.4);}
 
 /* ── MODALS ── */
@@ -321,13 +321,13 @@ input[type=file].form-input{padding:7px 10px}
 .form-group textarea{min-height:80px;resize:vertical;}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .form-hint{font-size:11px;color:var(--text-muted);margin-top:4px;}
-.upload-zone{border:2px dashed var(--border);border-radius:9px;padding:16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2);}
+.upload-zone{border:2px dashed var(--border);border-radius:9px;padding:16px;text-align:center;cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;background:var(--surface2);}
 .upload-zone:hover{border-color:var(--accent);}
 .upload-zone i{font-size:24px;color:var(--text-muted);margin-bottom:6px;}
 .upload-zone p{font-size:12px;color:var(--text-muted);}
 .filename{font-size:11px;color:var(--success);margin-top:5px;}
 .tab-switcher{display:flex;gap:3px;background:var(--surface2);border-radius:9px;padding:3px;margin-bottom:20px;}
-.tab-btn{flex:1;padding:8px;border:none;background:none;color:var(--text-muted);border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif;}
+.tab-btn{flex:1;padding:8px;border:none;background:none;color:var(--text-muted);border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;font-family:'DM Sans',sans-serif;}
 .tab-btn.active{background:var(--accent);color:#fff;}
 .divider{height:1px;background:var(--border);margin:16px 0;}
 .alert{padding:10px 14px;border-radius:9px;font-size:12px;margin-bottom:14px;}
@@ -346,7 +346,7 @@ input[type=file].form-input{padding:7px 10px}
 .detail-section{margin-bottom:16px;}
 .detail-section h3{font-size:13px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:7px;}
 .equip-list{display:flex;flex-wrap:wrap;gap:6px;}
-.equip-tag{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:11px;color:var(--text);display:inline-flex;align-items:center;gap:5px;transition:all .15s;}.equip-tag:hover{border-color:var(--accent);background:rgba(245,166,35,.08);}
+.equip-tag{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:11px;color:var(--text);display:inline-flex;align-items:center;gap:5px;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;}.equip-tag:hover{border-color:var(--accent);background:rgba(245,166,35,.08);}
 .res-panel{background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:16px;}
 .res-panel h3{font-size:14px;font-weight:700;margin-bottom:14px;}
 .price-breakdown{margin:12px 0;font-size:13px;}
@@ -355,7 +355,7 @@ input[type=file].form-input{padding:7px 10px}
 
 /* Rating */
 .rating-stars{display:flex;gap:3px;}
-.rating-stars i{font-size:20px;cursor:pointer;transition:all .15s;color:var(--border);}
+.rating-stars i{font-size:20px;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;color:var(--border);}
 .rating-stars i.lit{color:#f5c518;}
 .rating-stars i:hover{transform:scale(1.2);}
 .rating-display{display:flex;align-items:center;gap:5px;}
@@ -364,7 +364,7 @@ input[type=file].form-input{padding:7px 10px}
 
 /* Paiement */
 .operateur-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;}
-.op-card{border:2px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:all .2s;background:var(--surface2);position:relative;}
+.op-card{border:2px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;background:var(--surface2);position:relative;}
 .op-card:hover{border-color:var(--accent);transform:translateY(-2px);}
 .op-card.selected{border-color:var(--accent);background:rgba(245,166,35,.08);}
 .op-card.selected::after{content:'✓';position:absolute;top:6px;right:8px;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:10px;font-weight:700;line-height:18px;text-align:center;}
@@ -382,7 +382,7 @@ input[type=file].form-input{padding:7px 10px}
 .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;animation:progressAnim 2s ease-out forwards;}
 @keyframes progressAnim{from{width:0}to{width:100%}}
 .check-circle{width:64px;height:64px;border-radius:50%;background:rgba(62,207,142,.15);border:3px solid var(--success);display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px;animation:scaleIn .4s cubic-bezier(.175,.885,.32,1.275);}
-@keyframes scaleIn{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes scaleIn{from{transform:scale(.9)}to{transform:scale(1)}}
 .fail-circle{width:64px;height:64px;border-radius:50%;background:rgba(226,85,85,.15);border:3px solid var(--danger);display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px;}
 .status-anim{text-align:center;padding:16px 0;}
 .status-icon{font-size:48px;margin-bottom:10px;}
@@ -397,7 +397,7 @@ input[type=file].form-input{padding:7px 10px}
 .dash-logo .avatar{width:42px;height:42px;font-size:16px;margin-bottom:6px;}
 .dash-logo .name{font-size:13px;font-weight:700;}
 .dash-logo .role{font-size:10px;color:var(--accent);}
-.dash-nav-item{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;color:var(--text-muted);border-left:3px solid transparent;}
+.dash-nav-item{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:12px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;color:var(--text-muted);border-left:3px solid transparent;}
 .dash-nav-item:hover{background:var(--surface);color:var(--text);}
 .dash-nav-item.active{background:var(--surface);color:var(--accent);border-left-color:var(--accent);}
 .dash-nav-item i{width:16px;text-align:center;}
@@ -412,7 +412,7 @@ input[type=file].form-input{padding:7px 10px}
 .dash-kpi .k-icon{font-size:18px;margin-bottom:4px;}
 .dash-section{margin-bottom:20px;}
 .dash-section h3{font-size:12px;font-weight:700;margin-bottom:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;}
-.res-row{display:flex;align-items:center;gap:10px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;margin-bottom:6px;cursor:pointer;transition:all .15s;}
+.res-row{display:flex;align-items:center;gap:10px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;margin-bottom:6px;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;}
 .res-row:hover{border-color:var(--accent);}
 .res-row img{width:46px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0;}
 .res-row-info{flex:1;min-width:0;}
@@ -456,7 +456,7 @@ input[type=file].form-input{padding:7px 10px}
 
 /* Admin */
 .admin-tabs{display:flex;border-bottom:1px solid var(--border);background:var(--bg);}
-.admin-tab{padding:12px 16px;font-size:12px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;color:var(--text-muted);transition:all .15s;font-family:'DM Sans',sans-serif;background:none;border-top:none;border-left:none;border-right:none;}
+.admin-tab{padding:12px 16px;font-size:12px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;color:var(--text-muted);transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;font-family:'DM Sans',sans-serif;background:none;border-top:none;border-left:none;border-right:none;}
 .admin-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
 .admin-body{padding:20px;background:var(--surface);max-height:65vh;overflow-y:auto;}
 .user-row{display:flex;align-items:center;gap:10px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;margin-bottom:6px;}
@@ -465,7 +465,7 @@ input[type=file].form-input{padding:7px 10px}
 .user-row-name{font-size:12px;font-weight:700;}
 .user-row-email{font-size:10px;color:var(--text-muted);}
 .user-row-actions{display:flex;gap:5px;}
-.doc-chip{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:3px 8px;font-size:10px;cursor:pointer;transition:all .15s;}
+.doc-chip{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:3px 8px;font-size:10px;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;}
 .doc-chip:hover{border-color:var(--accent);color:var(--accent);}
 .verify-badge{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;}
 .verify-badge.ok{background:rgba(62,207,142,.15);color:var(--success);}
@@ -606,19 +606,19 @@ input[type=file].form-input{padding:7px 10px}
 .poi-none{padding:14px;text-align:center;font-size:12px;color:var(--text-muted);}
 
 /* ── HISTORIQUE DE COMMANDES ── */
-.histo-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden;transition:all .2s;}
+.histo-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;}
 .histo-card:hover{border-color:var(--accent);}
 .histo-header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--border);}
 .histo-footer{padding:7px 12px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--text-muted);}
 .histo-note{padding:6px 12px;background:rgba(245,166,35,.06);border-top:1px solid var(--border);font-size:10px;color:var(--text-muted);}
 .histo-filter-bar{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap;}
-.histo-filter-btn{background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);border-radius:20px;padding:4px 10px;font-size:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;transition:all .15s;}
+.histo-filter-btn{background:var(--surface2);border:1.5px solid var(--border);color:var(--text-muted);border-radius:20px;padding:4px 10px;font-size:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;}
 .histo-filter-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
 
 /* ── ÉQUIPEMENTS par catégorie ── */
 .equip-cat-section{margin-bottom:12px;}
 .equip-cat-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-bottom:7px;display:flex;align-items:center;gap:5px;}
-.equip-check-label{display:inline-flex;align-items:center;gap:5px;background:var(--bg);border:1.5px solid var(--border);border-radius:20px;padding:4px 10px;font-size:11px;cursor:pointer;transition:all .15s;user-select:none;}
+.equip-check-label{display:inline-flex;align-items:center;gap:5px;background:var(--bg);border:1.5px solid var(--border);border-radius:20px;padding:4px 10px;font-size:11px;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;user-select:none;}
 .equip-check-label:hover{border-color:var(--accent);}
 .equip-check-label.checked{background:rgba(245,166,35,.12);border-color:var(--accent);color:var(--accent);}
 
@@ -648,7 +648,7 @@ input[type=file].form-input{padding:7px 10px}
   background:none;border:1.5px solid var(--border);
   color:var(--text);border-radius:7px;width:28px;height:28px;
   cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;
-  transition:all .15s;
+  transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;
 }
 .cal-nav:hover { border-color:var(--accent);color:var(--accent); }
 .cal-grid {
@@ -663,7 +663,7 @@ input[type=file].form-input{padding:7px 10px}
 .cal-day {
   aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:600;border-radius:7px;cursor:pointer;
-  transition:all .15s;position:relative;
+  transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;position:relative;
 }
 .cal-day:hover:not(.disabled):not(.booked) {
   background:rgba(245,166,35,.15);color:var(--accent);
@@ -860,7 +860,7 @@ body.nav-active #rayon-panel       { display:none !important; }
   background: var(--surface2); color: var(--text);
   font-size: 12px; font-weight: 700; cursor: pointer;
   font-family: 'DM Sans', sans-serif;
-  transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 5px;
+  transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s; display: flex; align-items: center; justify-content: center; gap: 5px;
 }
 #btn-stop-nav {
   background: rgba(226,85,85,.12) !important;
@@ -967,7 +967,7 @@ body.nav-active #rayon-panel       { display:none !important; }
   background:rgba(255,255,255,.15);backdrop-filter:blur(8px);
   border:none;color:#fff;font-size:20px;cursor:pointer;
   display:flex;align-items:center;justify-content:center;
-  transition:all .2s;z-index:5;
+  transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;z-index:5;
 }
 .lightbox-btn:hover { background:rgba(255,255,255,.3);transform:translateY(-50%) scale(1.08); }
 .lightbox-btn.prev { left:14px; }
@@ -979,7 +979,7 @@ body.nav-active #rayon-panel       { display:none !important; }
 }
 .lightbox-dot {
   width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.35);
-  cursor:pointer;transition:all .2s;
+  cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
 }
 .lightbox-dot.active { background:#fff;transform:scale(1.3); }
 
@@ -993,7 +993,7 @@ body.nav-active #rayon-panel       { display:none !important; }
 .lightbox-thumb {
   width:56px;height:42px;flex-shrink:0;border-radius:5px;
   object-fit:cover;cursor:pointer;opacity:.5;
-  border:2px solid transparent;transition:all .2s;scroll-snap-align:start;
+  border:2px solid transparent;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;scroll-snap-align:start;
 }
 .lightbox-thumb.active { opacity:1;border-color:#f5a623; }
 
@@ -1032,7 +1032,7 @@ body.nav-active #rayon-panel       { display:none !important; }
   border:1.5px solid rgba(255,255,255,.3);
   color:#fff;border-radius:20px;padding:5px 12px;
   font-size:11px;font-weight:700;cursor:pointer;
-  font-family:'DM Sans',sans-serif;transition:all .2s;
+  font-family:'DM Sans',sans-serif;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
   display:flex;align-items:center;gap:5px;
 }
 .gallery-grid .see-all-btn:hover { background:rgba(245,166,35,.8);border-color:var(--accent); }
@@ -1058,7 +1058,7 @@ body.nav-active #rayon-panel       { display:none !important; }
 .liste-card {
   background:var(--surface2);border:1.5px solid var(--border);
   border-radius:14px;overflow:hidden;cursor:pointer;
-  transition:all .2s;display:flex;flex-direction:column;
+  transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;display:flex;flex-direction:column;
 }
 .liste-card:hover { border-color:var(--accent);transform:translateY(-3px);box-shadow:var(--shadow); }
 .liste-card.selected { border-color:var(--accent);box-shadow:0 0 0 2px rgba(245,166,35,.3); }
@@ -1103,7 +1103,7 @@ body.nav-active #rayon-panel       { display:none !important; }
   background:var(--surface2);border:1.5px solid var(--border);
   color:var(--text-muted);border-radius:20px;padding:5px 12px;
   font-size:11px;font-weight:600;cursor:pointer;
-  font-family:'DM Sans',sans-serif;transition:all .15s;white-space:nowrap;
+  font-family:'DM Sans',sans-serif;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;white-space:nowrap;
 }
 .liste-sort-btn:hover, .liste-sort-btn.active {
   border-color:var(--accent);color:var(--accent);background:rgba(245,166,35,.08);
@@ -1114,7 +1114,6 @@ body.nav-active #rayon-panel       { display:none !important; }
 .liste-empty i { font-size:48px;margin-bottom:14px;opacity:.3;display:block; }
 
 @media(max-width:768px){
-  #vue-liste { grid-template-columns:1fr 1fr;padding:10px;gap:10px; }
   .liste-card-price { font-size:15px; }
   .liste-card-title { font-size:13px; }
 }
@@ -1158,14 +1157,14 @@ body.nav-active #rayon-panel       { display:none !important; }
   background:#25D366;color:#fff;border:none;border-radius:10px;
   padding:12px;font-size:13px;font-weight:700;cursor:pointer;
   font-family:'DM Sans',sans-serif;display:flex;align-items:center;
-  justify-content:center;gap:8px;transition:all .2s;
+  justify-content:center;gap:8px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
 }
 .btn-whatsapp:hover { background:#1da851;transform:translateY(-1px);box-shadow:0 4px 16px rgba(37,211,102,.4); }
 .btn-download {
   background:var(--surface2);border:1.5px solid var(--border);
   color:var(--text);border-radius:10px;padding:11px;font-size:12px;
   font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;
-  display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
 }
 .btn-download:hover { border-color:var(--accent);color:var(--accent); }
 
@@ -1307,7 +1306,7 @@ body.nav-active .nav-steps { flex:1;overflow-y:auto; }
   color:#25D366;border-radius:10px;
   padding:10px 14px;font-size:12px;font-weight:700;
   cursor:pointer;font-family:'DM Sans',sans-serif;
-  width:100%;justify-content:center;transition:all .2s;
+  width:100%;justify-content:center;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
 }
 .btn-share-loc:hover { background:rgba(37,211,102,.2);transform:translateY(-1px); }
 
@@ -1316,7 +1315,7 @@ body.nav-active .nav-steps { flex:1;overflow-y:auto; }
   display:flex;align-items:center;gap:12px;
   padding:12px;background:var(--surface2);
   border:1.5px solid var(--border);border-radius:10px;
-  cursor:pointer;transition:all .2s;
+  cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
 }
 .share-option:hover { border-color:var(--accent);transform:translateX(4px); }
 .share-icon { width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0; }
@@ -1364,7 +1363,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   color:var(--text-muted);border-radius:10px;
   padding:10px 14px;font-size:12px;font-weight:700;
   cursor:pointer;font-family:'DM Sans',sans-serif;
-  transition:all .2s;width:100%;justify-content:center;
+  transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;width:100%;justify-content:center;
   margin-bottom:8px;
 }
 .fav-detail-btn:hover  { border-color:#e25555; color:#e25555; }
@@ -1389,7 +1388,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   border-radius:12px;overflow:hidden;
   border:1.5px solid var(--border);
   background:var(--surface2);
-  cursor:pointer;transition:all .2s;
+  cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
   position:relative;
 }
 .wishlist-card:hover { border-color:var(--accent);transform:translateY(-2px);box-shadow:var(--shadow); }
@@ -1447,7 +1446,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   display: none;
   align-items: center;
   gap: 7px;
-  transition: all .2s;
+  transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
 }
 #btn-clear-route:hover { background: #c0392b; transform: translateY(-2px); }
 #btn-clear-route.show  { display: flex !important; }
@@ -1520,6 +1519,109 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 }
 /* Fenêtres ouvertes PAR-DESSUS la fiche d'un logement (même niveau 2000 sinon : elles restaient cachées derrière) */
 #modal-verify-id, #modal-paiement { z-index: 2100; }
+
+/* ══════════ ACCUEIL façon plateformes de réservation (liste par défaut) ══════════
+   Principes : pas de décalage de mise en page, survol seulement sur souris, appui = léger rétrécissement,
+   animations courtes (ease-out fort) et coupées si l'utilisateur réduit les animations. */
+:root{ --ease-out: cubic-bezier(.23,1,.32,1); }
+body.vue-liste-active > main{ display:none; }   /* la zone carte vide gardait sa hauteur au-dessus de la liste */
+#vue-liste.active{ flex:1; min-height:0; overflow-y:auto; }
+.liste-toolbar{ display:none; flex-direction:column; align-items:stretch; gap:12px; padding:14px 24px 10px;
+  background:var(--surface); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; }
+.liste-toolbar.active{ display:flex; }
+.barre-recherche{ display:grid; grid-template-columns:1.6fr 1fr 1fr .9fr auto; align-items:center; max-width:880px; width:100%; margin:0 auto;
+  background:var(--surface); border:1px solid var(--border); border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.07); padding:4px 4px 4px 0; }
+.br-champ{ display:flex; flex-direction:column; gap:1px; padding:8px 20px; border-radius:999px; position:relative; cursor:text; min-width:0; }
+.br-champ + .br-champ::before{ content:""; position:absolute; left:0; top:25%; height:50%; width:1px; background:var(--border); }
+.br-champ span{ font-size:11px; font-weight:700; letter-spacing:.02em; color:var(--text); }
+.br-champ input{ border:0; outline:0; background:transparent; color:var(--text); font-size:14px; padding:0; min-width:0; width:100%; font-family:inherit; }
+.br-champ input::placeholder{ color:var(--text-muted); }
+.br-champ:focus-within{ background:var(--surface2); }
+.br-champ:focus-within + .br-champ::before, .br-champ:focus-within::before{ opacity:0; }
+.br-go{ display:flex; align-items:center; gap:8px; height:48px; padding:0 18px; border:0; border-radius:999px; cursor:pointer;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-weight:700; font-size:14px; font-family:inherit;
+  transition:transform 160ms var(--ease-out), box-shadow 160ms ease; }
+.br-go:active{ transform:scale(.97); }
+.br-go:focus-visible, .cat:focus-visible, .lc:focus-visible, .bascule-carte:focus-visible, .lc-fav:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.br-resume{ display:none; }
+.categories{ display:flex; gap:26px; overflow-x:auto; scroll-snap-type:x proximity; padding:2px 2px 0; scrollbar-width:none; max-width:1200px; width:100%; margin:0 auto; }
+.categories::-webkit-scrollbar{ display:none; }
+.cat{ flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px 2px 10px; min-height:44px; background:none; border:0;
+  border-bottom:2px solid transparent; color:var(--text-muted); font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; scroll-snap-align:start;
+  transition:color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out); }
+.cat-ico{ font-size:22px; line-height:1; filter:grayscale(.5); transition:filter 150ms ease; }
+.cat.active{ color:var(--text); border-bottom-color:var(--text); }
+.cat.active .cat-ico{ filter:none; }
+.cat:active{ transform:scale(.96); }
+.liste-entete{ display:flex; justify-content:space-between; align-items:center; gap:10px; max-width:1200px; width:100%; margin:0 auto; font-size:13px; color:var(--text-muted); }
+.liste-total strong{ color:var(--text); font-variant-numeric:tabular-nums; }
+.liste-tri{ display:flex; align-items:center; gap:6px; font-size:12px; }
+.liste-tri select{ border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:999px; padding:6px 10px; font-size:13px; font-family:inherit; }
+.lien-effacer{ background:none; border:0; color:var(--text-muted); cursor:pointer; padding:4px 6px; font-size:12px; }
+#vue-liste{ grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:28px 22px; padding:20px 24px 110px; max-width:1248px; margin:0 auto; width:100%; }
+.lc{ display:flex; flex-direction:column; gap:10px; cursor:pointer; border-radius:16px; outline:none; }
+.lc-photo{ position:relative; aspect-ratio:20/19; border-radius:14px; overflow:hidden; background:var(--surface2); }
+.lc-photo img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; transition:transform 400ms var(--ease-out); }
+.lc-sans-photo{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:42px; opacity:.25; }
+.lc-fav{ position:absolute; top:10px; right:10px; z-index:2; width:36px; height:36px; border-radius:50%; border:0; cursor:pointer;
+  background:rgba(255,255,255,.92); color:#222; display:flex; align-items:center; justify-content:center; font-size:15px;
+  box-shadow:0 1px 4px rgba(0,0,0,.18); transition:transform 160ms var(--ease-out); }
+.lc-fav.active{ color:#e11d48; }
+.lc-fav:active{ transform:scale(.9); }
+.lc-etiquette{ position:absolute; top:12px; left:12px; z-index:2; background:rgba(255,255,255,.95); color:#222; border-radius:999px; padding:4px 10px;
+  font-size:11px; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+.lc-etiquette.lc-instant{ top:auto; bottom:12px; }
+.lc-nb-photos{ position:absolute; bottom:12px; right:12px; z-index:2; background:rgba(0,0,0,.55); color:#fff; border-radius:999px; padding:2px 8px; font-size:11px; font-variant-numeric:tabular-nums; }
+.lc-info{ display:flex; flex-direction:column; gap:2px; font-size:14px; padding:0 2px; }
+.lc-ligne1{ display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.lc-titre{ font-size:15px; font-weight:600; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:inherit; color:var(--text); }
+.lc-note{ flex-shrink:0; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+.lc-note small{ color:var(--text-muted); font-weight:400; }
+.lc-nouveau{ font-size:12px; }
+.lc-lieu, .lc-carac{ color:var(--text-muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lc-prix{ margin-top:4px; color:var(--text); font-size:14px; }
+.lc-prix b{ font-weight:700; font-variant-numeric:tabular-nums; }
+.lc-total{ color:var(--text-muted); text-decoration:underline; text-underline-offset:2px; }
+.liste-empty{ grid-column:1/-1; text-align:center; padding:60px 20px; color:var(--text-muted); }
+.liste-empty-ico{ font-size:42px; margin-bottom:10px; opacity:.5; }
+.bascule-carte{ position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:1150; display:none; align-items:center; gap:8px;
+  background:#222; color:#fff; border:0; border-radius:999px; padding:13px 20px; font-size:14px; font-weight:700; font-family:inherit; cursor:pointer;
+  box-shadow:0 6px 20px rgba(0,0,0,.25); transition:transform 160ms var(--ease-out); }
+.bascule-carte:active{ transform:translateX(-50%) scale(.96); }
+body.vue-liste-active .bascule-carte, body:not(.vue-liste-active) .bascule-carte{ display:flex; }
+body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none !important; }
+@media (hover:hover) and (pointer:fine){
+  .lc:hover .lc-photo img{ transform:scale(1.03); }
+  .cat:hover{ color:var(--text); }
+  .br-champ:hover{ background:var(--surface2); }
+  .br-go:hover{ box-shadow:0 4px 14px rgba(245,166,35,.45); }
+}
+@media (max-width:860px){
+  .liste-toolbar{ padding:10px 14px 6px; gap:10px; }
+  .br-resume{ display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 18px; border:1px solid var(--border); border-radius:999px;
+    background:var(--surface); box-shadow:0 2px 10px rgba(0,0,0,.08); text-align:left; cursor:pointer; font-family:inherit; color:var(--text); }
+  .br-resume-txt{ display:flex; flex-direction:column; min-width:0; }
+  .br-resume-txt b{ font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .br-resume-txt small{ font-size:12px; color:var(--text-muted); }
+  .br-loupe{ font-size:18px; }
+  .barre-recherche{ display:none; grid-template-columns:1fr 1fr; border-radius:20px; padding:8px; gap:6px; }
+  .liste-toolbar.br-ouverte .barre-recherche{ display:grid; }
+  .liste-toolbar.br-ouverte .br-resume{ display:none; }
+  .br-champ{ border:1px solid var(--border); border-radius:14px; padding:8px 12px; }
+  .br-champ + .br-champ::before{ display:none; }
+  .br-dest, .br-go{ grid-column:1 / -1; }
+  .br-go{ justify-content:center; }
+  .categories{ gap:20px; }
+  #vue-liste{ grid-template-columns:1fr; gap:24px; padding:14px 16px 150px; }
+  .bascule-carte{ bottom:calc(84px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+}
+@media (min-width:861px) and (max-width:1100px){ .barre-recherche{ grid-template-columns:1.4fr 1fr 1fr .8fr auto; } }
+/* iPhone : un champ en dessous de 16 px fait zoomer toute la page au toucher */
+@media (pointer:coarse){ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea{ font-size:16px !important; } }
+/* Réduire les animations : demandé par le système de la personne */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
 .connexion-sociale{margin-top:12px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .sep-ou{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:11px}
 .sep-ou::before,.sep-ou::after{content:"";flex:1;height:1px;background:var(--border)}
@@ -1584,7 +1686,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 .sous-star {
   font-size:18px;cursor:pointer;
   filter:grayscale(1);opacity:.35;
-  background:none;border:none;padding:1px;transition:all .1s;
+  background:none;border:none;padding:1px;transition:background-color .1s,border-color .1s,color .1s,box-shadow .1s,transform .1s,opacity .1s;
 }
 .sous-star.on { filter:none;opacity:1; }
 
@@ -1618,7 +1720,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
   color: var(--text-muted);
   cursor: pointer;
   font-family: 'DM Sans', sans-serif;
-  transition: all .2s;
+  transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
   position: relative;
   padding: 6px 2px 2px;
   border-radius: 0;
@@ -1626,7 +1728,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 }
 .bnav-btn i {
   font-size: 20px;
-  transition: all .2s;
+  transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
 }
 .bnav-btn span {
   font-size: 9px;
@@ -2332,7 +2434,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
     display:flex;align-items:center;gap:8px;
     box-shadow:0 4px 20px rgba(245,166,35,.5);
     cursor:pointer;
-    transition:all .2s;
+    transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
     white-space:nowrap;
   }
   #mobile-fab.open{
@@ -2468,11 +2570,11 @@ body.rayon-mode #map * { cursor: crosshair !important; }
     <div style="display:flex;align-items:center;background:var(--surface2);border:1.5px solid var(--border);border-radius:20px;padding:3px;gap:2px">
       <button onclick="setTheme('dark')" id="btn-theme-dark"
         style="border:none;cursor:pointer;border-radius:16px;padding:5px 9px;font-size:13px;
-               font-weight:700;transition:all .2s;background:var(--accent);color:#fff"
+               font-weight:700;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;background:var(--accent);color:#fff"
         title="Mode sombre">🌙</button>
       <button onclick="setTheme('light')" id="btn-theme-light"
         style="border:none;cursor:pointer;border-radius:16px;padding:5px 9px;font-size:13px;
-               font-weight:700;transition:all .2s;background:transparent;color:var(--text-muted)"
+               font-weight:700;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;background:transparent;color:var(--text-muted)"
         title="Mode clair">☀️</button>
     </div>
     <!-- Langue -->
@@ -2508,7 +2610,7 @@ body.rayon-mode #map * { cursor: crosshair !important; }
         <div class="search-box" style="position:relative;flex:1">
           <i class="fas fa-search"></i>
           <input type="text" id="search-input" placeholder="Quartier, POI, lieu, adresse..." data-i18n-placeholder="search_placeholder"
-            oninput="onSearchInput(this.value)"
+            oninput="onSearchInput(this.value)" onfocus="window._champRecherche=this"
             onkeydown="onSearchKeydown(event)"
             autocomplete="off"/>
           <button id="search-clear-btn" onclick="clearSearchInput()" style="display:none;background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px;font-size:13px">
@@ -2804,17 +2906,29 @@ body.rayon-mode #map * { cursor: crosshair !important; }
 </main>
 <!-- ══ TOOLBAR VUE LISTE ══ -->
 <div class="liste-toolbar" id="liste-toolbar">
-  <span style="font-size:12px;color:var(--text-muted)"><strong id="liste-count">0</strong> <span class="lbl-offre">résidence(s)</span></span>
-  <div style="display:flex;gap:5px;flex-wrap:wrap">
-    <button class="liste-sort-btn active" onclick="sortListe('note')" data-sort="note">⭐ Mieux notées</button>
-    <button class="liste-sort-btn" onclick="sortListe('prix_asc')" data-sort="prix_asc">💰 Prix ↑</button>
-    <button class="liste-sort-btn" onclick="sortListe('prix_desc')" data-sort="prix_desc">💰 Prix ↓</button>
-    <button class="liste-sort-btn" onclick="sortListe('dispo')" data-sort="dispo">✓ Disponibles</button>
+  <!-- Recherche unique, comme sur les plateformes de réservation : destination, dates, voyageurs -->
+  <button type="button" class="br-resume" id="br-resume" onclick="brOuvrir()" aria-expanded="false" aria-controls="barre-recherche">
+    <span class="br-loupe" aria-hidden="true">🔍</span>
+    <span class="br-resume-txt"><b id="br-resume-dest">Où allez-vous ?</b><small id="br-resume-info">Dates · voyageurs</small></span>
+  </button>
+  <form class="barre-recherche" id="barre-recherche" role="search" onsubmit="event.preventDefault();brLancer()">
+    <label class="br-champ br-dest"><span>Destination</span>
+      <input id="br-dest" type="search" placeholder="Quartier, ville, école, hôpital…" autocomplete="off" enterkeyhint="search"
+        oninput="brDestination(this.value)" onkeydown="if(event.key!=='Enter'||poiDropdownIdx>=0)onSearchKeydown(event)" onfocus="window._champRecherche=this"/></label>
+    <label class="br-champ"><span>Arrivée</span><input id="br-debut" type="date" onchange="brSync()"/></label>
+    <label class="br-champ"><span>Départ</span><input id="br-fin" type="date" onchange="brSync()"/></label>
+    <label class="br-champ br-voy"><span>Voyageurs</span><input id="br-voy" type="number" inputmode="numeric" min="1" max="50" placeholder="Ajouter" oninput="brSync()"/></label>
+    <button class="br-go" type="submit" aria-label="Rechercher"><span aria-hidden="true">🔍</span><span class="br-go-txt">Rechercher</span></button>
+  </form>
+  <div class="categories" id="categories" role="tablist" aria-label="Catégories de logement"></div>
+  <div class="liste-entete">
+    <span class="liste-total"><strong id="liste-count">0</strong> <span class="lbl-offre">résidence(s)</span><span id="liste-zone"></span></span>
+    <label class="liste-tri">Trier <select id="liste-tri" onchange="sortListe(this.value)">
+      <option value="pertinence">Pertinence</option><option value="prix_asc">Prix croissant</option>
+      <option value="prix_desc">Prix décroissant</option><option value="note">Mieux notés</option></select></label>
   </div>
-  <span style="margin-left:auto">
-    <button class="btn btn-primary btn-sm" onclick="switchToMap()">🗺️ Voir la carte</button>
-  </span>
 </div>
+<button type="button" class="bascule-carte" id="bascule-carte" onclick="basculerVue()" aria-label="Afficher la carte"><span aria-hidden="true">🗺️</span> <span id="bascule-carte-txt">Carte</span></button>
 <!-- ══ VUE LISTE PLEIN ÉCRAN ══ -->
 <div id="vue-liste"></div>
 
@@ -2955,8 +3069,9 @@ body.rayon-mode #map * { cursor: crosshair !important; }
         Vérification d'identité
       </h3>
       <p style="font-size:12px;color:var(--text-muted);line-height:1.6">
-        Pour votre première réservation, nous devons vérifier votre identité.<br/>
-        <strong>Présentez votre CNI ou passeport face à la caméra.</strong>
+        Pour votre première réservation, l'équipe REZI vérifie votre identité.<br/>
+        <strong>Photographiez votre CNI ou votre passeport</strong>, bien à plat et lisible.<br/>
+        <span style="font-size:11px">La photo est privée : seuls les administrateurs de REZI peuvent la voir.</span>
       </p>
     </div>
 
@@ -2970,19 +3085,11 @@ body.rayon-mode #map * { cursor: crosshair !important; }
     <img id="id-preview-img" class="id-preview-img" alt="Photo pièce"/>
     <canvas id="id-canvas" style="display:none"></canvas>
 
-    <!-- Résultats IA -->
+    <!-- Envoi au serveur (vérification par un administrateur) -->
     <div class="id-status-box" id="id-status-box">
       <div class="id-status-row" id="id-check-doc">
         <div class="id-status-icon spin"><i class="fas fa-spinner fa-spin"></i></div>
-        <span>Vérification du document...</span>
-      </div>
-      <div class="id-status-row" id="id-check-net">
-        <div class="id-status-icon spin"><i class="fas fa-spinner fa-spin"></i></div>
-        <span>Analyse de la netteté...</span>
-      </div>
-      <div class="id-status-row" id="id-check-name">
-        <div class="id-status-icon spin"><i class="fas fa-spinner fa-spin"></i></div>
-        <span>Lecture du nom...</span>
+        <span>Envoi sécurisé de la pièce…</span>
       </div>
     </div>
 
@@ -3816,7 +3923,7 @@ async function loadResidences(){
       state.filtered=[...data];
       state.apiConnected=true;
       if(data.length > 0) {
-        showToast('success',`✅ ${data.length} résidences chargées`);
+        // (plus de message « N résidences chargées » à chaque ouverture : bruit inutile)
       }
     }else{
       useDemo();
@@ -4243,7 +4350,9 @@ let poiResults = [];
 let poiMarkers = [];
 
 function onSearchInput(val){
-  filterResidences(); // filtre résidences en parallèle
+  // Taper un nom de lieu ne filtre plus les annonces par leur texte (« CHU de Cocody » vidait la liste) :
+  // le filtre se fait sur le lieu CHOISI dans la liste (logements autour), ou avec Entrée sur le texte.
+  if(state.zoneRecherche){ state.zoneRecherche = null; filterResidences(); }
 
   // Afficher le bouton clear
   const clearBtn = document.getElementById('search-clear-btn');
@@ -4262,14 +4371,26 @@ function onSearchKeydown(e){
   else if(e.key === 'Escape'){ hidePoiDropdown(); }
 }
 
+const _LIB_CAT_LIEU = {ecole:'École', sante:'Santé', commerce:'Commerce', marche:'Marché', transport:'Transport', lieu_culte:'Lieu de culte',
+  banque:'Banque', loisirs:'Loisirs', administration:'Administration', securite:'Sécurité', quartier:'Quartier'};
 async function searchPOI(query){
   const dropdown=document.getElementById('poi-dropdown');
   if(!dropdown)return;
   const q=query.trim();
   if(!q||q.length<2){dropdown.style.display='none';return;}
   dropdown.style.display='';
+  positionerDropdownMobile();
   dropdown.innerHTML=`<div class="poi-dropdown-inner"><div class="poi-loading"><div class="spinner" style="width:14px;height:14px;display:inline-block;margin-right:8px"></div>Recherche "${esc(q)}"...</div></div>`;
   const results=[];
+  try{
+    const r=await fetch(`${API}/sig/recherche?q=${encodeURIComponent(q)}&limit=12`,{signal:AbortSignal.timeout(5000)});
+    if(r.ok){
+      (await r.json()).forEach(x=>results.push({source:'rezi',name:x.nom,lat:String(x.lat),lon:String(x.lng),
+        type:x.type==='poi'?(x.categorie||'lieu'):x.type, category:x.type,
+        display_name:x.type==='poi'?`${x.nom}, ${_LIB_CAT_LIEU[x.categorie]||'Infrastructure'}`:`${x.nom}, ${x.nb_logements?x.nb_logements+' logement(s)':'Côte d\'Ivoire'}`}));
+    }
+  }catch(e){}
+  if(results.length>=5){poiResults=results;poiDropdownIdx=-1;renderPoiDropdown(results,q);return;}
   const amenityTag=detecterTypeAmenity?detecterTypeAmenity(q):null;
 
   if(amenityTag){
@@ -4277,7 +4398,7 @@ async function searchPOI(query){
       const tagKey=Object.keys(amenityTag)[0];
       const tagValue=Object.values(amenityTag)[0];
       const url=`https://nominatim.openstreetmap.org/search?${tagKey}=${tagValue}&format=json&limit=15&countrycodes=ci&accept-language=fr&addressdetails=1`;
-      const resp=await fetch(url,{headers:{'User-Agent':'REZI/1.0'},signal:AbortSignal.timeout(8000)});
+      const resp=await fetch(url,{signal:AbortSignal.timeout(8000)});
       if(resp.ok){
         const data=await resp.json();
         data.forEach(item=>{
@@ -4295,7 +4416,7 @@ async function searchPOI(query){
   try{
     const resp=await fetch(
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=10&countrycodes=ci&accept-language=fr&addressdetails=1`,
-      {headers:{'User-Agent':'REZI/1.0'},signal:AbortSignal.timeout(8000)}
+      {signal:AbortSignal.timeout(8000)}
     );
     if(resp.ok){
       const data=await resp.json();
@@ -4330,15 +4451,16 @@ async function searchPOI(query){
     CI_LIEUX.filter(p=>p.name.toLowerCase().includes(qLow)||(p.alt&&p.alt.some(a=>a.toLowerCase().includes(qLow)))).slice(0,8).forEach(p=>results.push({source:'local',name:p.name,display_name:p.desc||`${p.name}, Côte d'Ivoire`,lat:String(p.lat),lon:String(p.lon),type:p.type,category:'place'}));
   }
 
-  if(results.length===0){dropdown.innerHTML=`<div class="poi-dropdown-inner"><div class="poi-none">🔍 Aucun résultat pour "${esc(q)}"</div></div>`;return;}
-  poiResults=results;poiDropdownIdx=-1;renderPoiDropdown(results,q);
+  if(results.length===0){positionerDropdownMobile();dropdown.innerHTML=`<div class="poi-dropdown-inner"><div class="poi-none">🔍 Aucun lieu trouvé pour « ${esc(q)} » — Entrée pour chercher dans les annonces</div></div>`;return;}
+  const vus=new Set(), uniques=results.filter(x=>{const k=(x.name||'').toLowerCase(); if(vus.has(k)) return false; vus.add(k); return true;}).slice(0,15);
+  poiResults=uniques;poiDropdownIdx=-1;renderPoiDropdown(uniques,q);
 }
 
 
 function renderPoiDropdown(results, query){
   const dropdown = document.getElementById('poi-dropdown');
   if(!results.length){
-    dropdown.innerHTML = '<div class="poi-dropdown-inner"><div class="poi-none">🔍 Aucun résultat pour "'+query+'"</div></div>';
+    dropdown.innerHTML = '<div class="poi-dropdown-inner"><div class="poi-none">🔍 Aucun résultat pour « '+esc(query)+' »</div></div>';
     if(dropdown) dropdown.style.display='';
     positionerDropdownMobile();
     return;
@@ -4347,7 +4469,7 @@ function renderPoiDropdown(results, query){
   // Séparer les résidences REZI matchantes des POI OSM
   const qLow = query.toLowerCase();
   const reziMatches = state.residences.filter(r =>
-    [r.titre,r.ville,r.adresse].join(' ').toLowerCase().includes(qLow)
+    [r.titre,r.ville,r.adresse,r.quartier,r.commune].join(' ').toLowerCase().includes(qLow)
   ).slice(0,3);
 
   let html = '<div class="poi-dropdown-inner">';
@@ -4358,28 +4480,28 @@ function renderPoiDropdown(results, query){
       <div class="poi-item" onclick="selectReziResult(${r.id})" data-idx="rezi-${i}">
         <div class="poi-icon" style="background:rgba(245,166,35,.15)">🏠</div>
         <div style="flex:1;min-width:0">
-          <div class="poi-name">${r.titre}</div>
-          <div class="poi-addr">${r.adresse}, ${r.ville}</div>
+          <div class="poi-name">${esc(r.titre)}</div>
+          <div class="poi-addr">${esc([r.quartier,r.adresse,r.ville].filter(Boolean).join(', '))}</div>
         </div>
         <div class="poi-dist">${formatPrice(r.prix_par_nuit,r.devise)}/nuit</div>
       </div>
     `).join('');
   }
 
-  html += `<div class="poi-section-title">📍 Points d'intérêt OpenStreetMap</div>`;
+  html += `<div class="poi-section-title">📍 Lieux — choisissez-en un pour voir les logements autour</div>`;
   html += results.map((item,i)=>{
     const icon = getPoiIcon({tags:item.extratags||{}});
     const color = getPoiColor({tags:item.extratags||{}});
     const addr = item.display_name.split(',').slice(0,3).join(', ');
     const type = item.type || item.class || '';
     return `
-      <div class="poi-item" ontouchend="event.preventDefault();selectPoiResult(${i})" data-idx="${i}">
-        <div class="poi-icon" style="background:${color}20;color:${color}">${icon}</div>
+      <div class="poi-item" role="option" tabindex="-1" onclick="selectPoiResult(${i})" ontouchend="event.preventDefault();selectPoiResult(${i})" data-idx="${i}">
+        <div class="poi-icon" style="background:${color}20;color:${color}">${item.category==='quartier'||item.category==='commune'||item.category==='ville'?'🏘️':icon}</div>
         <div style="flex:1;min-width:0">
-          <div class="poi-name">${item.name||item.display_name.split(',')[0]}</div>
-          <div class="poi-addr">${addr}</div>
+          <div class="poi-name">${esc(item.name||item.display_name.split(',')[0])}</div>
+          <div class="poi-addr">${esc(addr)}</div>
         </div>
-        ${type?`<div style="font-size:9px;color:var(--text-muted);white-space:nowrap;margin-left:6px;padding:2px 6px;background:var(--surface2);border-radius:10px">${type}</div>`:''}
+        ${type?`<div style="font-size:9px;color:var(--text-muted);white-space:nowrap;margin-left:6px;padding:2px 6px;background:var(--surface2);border-radius:10px">${esc(_LIB_CAT_LIEU[type]||type)}</div>`:''}
       </div>
     `;
   }).join('');
@@ -4424,13 +4546,19 @@ function selectPoiResult(idx){
 
   const name = item.name || item.display_name.split(',')[0];
   document.getElementById('search-input').value = name;
+  const bd = document.getElementById('br-dest'); if(bd) bd.value = name;
 
   const lat = parseFloat(item.lat);
   const lng = parseFloat(item.lon);
 
+  // Logements AUTOUR du lieu choisi (rayon selon le type de lieu), comme sur les plateformes de réservation
+  const large = ['city','town','ville','commune','administrative'].includes(item.type) || item.category==='ville' || item.category==='commune';
+  const moyen = ['suburb','quarter','neighbourhood','quartier','village'].includes(item.type) || item.category==='quartier';
+  state.zoneRecherche = {lat, lng, nom: name, rayon: large ? 12 : moyen ? 4 : 2};
+  filterResidences();
+  showToast('success', `${state.filtered.length} logement(s) à moins de ${state.zoneRecherche.rayon} km de ${name}`);
   // Voler vers le POI
-  const zoom = item.type === 'city' || item.type === 'town' ? 13 :
-               item.type === 'suburb' || item.type === 'quarter' ? 15 : 17;
+  const zoom = large ? 13 : moyen ? 15 : 16;
   map.flyTo([lat, lng], zoom, {duration:1.2});
 
   // Marqueur POI sur la carte
@@ -4477,65 +4605,28 @@ function selectPoiResult(idx){
   poiClearBtn.innerHTML = `<i class="fas fa-layer-group"></i><span style="position:absolute;top:-4px;right:-4px;background:var(--success);color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center">${poiMarkers.length}</span>`;
   if(poiClearBtn) poiClearBtn.style.display = '';
 
-  // Afficher résidences proches de ce POI dans la barre latérale
-  const proches = state.residences.map(r=>{
-    const d = map.distance([lat,lng],[r.latitude,r.longitude])/1000;
-    return {...r, dist_poi:d};
-  }).filter(r=>r.dist_poi<=5).sort((a,b)=>a.dist_poi-b.dist_poi);
-
-  if(proches.length){
-    showToast('success',`📍 ${name} · ${proches.length} résidence(s) REZI à moins de 5 km`);
-    // Mettre en avant les résidences proches
-    state.filtered = proches;
-    renderListing();
-    renderCarousel();
-  } else {
-    showToast('success',`📍 ${name} trouvé sur la carte`);
-  }
+  // Les logements autour sont déjà filtrés (state.zoneRecherche, avec les autres filtres) ; sur téléphone,
+  // le formulaire se referme pour montrer les résultats.
+  document.getElementById('liste-toolbar')?.classList.remove('br-ouverte');
+  document.getElementById('br-resume')?.setAttribute('aria-expanded','false');
+  brResume();
 }
 
 
 // Repositionner le dropdown — fixed sur mobile, relative sur desktop
 function positionerDropdownMobile(){
+  // Toujours au premier plan, juste sous le champ utilisé (barre de recherche ou panneau de la carte) :
+  // dans le panneau, la liste passait SOUS les champs de dates, qui recevaient le clic à sa place.
   const dropdown = document.getElementById('poi-dropdown');
-  const input    = document.getElementById('search-input');
+  const champ    = window._champRecherche;
+  const input    = champ && champ.offsetParent ? champ : document.getElementById('search-input');
   if(!dropdown || !input) return;
-
-  if(window.innerWidth <= 768){
-    // Sur mobile : position fixed pour sortir du tiroir et passer par-dessus tout
-    const rect = input.getBoundingClientRect();
-    const topPos = Math.round(rect.bottom + 6);
-    // S'assurer qu'il reste visible (pas trop bas)
-    const maxH = Math.max(160, window.innerHeight - topPos - 20);
-
-    if(dropdown) dropdown.style.cssText = [
-      'display:block',
-      'position:fixed',
-      'left:10px',
-      'right:10px',
-      `top:${topPos}px`,
-      'z-index:999999',
-      `max-height:${maxH}px`,
-      'overflow-y:auto',
-      '-webkit-overflow-scrolling:touch',
-      'background:var(--surface)',
-      'border:1.5px solid var(--accent)',
-      'border-radius:12px',
-      'box-shadow:0 12px 40px rgba(0,0,0,.7)',
-      'pointer-events:all',
-    ].join(';');
-  } else {
-    // Desktop : relatif dans la sidebar
-    if(dropdown) dropdown.style.cssText = [
-      'display:block',
-      'position:relative',
-      'z-index:9000',
-      'margin-top:-2px',
-      'max-height:55vh',
-      'overflow-y:auto',
-      'pointer-events:all',
-    ].join(';');
-  }
+  if(dropdown.parentElement !== document.body) document.body.appendChild(dropdown);
+  const rect = (input.closest('.br-champ') || input.closest('.search-row') || input).getBoundingClientRect();
+  const largeur = Math.min(window.innerWidth - 16, Math.max(rect.width, 340));
+  const gauche = Math.max(8, Math.min(rect.left, window.innerWidth - largeur - 8));
+  dropdown.style.cssText = `display:block;position:fixed;left:${gauche}px;width:${largeur}px;top:${Math.round(rect.bottom + 6)}px;`
+    + `z-index:3000;max-height:${Math.max(180, window.innerHeight - rect.bottom - 24)}px;overflow-y:auto`;
 }
 
 function hidePoiDropdown(force=false){
@@ -4555,6 +4646,7 @@ function hidePoiDropdown(force=false){
 }
 
 function clearSearchInput(){
+  state.zoneRecherche = null;
   document.getElementById('search-input').value = '';
   const scb=document.getElementById('search-clear-btn'); if(scb) scb.style.display='none';
   hidePoiDropdown();
@@ -4979,6 +5071,10 @@ let viewMode  = 'carte'; // 'carte' | 'liste'
 
 function switchToListe() {
   viewMode = 'liste';
+  document.body.classList.add('vue-liste-active');
+  const bt = document.getElementById('bascule-carte-txt'); if(bt) bt.textContent = 'Carte';
+  document.getElementById('bascule-carte')?.setAttribute('aria-label','Afficher la carte');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.textContent.includes('Liste')));
   // Masquer carte + sidebar
   (function(){const _s=document.getElementById('sidebar');if(_s)_s.style.display='none';})();
   (function(){const _m=document.getElementById('map-container');if(_m)_m.style.display='none';})();
@@ -4992,6 +5088,10 @@ function switchToListe() {
 
 function switchToMap() {
   viewMode = 'carte';
+  document.body.classList.remove('vue-liste-active');
+  const bt = document.getElementById('bascule-carte-txt'); if(bt) bt.textContent = 'Liste';
+  document.getElementById('bascule-carte')?.setAttribute('aria-label','Afficher la liste');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.textContent.includes('Carte')));
   (function(){const _s=document.getElementById('sidebar');if(_s)_s.style.display='';})();
   (function(){const _m=document.getElementById('map-container');if(_m)_m.style.display='';})();
   document.getElementById('liste-toolbar').classList.remove('active');
@@ -5007,80 +5107,118 @@ function switchToMap() {
 
 function sortListe(type) {
   listeSort = type;
-  document.querySelectorAll('.liste-sort-btn').forEach(b =>
-    b.classList.toggle('active', b.dataset.sort === type)
-  );
+  const sel = document.getElementById('liste-tri'); if(sel && sel.value !== type) sel.value = type;
   renderVueListe();
+}
+
+// Catégories construites sur les annonces RÉELLES (aucune catégorie vide affichée)
+const _CATEGORIES = [
+  {id:'', label:'Tout', icone:'🏠'},
+  {id:'villa', label:'Villas', icone:'🏖️'}, {id:'appartement', label:'Appartements', icone:'🏢'},
+  {id:'studio', label:'Studios', icone:'🛋️'}, {id:'maison', label:'Maisons', icone:'🏡'},
+  {id:'duplex', label:'Duplex', icone:'🏘️'}, {id:'hotel', label:'Hôtels', icone:'🏨'}, {id:'chambre', label:'Chambres', icone:'🛏️'},
+  {id:'@piscine', label:'Piscine', icone:'🏊', test:r=>(r.equipements||[]).some(e=>/piscine/i.test(e))},
+  {id:'@instant', label:'Réservation instantanée', icone:'⚡', test:r=>!!r.reservation_instantanee},
+];
+function renderCategories(){
+  const z = document.getElementById('categories'); if(!z) return;
+  const actuel = state.categorie || document.getElementById('filter-type')?.value || '';
+  z.innerHTML = _CATEGORIES.filter(c=>!c.id || state.residences.some(r=>!r._bien && (c.test ? c.test(r) : r.type_logement===c.id)))
+    .map(c=>`<button type="button" role="tab" aria-selected="${actuel===c.id}" class="cat${actuel===c.id?' active':''}" onclick="choisirCategorie('${c.id}')"><span class="cat-ico" aria-hidden="true">${c.icone}</span><span>${c.label}</span></button>`).join('');
+}
+function choisirCategorie(id){
+  state.categorie = id;
+  const ft = document.getElementById('filter-type'); if(ft) ft.value = id.startsWith('@') ? '' : id;
+  filterResidences(); renderCategories();
+}
+
+// Barre de recherche ↔ filtres existants (une seule logique de filtrage)
+function brDestination(v){
+  window._champRecherche = document.getElementById('br-dest');
+  const si = document.getElementById('search-input'); if(si) si.value = v;
+  onSearchInput(v);
+}
+function brSync(){
+  const v = id => document.getElementById(id)?.value || '';
+  const set = (id, val) => { const el = document.getElementById(id); if(el) el.value = val; };
+  set('filter-date-debut', v('br-debut')); set('filter-date-fin', v('br-fin')); set('filter-voyageurs', v('br-voy'));
+  if(v('br-debut') && v('br-fin') && v('br-fin') <= v('br-debut')) set('br-fin', '');
+  filterResidences(); brResume();
+}
+function brLancer(){
+  hidePoiDropdown(true);
+  brSync();
+  document.getElementById('liste-toolbar')?.classList.remove('br-ouverte');
+  document.getElementById('br-resume')?.setAttribute('aria-expanded','false');
+  document.getElementById('vue-liste')?.scrollTo({top:0});
+}
+function brOuvrir(){
+  const tb = document.getElementById('liste-toolbar'); if(!tb) return;
+  const ouvert = tb.classList.toggle('br-ouverte');
+  document.getElementById('br-resume')?.setAttribute('aria-expanded', String(ouvert));
+  if(ouvert) setTimeout(()=>document.getElementById('br-dest')?.focus(), 50);
+}
+function brResume(){
+  const d = document.getElementById('br-dest')?.value, a = document.getElementById('br-debut')?.value, b = document.getElementById('br-fin')?.value,
+        n = document.getElementById('br-voy')?.value;
+  const f = x => new Date(x+'T00:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+  const el = document.getElementById('br-resume-dest'); if(el) el.textContent = state.zoneRecherche?.nom || d || 'Où allez-vous ?';
+  const info = document.getElementById('br-resume-info');
+  if(info) info.textContent = [a&&b ? `${f(a)} → ${f(b)}` : 'Dates', n ? `${n} voyageur${n>1?'s':''}` : 'voyageurs'].join(' · ');
+}
+function basculerVue(){
+  if(viewMode === 'liste'){ localStorage.setItem('rezi_vue','carte'); window.innerWidth <= 768 ? bnavSwitch('carte') : switchToMap(); }
+  else { localStorage.setItem('rezi_vue','liste'); window.innerWidth <= 768 ? bnavSwitch('accueil') : switchToListe(); }
+}
+
+function _noteCarte(r){
+  return r.nb_avis > 0
+    ? `<span class="lc-note" aria-label="Note ${Number(r.note_moyenne).toFixed(1)} sur 5, ${r.nb_avis} avis">★ ${Number(r.note_moyenne).toFixed(1).replace('.',',')} <small>(${r.nb_avis})</small></span>`
+    : '<span class="lc-note lc-nouveau">Nouveau</span>';
 }
 
 function renderVueListe() {
   const el = document.getElementById('vue-liste');
   if(!el) return;
-
   let residences = [...state.filtered];
-
-  // Tri
   switch(listeSort) {
-    case 'note':      residences.sort((a,b) => b.note_moyenne - a.note_moyenne); break;
+    case 'note':      residences.sort((a,b) => (b.note_moyenne||0) - (a.note_moyenne||0)); break;
     case 'prix_asc':  residences.sort((a,b) => a.prix_par_nuit - b.prix_par_nuit); break;
     case 'prix_desc': residences.sort((a,b) => b.prix_par_nuit - a.prix_par_nuit); break;
     case 'dispo':     residences.sort((a,b) => (b.disponible?1:0) - (a.disponible?1:0)); break;
   }
-
   document.getElementById('liste-count').textContent = residences.length;
-
+  const zone = document.getElementById('liste-zone');
+  if(zone) zone.innerHTML = state.zoneRecherche ? ` près de <b>${esc(state.zoneRecherche.nom)}</b> <button type="button" class="lien-effacer" onclick="clearSearchInput();document.getElementById('br-dest').value='';brResume()" aria-label="Retirer le lieu">✕</button>` : '';
+  renderCategories(); brResume();
   if(!residences.length) {
-    el.innerHTML = `<div class="liste-empty">
-      <i class="fas fa-home"></i>
-      <p>Aucune résidence trouvée.</p>
-      <button class="btn btn-primary" style="margin-top:14px" onclick="resetTousFiltres()">Effacer les filtres</button>
-    </div>`;
+    el.innerHTML = `<div class="liste-empty"><div class="liste-empty-ico" aria-hidden="true">🔎</div>
+      <p><b>Aucun logement ne correspond</b><br/>Essayez d'autres dates, un lieu plus large ou moins de filtres.</p>
+      <button class="btn btn-primary" style="margin-top:14px" onclick="resetTousFiltres();document.getElementById('br-dest').value='';['br-debut','br-fin','br-voy'].forEach(i=>document.getElementById(i).value='');state.categorie='';brResume()">Effacer les filtres</button></div>`;
     return;
   }
-
+  const d1 = document.getElementById('filter-date-debut')?.value, d2 = document.getElementById('filter-date-fin')?.value;
+  const nuits = d1 && d2 ? Math.round((new Date(d2) - new Date(d1)) / 86400000) : 0;
   el.innerHTML = residences.map(r => {
-    const photos = [r.photo_facade_url, ...(r.photos_supplementaires||[])];
-    const nbPhotos = photos.length;
-    const equips = (r.equipements||[]).slice(0,4);
-
-    return `<div class="liste-card${r.id===state.selectedId?' selected':''}" onclick="selectResidence(${r.id});openDetail(${r.id})">
-      <div class="liste-card-img" onclick="event.stopPropagation();ouvrirLightbox(${JSON.stringify(photos)},0,'${r.titre.replace(/'/g,"\'").replace(/"/g,'\"')}')">
-        <img src="${r.photo_facade_url}" alt="${r.titre}" loading="lazy"
-          onerror="this.src='https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=600'"/>
-        <div class="liste-card-badge ${r.disponible?'dispo':'indispo'}">${r.disponible?'✓ Disponible':'✗ Indisponible'}</div>
-        ${nbPhotos>1?`<div class="liste-card-photo-count">📸 ${nbPhotos}</div>`:''}
-        ${r.distance_km?`<div style="position:absolute;top:8px;right:8px;background:rgba(11,15,26,.8);color:#fff;border-radius:20px;padding:3px 9px;font-size:10px;font-weight:600">📍 ${r.distance_km}km</div>`:''}
+    const photos = [r.photo_facade_url, ...(r.photos_supplementaires||[])].filter(Boolean);
+    const lieu = [r.quartier, r.commune, r.ville].filter(Boolean).filter((x,i,t)=>t.indexOf(x)===i).slice(0,2).join(', ');
+    const total = !r._bien && nuits > 0 ? Number(r.prix_par_nuit) * nuits : 0;
+    return `<article class="lc" onclick="selectResidence(${Number(r.id)});openDetail(${Number(r.id)})" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" aria-label="${esc(r.titre)}">
+      <div class="lc-photo">
+        ${photos.length ? `<img src="${esc(photos[0])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"/>` : ''}
+        <div class="lc-sans-photo" aria-hidden="true">🏠</div>
+        ${!r._bien ? `<button type="button" class="lc-fav${estFavori(r.id)?' active':''}" data-fav-id="${Number(r.id)}" onclick="event.stopPropagation();toggleFavori(${Number(r.id)},event)" aria-label="${estFavori(r.id)?'Retirer des favoris':'Ajouter aux favoris'}"><i class="${estFavori(r.id)?'fas':'far'} fa-heart"></i></button>` : ''}
+        ${r.disponible ? '' : '<span class="lc-etiquette">Indisponible</span>'}
+        ${r.reservation_instantanee ? '<span class="lc-etiquette lc-instant">⚡ Instantanée</span>' : ''}
+        ${photos.length > 1 ? `<span class="lc-nb-photos" aria-label="${photos.length} photos">1 / ${photos.length}</span>` : ''}
       </div>
-      <div class="liste-card-body">
-        <div class="liste-card-title">${r.titre}</div>
-        <div class="liste-card-loc"><i class="fas fa-location-dot"></i>${r.adresse}, ${r.ville}</div>
-        <div class="liste-card-features">
-          <div class="liste-card-feat"><i class="fas fa-bed"></i>${r.nb_chambres} chambre${r.nb_chambres>1?'s':''}</div>
-          <div class="liste-card-feat"><i class="fas fa-users"></i>${r.capacite} pers. max</div>
-          <div class="liste-card-feat"><i class="fas fa-tag"></i>${r.type_logement}</div>
-          ${r.superficie?`<div class="liste-card-feat"><i class="fas fa-ruler-combined"></i>${r.superficie} m²</div>`:''}
-        </div>
-        ${equips.length?`<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">
-          ${equips.map(e=>`<span style="background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:3px 8px;font-size:10px;color:var(--text-muted)">${getEquipIcon(e)} ${e}</span>`).join('')}
-          ${r.equipements.length>4?`<span style="font-size:10px;color:var(--text-muted);padding:3px 5px">+${r.equipements.length-4}</span>`:''}
-        </div>`:''}
-        <div class="liste-card-footer">
-          <div>
-            <div class="liste-card-price">${formatPrice(r.prix_par_nuit,r.devise)}<span>${suffixePrix(r)}</span></div>
-            <div style="display:flex;align-items:center;gap:5px;margin-top:3px">
-              <div>${starsDisplay(r.note_moyenne)}</div>
-              <span style="font-size:11px;color:var(--text-muted)">${r.note_moyenne.toFixed(1)} (${r.nb_avis} avis)</span>
-            </div>
-          </div>
-          <div class="liste-card-actions">
-            <button class="btn btn-outline btn-sm" style="font-size:11px"
-              onclick="event.stopPropagation();afficherItineraire(${r.id})" title="Itinéraire">🗺️</button>
-            <button class="btn btn-primary btn-sm" style="font-size:11px"
-              onclick="event.stopPropagation();openDetail(${r.id})">Réserver</button>
-          </div>
-        </div>
+      <div class="lc-info">
+        <div class="lc-ligne1"><h3 class="lc-titre">${esc(r.titre)}</h3>${r._bien ? '' : _noteCarte(r)}</div>
+        <div class="lc-lieu">${esc(lieu || r.adresse || '')}${r.distance_km ? ` · ${String(r.distance_km).replace('.',',')} km` : ''}</div>
+        ${!r._bien ? `<div class="lc-carac">${esc(_TYPES_LOGEMENT?.[r.type_logement]?.replace(/^\S+\s/,'') || r.type_logement || '')} · ${Number(r.capacite)||1} voyageur${(r.capacite||1)>1?'s':''} · ${Number(r.nb_chambres)||0} ch.</div>` : ''}
+        <div class="lc-prix"><b>${formatPrice(r.prix_par_nuit, r.devise)}</b> ${esc(suffixePrix(r).replace('/',''))}${total ? `<span class="lc-total"> · ${formatPrice(total, r.devise)} pour ${nuits} nuit${nuits>1?'s':''}</span>` : ''}</div>
       </div>
-    </div>`;
+    </article>`;
   }).join('');
 }
 
@@ -6574,7 +6712,7 @@ if(window.visualViewport) {
 async function ouvrirSupport() {
   // Vraie conversation avec l'administration REZI (avant : réponses automatiques, messages reçus par personne)
   if(!state.user || !state.token){ openModal('modal-auth'); return showToast('success', 'Connectez-vous pour écrire au support'); }
-  try { const c = await apiCompte('/messages/support', {method:'POST'}); await ouvrirMessagerie(c.id); }
+  try { const c = await apiCompte('/messages/support', {method:'POST'}); window._titreConvOuverte = 'Support REZI'; await ouvrirMessagerie(c.id); window._titreConvOuverte = null; }
   catch(e){ showToast('error', e.message); }
 }
 
@@ -6857,8 +6995,50 @@ let idVerifState = {
 };
 
 // Vérifier si l'utilisateur a déjà vérifié son ID
+function _badgePieces(u){
+  const s = u.pieces_statut || (u.documents_verified ? 'verifiee' : 'aucune');
+  const t = {verifiee:['ok','✓ Identité vérifiée'], a_verifier:['pending','⏳ Pièce en cours de vérification'],
+             refusee:['refused','✗ Pièce refusée'], aucune:['pending','Identité non vérifiée']}[s] || ['pending', s];
+  return `<span class="verify-badge ${t[0]}" style="font-size:11px">${t[1]}</span>`;
+}
+async function envoyerPieceProfil(type, input){
+  const f = input.files[0]; if(!f) return;
+  if(f.size > 10*1024*1024) return showToast('error','Fichier trop lourd (10 Mo au maximum)');
+  const fd = new FormData(); fd.append('type', type); fd.append('fichier', f);
+  try {
+    const etat = await apiCompte('/users/me/pieces', {method:'POST', body:fd});
+    state.user.pieces_statut = etat.statut; state.user.pieces_motif = etat.motif; state.user.documents_verified = etat.statut === 'verifiee';
+    localStorage.setItem('user', JSON.stringify(state.user));
+    showToast('success','Pièce envoyée : l\'équipe REZI la vérifie'); switchDashTab('profil');
+  } catch(e){ showToast('error', e.message); }
+}
+async function voirPiece(chemin, titre){
+  try {
+    const r = await fetch(`${API}${chemin}`, {headers:{'Authorization':`Bearer ${state.token}`}});
+    if(!r.ok) throw new Error(messageErreur(await lireReponse(r), 'Pièce introuvable'));
+    const blob = await r.blob(), url = URL.createObjectURL(blob);
+    const fond = document.createElement('div');
+    fond.style.cssText = 'position:fixed;inset:0;z-index:9100;background:rgba(5,8,15,.92);display:flex;flex-direction:column';
+    fond.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:#fff"><b>🪪 ${esc(titre)}</b><button class="btn btn-outline btn-sm" aria-label="Fermer">✕</button></div>
+      <div style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px">${blob.type==='application/pdf'?`<iframe src="${url}" title="Pièce" style="width:100%;height:100%;border:0;background:#fff"></iframe>`:`<img src="${url}" alt="Pièce" style="max-width:100%;max-height:100%;background:#fff"/>`}</div>`;
+    const fermer = () => { URL.revokeObjectURL(url); fond.remove(); document.removeEventListener('keydown', echap); };
+    const echap = e => { if(e.key==='Escape') fermer(); };
+    fond.querySelector('button').onclick = fermer; document.addEventListener('keydown', echap);
+    document.body.appendChild(fond);
+  } catch(e){ showToast('error', e.message); }
+}
+function voirMaPiece(type){ voirPiece(`/users/me/pieces/${type}`, type==='carte_identite'?'Ma pièce d\'identité':'Mon justificatif de domicile'); }
+async function majBlocPieces(){
+  try { const e = await apiCompte('/users/me/pieces');
+        document.querySelectorAll('[data-voir-piece]').forEach(b => b.style.display = e.pieces[b.dataset.voirPiece] ? '' : 'none');
+        if(state.user && (state.user.pieces_statut !== e.statut || state.user.pieces_motif !== e.motif)){   // décision prise entre-temps
+          state.user.pieces_statut = e.statut; state.user.pieces_motif = e.motif; state.user.documents_verified = e.statut === 'verifiee';
+          localStorage.setItem('user', JSON.stringify(state.user)); if(dashTab === 'profil') switchDashTab('profil'); } } catch(err){}
+}
+
 function idDejaVerifie() {
-  return localStorage.getItem('rezi_id_verified') === 'true' || idVerifState.verified;
+  // Statut tenu par le SERVEUR (avant : un simple drapeau dans le navigateur, posé même sans pièce valable)
+  return ['a_verifier','verifiee'].includes(state.user?.pieces_statut) || idVerifState.verified;
 }
 
 // Ouvrir la vérification avant de réserver
@@ -6922,160 +7102,45 @@ function traiterPhotoIDFichier(input) {
 }
 
 async function afficherEtAnalyserPhoto(dataUrl) {
-  // Arrêter la caméra
   stopperCameraID();
-
-  // Afficher la preview
-  const preview = document.getElementById('id-preview-img');
-  const camZone = document.getElementById('id-camera-zone');
-  const statusBox= document.getElementById('id-status-box');
-  const btnZone = document.getElementById('id-btn-zone');
-
-  if(preview) { preview.src = dataUrl; preview.style.display = 'block'; }
+  const preview = document.getElementById('id-preview-img'), camZone = document.getElementById('id-camera-zone');
+  const statusBox = document.getElementById('id-status-box'), btnZone = document.getElementById('id-btn-zone');
+  if(preview){ preview.src = dataUrl; preview.style.display = 'block'; }
   if(camZone) camZone.style.display = 'none';
   if(statusBox) statusBox.style.display = 'block';
   if(btnZone) btnZone.style.display = 'none';
-
-  // Analyser avec Claude Vision
-  await analyserPieceIA(dataUrl);
+  await envoyerPieceIdentite(dataUrl);
 }
 
-async function analyserPieceIA(dataUrl) {
-  const base64 = dataUrl.split(',')[1];
-
+// La pièce part au SERVEUR REZI (espace privé) et un administrateur la contrôle. Avant : la photo était envoyée
+// depuis le navigateur à un service d'IA extérieur, sans clé ; l'appel échouait et la pièce était « validée »
+// quand même, sans que personne ne la voie jamais.
+async function envoyerPieceIdentite(dataUrl){
+  const ligne = document.getElementById('id-check-doc'), btnZone = document.getElementById('id-btn-zone');
+  const marquer = (ok, texte) => { if(!ligne) return; const ic = ligne.querySelector('.id-status-icon');
+    ic.className = 'id-status-icon ' + (ok ? 'ok' : 'fail'); ic.innerHTML = ok ? '<i class="fas fa-check"></i>' : '<i class="fas fa-times"></i>';
+    ligne.querySelector('span').textContent = texte; };
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({
-        model: 'claude-opus-4-5',
-        max_tokens: 500,
-        messages: [{
-          role: 'user',
-          content: [
-            {
-              type: 'image',
-              source: { type: 'base64', media_type: 'image/jpeg', data: base64 }
-            },
-            {
-              type: 'text',
-              text: `Analyse cette image et réponds UNIQUEMENT en JSON valide avec ces champs :
-{
-  "est_piece_identite": true/false,
-  "type_document": "CNI" | "PASSEPORT" | "CARTE_SEJOUR" | "AUTRE" | "INCONNU",
-  "photo_nette": true/false,
-  "nom": "NOM en majuscules ou null",
-  "prenom": "Prénom ou null",
-  "message": "message court en français"
-}
-Analyse la netteté, si c'est bien une pièce d'identité officielle, et extrait le nom/prénom si visible.`
-            }
-          ]
-        }]
-      })
-    });
-
-    const data = await response.json();
-    const text = data.content?.[0]?.text || '{}';
-
-    // Parser la réponse JSON
-    let result;
-    try {
-      const clean = text.replace(/```json|```/g, '').trim();
-      result = JSON.parse(clean);
-    } catch(e) {
-      result = { est_piece_identite: false, photo_nette: false, message: 'Analyse impossible' };
-    }
-
-    afficherResultatIA(result);
-
-  } catch(e) {
-    // En cas d'erreur réseau — valider quand même
-    afficherResultatIA({
-      est_piece_identite: true,
-      photo_nette: true,
-      nom: null,
-      prenom: null,
-      message: 'Vérification manuelle requise'
-    });
-  }
-}
-
-function afficherResultatIA(result) {
-  // Mettre à jour les indicateurs
-  function updateCheck(id, ok, text) {
-    const row = document.getElementById(id);
-    if(!row) return;
-    const icon = row.querySelector('.id-status-icon');
-    const span = row.querySelector('span');
-    icon.className = 'id-status-icon ' + (ok ? 'ok' : 'fail');
-    icon.innerHTML = ok ? '<i class="fas fa-check"></i>' : '<i class="fas fa-times"></i>';
-    if(span) span.textContent = text;
-  }
-
-  updateCheck('id-check-doc',
-    result.est_piece_identite,
-    result.est_piece_identite
-      ? `✅ ${result.type_document || 'Pièce d\'identité'} détectée`
-      : '❌ Ce n\'est pas une pièce d\'identité valide'
-  );
-
-  updateCheck('id-check-net',
-    result.photo_nette,
-    result.photo_nette ? '✅ Photo nette et lisible' : '❌ Photo floue — réessayez'
-  );
-
-  const nomOk = !!(result.nom || result.prenom);
-  updateCheck('id-check-name',
-    nomOk,
-    nomOk
-      ? `✅ ${result.prenom || ''} ${result.nom || ''}`.trim()
-      : '⚠️ Nom non lisible'
-  );
-
-  // Sauvegarder le nom extrait
-  if(result.nom)    idVerifState.nom_extrait    = result.nom;
-  if(result.prenom) idVerifState.prenom_extrait = result.prenom;
-
-  // Décision finale
-  const valide = result.est_piece_identite && result.photo_nette;
-  const btnZone = document.getElementById('id-btn-zone');
-
-  if(valide) {
-    // Validé — continuer après 1.5s
-    if(btnZone) btnZone.innerHTML = `
-      <div style="text-align:center;padding:12px;background:rgba(62,207,142,.1);
-        border:1.5px solid var(--success);border-radius:12px;color:var(--success);font-weight:700">
-        ✅ Identité vérifiée — Réservation en cours...
-      </div>`;
-    if(btnZone) btnZone.style.display = 'block';
-
-    // Sauvegarder la vérification
-    localStorage.setItem('rezi_id_verified', 'true');
-    if(result.nom)    localStorage.setItem('rezi_id_nom', result.nom);
-    if(result.prenom) localStorage.setItem('rezi_id_prenom', result.prenom);
+    // Toute photo (galerie PNG, HEIC d'iPhone, caméra) est convertie en JPEG de 2000 px au plus : format accepté
+    // par le serveur et fichier léger. (Avant : une image PNG partait nommée .jpg et était refusée.)
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Image illisible : prenez une photo ou choisissez un JPEG / PNG')); i.src = dataUrl; });
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88));
+    if(!blob || blob.size > 10 * 1024 * 1024) throw new Error('Photo trop lourde (10 Mo au maximum)');
+    const f = new FormData(); f.append('type', 'carte_identite'); f.append('fichier', blob, 'piece.jpg');
+    const etat = await apiCompte('/users/me/pieces', {method:'POST', body:f});
+    if(state.user){ state.user.pieces_statut = etat.statut; state.user.pieces_motif = null; localStorage.setItem('user', JSON.stringify(state.user)); }
+    marquer(true, 'Pièce envoyée : l\'équipe REZI la vérifie (vous serez prévenu).');
     idVerifState.verified = true;
-
-    setTimeout(() => {
-      fermerVerifID();
-      continuerReservationApresVerif();
-    }, 1500);
-
-  } else {
-    // Échec — permettre de réessayer
-    if(btnZone) {
-      btnZone.style.display = 'flex';
-      btnZone.innerHTML = `
-        <button onclick="reessayerVerifID()" class="btn btn-primary"
-          style="width:100%;padding:12px;display:flex;align-items:center;justify-content:center;gap:8px">
-          <i class="fas fa-redo"></i> Réessayer
-        </button>
-        <button onclick="ignorerVerifID()"
-          style="background:none;border:none;color:var(--text-muted);font-size:11px;
-          cursor:pointer;font-family:'DM Sans',sans-serif;padding:4px">
-          Ignorer pour cette fois →
-        </button>`;
-    }
+    if(btnZone){ btnZone.style.display = 'block'; btnZone.innerHTML = `<div style="text-align:center;padding:12px;background:rgba(62,207,142,.1);border:1.5px solid var(--success);border-radius:12px;color:var(--success);font-weight:700">✅ Pièce reçue — on continue</div>`; }
+    setTimeout(() => { fermerVerifID(); continuerReservationApresVerif(); }, 1200);
+  } catch(e){
+    marquer(false, e.message || 'Envoi impossible');
+    if(btnZone){ btnZone.style.display = 'flex'; btnZone.innerHTML = `
+      <button onclick="reessayerVerifID()" class="btn btn-primary" style="width:100%;padding:12px"><i class="fas fa-redo"></i> Réessayer</button>
+      <button onclick="ignorerVerifID()" style="background:none;border:none;color:var(--text-muted);font-size:11px;cursor:pointer;padding:4px">Ignorer pour cette fois →</button>`; }
   }
 }
 
@@ -7578,11 +7643,9 @@ function toggleSidebar(){
   }
 }
 function showView(btn) {
-  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
   const label = btn.textContent.trim();
-  if(label.includes('Liste')) switchToListe();
-  else switchToMap();
+  if(label.includes('Liste')){ localStorage.setItem('rezi_vue','liste'); switchToListe(); }
+  else { localStorage.setItem('rezi_vue','carte'); switchToMap(); }
 }
 function showFileName(inputId,nameId){const f=document.getElementById(inputId).files;document.getElementById(nameId).textContent=f.length>1?`${f.length} fichiers`:f[0]?.name||'';}
 // Montants : FCFA par défaut ; une annonce peut être en EUR ou USD (champ « devise » de l'API).
@@ -7870,6 +7933,13 @@ function onAuthSuccess(data){
   resetSessionTimer(); // Démarrer le timer de session
   if(window._apresConnexion){ const t = window._apresConnexion; window._apresConnexion = null; setTimeout(()=>ouvrirDashboard(t), 400); }
 }
+// Accueil : la LISTE des logements par défaut (comme les plateformes de réservation), la carte à un clic.
+// Le dernier choix de la personne est retenu.
+window.addEventListener('load', () => {
+  if(new URLSearchParams(location.search).get('visite3d')) return;
+  if(localStorage.getItem('rezi_vue') === 'carte'){ document.body.classList.remove('vue-liste-active'); return; }
+  setTimeout(() => { window.innerWidth <= 768 ? bnavSwitch('accueil') : switchToListe(); }, 0);
+});
 // Lien de la vitrine Luxury 360 : /?visite3d=<maquette .glb>&titre=… ouvre la visite à pied
 window.addEventListener('load', () => {
   const q = new URLSearchParams(location.search), u = q.get('visite3d');
@@ -7958,6 +8028,9 @@ function resetLocalisation(){
 }
 
 // ══ FILTRE PRINCIPAL ══
+function _sansAccents(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+function _distKm(a,b,c,d){ const R=6371, r=x=>x*Math.PI/180, dl=r(c-a), dg=r(d-b);
+  const h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dg/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function filterResidences(){
   const q=document.getElementById('search-input').value.toLowerCase().trim();
   const ville=document.getElementById('filter-ville').value;
@@ -7980,13 +8053,18 @@ function filterResidences(){
   }
   if(!cle){ state._dispoCle = ''; state._dispoIds = null; }
 
+  const zone=state.zoneRecherche;
+  const qTexte = zone ? '' : q;
+  const catSpeciale = (state.categorie||'').startsWith('@') ? _CATEGORIES.find(c=>c.id===state.categorie) : null;
   state.filtered=state.residences.filter(r=>{
+    if(catSpeciale && (r._bien || !catSpeciale.test(r))) return false;
+    if(zone){ if(r.latitude==null||_distKm(zone.lat,zone.lng,r.latitude,r.longitude)>zone.rayon) return false; }
     if(cle&&state._dispoIds&&!r._bien&&!state._dispoIds.has(r.id))return false;
     if(voy&&!r._bien&&r.capacite&&r.capacite<voy)return false;
-    if(q){const hay=[r.titre,r.ville,r.adresse,r.description||''].join(' ').toLowerCase();if(!hay.includes(q))return false;}
+    if(qTexte){const hay=_sansAccents([r.titre,r.ville,r.adresse,r.quartier,r.commune,r.description||''].join(' '));if(!hay.includes(_sansAccents(qTexte)))return false;}
     if(ville&&r.ville!==ville)return false;
-    if(commune&&!(r.adresse||'').toLowerCase().includes(commune.toLowerCase()))return false;
-    if(quartier&&!(r.adresse||'').toLowerCase().includes(quartier.toLowerCase()))return false;
+    if(commune&&!_sansAccents([r.commune,r.adresse].join(' ')).includes(_sansAccents(commune)))return false;
+    if(quartier&&!_sansAccents([r.quartier,r.adresse].join(' ')).includes(_sansAccents(quartier)))return false;
     if(type&&r.type_logement!==type)return false;
     if(dispo==='true'&&!r.disponible)return false;
     if(dispo==='false'&&r.disponible)return false;
@@ -7995,7 +8073,7 @@ function filterResidences(){
     return true;
   });
 
-  const anyFilter=q||ville||commune||quartier||type||dispo||pMin>0||pMax<Infinity||starMin>0||cle||voy;
+  const anyFilter=q||ville||commune||quartier||type||dispo||pMin>0||pMax<Infinity||starMin>0||cle||voy||zone;
   const resetBtn=document.getElementById('btn-reset-all');
   if(resetBtn)resetBtn.style.display=anyFilter?'':'none';
 
@@ -8017,6 +8095,7 @@ function lancerRecherche(){
 }
 
 function resetTousFiltres(){
+  state.zoneRecherche=null; state.categorie='';
   document.getElementById('search-input').value='';
   document.getElementById('filter-date-debut').value='';
   document.getElementById('filter-date-fin').value='';
@@ -8047,7 +8126,7 @@ function sortBy(field){
 }
 
 // ══ RENDER ══
-function renderAll(){renderListing();renderMarkers();renderCarousel();}
+function renderAll(){renderListing();renderMarkers();renderCarousel();if(viewMode==='liste')renderVueListe();}
 
 function renderListing(){
   const el=document.getElementById('listing');
@@ -8059,11 +8138,10 @@ function renderListing(){
     el.innerHTML='<div class="empty-state"><i class="fas fa-home"></i><p>Aucune résidence trouvée.</p></div>';
     return;
   }
-  el.innerHTML=state.filtered.slice(0,4).map(r=>`
+  el.innerHTML=state.filtered.slice(0,60).map(r=>`
     <div class="card${r.id===state.selectedId?' selected':''}" onclick="selectResidence(${r.id});openDetail(${r.id})">
       <div class="card-img" onclick="event.stopPropagation();ouvrirLightbox(['${[r.photo_facade_url,...(r.photos_supplementaires||[])].join("','")}'],0,'${r.titre.replace(/'/g,"\\'")}');" style="cursor:zoom-in">
-        <img src="${r.photo_facade_url}" alt="${r.titre}" loading="lazy"
-          onerror="this.src='https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=300'"/>
+        ${r.photo_facade_url?`<img src="${esc(r.photo_facade_url)}" alt="" loading="lazy" onerror="this.remove()"/>`:''}
         ${(r.photos_supplementaires||[]).length>0?`<div style="position:absolute;bottom:5px;left:5px;background:rgba(11,15,26,.8);color:#fff;border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700">📸 ${1+(r.photos_supplementaires||[]).length}</div>`:''}
         <button class="fav-btn${estFavori(r.id)?' active':''}" data-fav-id="${r.id}"
           onclick="event.stopPropagation();toggleFavori(${r.id},event)"
@@ -8074,8 +8152,8 @@ function renderListing(){
         ${r.distance_km?`<div class="card-dist">📍${r.distance_km}km</div>`:''}
       </div>
       <div class="card-body">
-        <div class="card-title">${r.titre}</div>
-        <div class="card-loc"><i class="fas fa-location-dot"></i>${r.ville}</div>
+        <div class="card-title">${esc(r.titre)}</div>
+        <div class="card-loc"><i class="fas fa-location-dot"></i>${esc([r.quartier,r.ville].filter(Boolean).join(', '))}</div>
         <div class="card-features">
           <div class="feat"><i class="fas fa-bed"></i>${r.nb_chambres}</div>
           <div class="feat"><i class="fas fa-users"></i>${r.capacite}</div>
@@ -8083,7 +8161,7 @@ function renderListing(){
         </div>
         <div class="card-meta">
           <div class="card-price">${prixCourt(r)}<span>F${suffixePrix(r)}</span></div>
-          <div>${starsDisplay(r.note_moyenne)}</div>
+          <div>${r.nb_avis>0?starsDisplay(r.note_moyenne):'<span style="font-size:10px;font-weight:700">Nouveau</span>'}</div>
         </div>
       </div>
     </div>
@@ -8278,7 +8356,7 @@ function openDetail(id){
 
         <!-- WhatsApp -->
         <button onclick="partagerPosition(${r.id},'whatsapp')"
-          style="background:#25D366;color:#fff;border:none;border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s"
+          style="background:#25D366;color:#fff;border:none;border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s"
           onmouseover="this.style.background='#1da851'" onmouseout="this.style.background='#25D366'">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.125.558 4.122 1.534 5.857L0 24l6.305-1.654A11.94 11.94 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.81 9.81 0 01-5.007-1.373l-.36-.214-3.733.979 1-3.636-.235-.374A9.818 9.818 0 012.182 12C2.182 6.57 6.57 2.182 12 2.182S21.818 6.57 21.818 12 17.43 21.818 12 21.818z"/></svg>
           <span style="font-size:11px;font-weight:700">WhatsApp</span>
@@ -8286,7 +8364,7 @@ function openDetail(id){
 
         <!-- SMS -->
         <button onclick="partagerPosition(${r.id},'sms')"
-          style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s"
+          style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s"
           onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
           <i class="fas fa-comment-sms" style="font-size:22px;color:var(--accent)"></i>
           <span style="font-size:11px;font-weight:700">SMS</span>
@@ -8294,7 +8372,7 @@ function openDetail(id){
 
         <!-- Copier le lien -->
         <button onclick="partagerPosition(${r.id},'copy')"
-          style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s"
+          style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s"
           onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
           <i class="fas fa-copy" style="font-size:22px;color:var(--accent)"></i>
           <span style="font-size:11px;font-weight:700">Copier</span>
@@ -8302,7 +8380,7 @@ function openDetail(id){
 
         <!-- Partage natif -->
         <button onclick="partagerPosition(${r.id},'native')"
-          style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s"
+          style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:12px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s"
           onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
           <i class="fas fa-share-alt" style="font-size:22px;color:var(--accent)"></i>
           <span style="font-size:11px;font-weight:700">Partager</span>
@@ -9748,7 +9826,7 @@ function renderDashTab(tab,u,myProps){
       setTimeout(()=>chargerOngletCompte(tab),0);
       return`<div class="dash-title">${esc(DASH_TABS.find(t=>t.id===tab)?.label||'')}</div><div id="compte-onglet"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Chargement…</p></div></div>`;
 
-    case 'profil':return`<div class="dash-title">Mon profil</div>
+    case 'profil':setTimeout(majBlocPieces,0);return`<div class="dash-title">Mon profil</div>
 
     <!-- Infos profil — lecture seule -->
     <div style="background:var(--surface2);border-radius:12px;padding:14px;margin-bottom:18px">
@@ -9760,9 +9838,21 @@ function renderDashTab(tab,u,myProps){
           ${u.telephone ? `<div style="font-size:12px;color:var(--text-muted)">${u.telephone}</div>` : ''}
         </div>
       </div>
-      <span class="verify-badge ${u.documents_verified?'ok':'pending'}" style="font-size:11px">
-        ${u.documents_verified?'✓ Documents vérifiés':'⏳ Vérification en cours'}
-      </span>
+      ${_badgePieces(u)}
+    </div>
+
+    <!-- Vérification d'identité : pièces envoyées au serveur, contrôlées par un administrateur -->
+    <div style="background:var(--surface2);border-radius:12px;padding:16px;margin-bottom:16px" id="bloc-pieces">
+      <div style="font-size:14px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px">🪪 Vérification d'identité</div>
+      ${u.pieces_statut==='refusee'?`<div class="alert alert-error" style="margin-bottom:8px">Pièce refusée : ${esc(u.pieces_motif||'')}. Envoyez une nouvelle photo.</div>`:''}
+      <p style="font-size:11px;color:var(--text-muted);margin-bottom:10px">Les fichiers sont privés : seuls vous et les administrateurs de REZI pouvez les voir. JPEG, PNG ou PDF, 10 Mo au plus.</p>
+      ${[['carte_identite','Pièce d\'identité (CNI, passeport, carte de séjour)'],['justificatif_domicile','Justificatif de domicile (facultatif)']].map(([t,l])=>`
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border)">
+          <span style="font-size:12px">${l}</span>
+          <span style="display:flex;gap:6px">
+            <button type="button" class="btn btn-outline btn-sm" style="font-size:11px;display:none" data-voir-piece="${t}" onclick="voirMaPiece('${t}')">Voir</button>
+            <label class="btn btn-primary btn-sm" style="font-size:11px;cursor:pointer">Envoyer<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none" onchange="envoyerPieceProfil('${t}',this)"/></label>
+          </span></div>`).join('')}
     </div>
 
     <!-- Changer mot de passe — EN HAUT et visible -->
@@ -11848,7 +11938,11 @@ async function ouvrirConversation(convId) {
       id: c.id, other_user: {id: c.id*100, nom: c.nom, prenom: '', online: false},
       residence_titre: c.residence, non_lus: c.unread,
       _demo_messages: c.messages
-    })).find(c => c.id === convId);
+    })).find(c => c.id === convId)
+    // Conversation supprimée « pour moi » puis rouverte (ex. Support REZI) : elle n'est plus dans la liste
+    // tant qu'aucun nouveau message n'est arrivé ; on l'ouvre quand même, vide de l'ancien historique.
+    || (state.apiConnected ? {id: convId, type: window._titreConvOuverte ? 'support' : 'directe',
+         other_user: {id: null, prenom: window._titreConvOuverte || 'Conversation', nom: '', initiales: 'RZ', online: false}} : null);
 
   if(!convInfo) return;
 
@@ -12004,13 +12098,20 @@ async function ouvrirAdmin(){
 async function chargerAdmin(){
   const h={'Authorization':`Bearer ${state.token}`};
   try{
-    const [u,d]=await Promise.all([
+    const [u,d,pc]=await Promise.all([
       fetch(`${API}/users/`,{headers:h}).then(r=>r.ok?r.json():[]),
-      fetch(`${API}/users/demandes-proprietaire`,{headers:h}).then(r=>r.ok?r.json():[])
+      fetch(`${API}/users/demandes-proprietaire`,{headers:h}).then(r=>r.ok?r.json():[]),
+      fetch(`${API}/admin/pieces`,{headers:h}).then(r=>r.ok?r.json():[])
     ]);
-    ADMIN={users:u,demandes:d,charge:true};
+    ADMIN={users:u,demandes:d,pieces:pc,charge:true};
   }catch(e){ADMIN.charge=true;showToast('error','Impossible de charger les données d\'administration');}
   renderAdmin();
+}
+async function deciderPiece(id, decision){
+  let motif = null;
+  if(decision==='refuser'){ motif = prompt('Motif du refus (montré à la personne) :', 'Photo floue ou illisible'); if(!motif || !motif.trim()) return; }
+  try { await _envoyerJson(`/admin/pieces/${id}/decision`, {decision, motif}); showToast('success', decision==='valider'?'✅ Identité vérifiée':'Pièce refusée — la personne est prévenue'); await chargerAdmin(); }
+  catch(e){ showToast('error', e.message); }
 }
 async function traiterDemande(id,decision){
   const r=await fetch(`${API}/users/demandes-proprietaire/${id}/${decision}`,{method:'POST',headers:{'Authorization':`Bearer ${state.token}`}});
@@ -12038,10 +12139,14 @@ function renderAdminTab(tab){
   const roles={usager:'Usager',proprietaire:'Propriétaire',admin:'Admin'};
   switch(tab){
   case 'users':return`
-    <h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Demandes « devenir propriétaire » (${ADMIN.demandes.length})</h3>
+    <h3 style="font-size:13px;font-weight:700;margin-bottom:12px">🪪 Pièces d'identité à vérifier (${(ADMIN.pieces||[]).length})</h3>
+    ${(ADMIN.pieces||[]).length?ADMIN.pieces.map(p=>`<div class="user-row"><div class="user-row-info"><div class="user-row-name">${esc(p.prenom)} ${esc(p.nom)}</div><div class="user-row-email">${esc(p.email)} · envoyée ${p.envoyees_le?new Date(p.envoyees_le).toLocaleString('fr-FR'):''}</div>
+      <div style="display:flex;gap:5px;margin-top:4px">${p.pieces.carte_identite?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="voirPiece('/admin/pieces/${Number(p.id)}/carte_identite','Pièce de ${esc(p.prenom).replace(/'/g,'')} ${esc(p.nom).replace(/'/g,'')}')">Voir la pièce</button>`:''}${p.pieces.justificatif_domicile?`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="voirPiece('/admin/pieces/${Number(p.id)}/justificatif_domicile','Justificatif')">Justificatif</button>`:''}</div></div>
+      <div class="user-row-actions"><button class="btn btn-success btn-sm" onclick="deciderPiece(${Number(p.id)},'valider')" aria-label="Valider">✓ Valider</button><button class="btn btn-danger btn-sm" onclick="deciderPiece(${Number(p.id)},'refuser')" aria-label="Refuser">✗ Refuser</button></div></div>`).join(''):'<p style="color:var(--text-muted);font-size:12px;margin-bottom:14px">Aucune pièce en attente.</p>'}
+    <h3 style="font-size:13px;font-weight:700;margin:16px 0 12px">Demandes « devenir propriétaire » (${ADMIN.demandes.length})</h3>
     ${ADMIN.demandes.length?ADMIN.demandes.map(d=>`<div class="user-row"><div class="user-row-info"><div class="user-row-name">${d.utilisateur?d.utilisateur.prenom+' '+d.utilisateur.nom:'Compte #'+d.user_id}</div><div class="user-row-email">${d.utilisateur?.email||''} · ${[d.donnees.type_bien,d.donnees.ville,d.donnees.whatsapp].filter(Boolean).join(' · ')}</div></div><div class="user-row-actions"><button class="btn btn-success btn-sm" onclick="traiterDemande(${d.id},'valider')">✓</button><button class="btn btn-danger btn-sm" onclick="traiterDemande(${d.id},'refuser')">✗</button></div></div>`).join(''):'<p style="color:var(--text-muted);font-size:12px;margin-bottom:14px">Aucune demande en attente.</p>'}
     <h3 style="font-size:13px;font-weight:700;margin:16px 0 12px">Comptes (${ADMIN.users.length})</h3>
-    ${ADMIN.users.map(u=>`<div class="user-row"><div class="avatar">${(u.prenom||'?')[0]}${(u.nom||'?')[0]}</div><div class="user-row-info"><div class="user-row-name">${u.prenom} ${u.nom}</div><div class="user-row-email">${u.email} · ${roles[u.role]||u.role}${u.is_active?'':' · désactivé'}</div><div style="display:flex;gap:5px;margin-top:3px"><span class="verify-badge ${u.is_verified?'ok':'pending'}">${u.is_verified?'✓ Email vérifié':'⏳ Email non vérifié'}</span><span class="verify-badge ${u.documents_verified?'ok':'refused'}">${u.documents_verified?'📄 Pièces vérifiées':'📄 Pièces non vérifiées'}</span></div></div><div class="user-row-actions" style="flex-direction:column;gap:4px"><select onchange="modifierCompteAdmin(${u.id},{role:this.value})" style="font-size:11px;padding:3px;border-radius:6px">${['usager','proprietaire','admin'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${roles[x]}</option>`).join('')}</select><button class="btn btn-sm ${u.is_active?'btn-danger':'btn-success'}" onclick="modifierCompteAdmin(${u.id},{is_active:${!u.is_active}})">${u.is_active?'⛔ Désactiver':'✓ Réactiver'}</button>${u.documents_verified?'':`<button class="btn btn-sm btn-outline" onclick="modifierCompteAdmin(${u.id},{documents_verified:true})">📄 Pièces OK</button>`}</div></div>`).join('')}`;
+    ${ADMIN.users.map(u=>`<div class="user-row"><div class="avatar">${esc((u.prenom||'?')[0])}${esc((u.nom||'?')[0])}</div><div class="user-row-info"><div class="user-row-name">${esc(u.prenom)} ${esc(u.nom)}</div><div class="user-row-email">${esc(u.email)} · ${roles[u.role]||u.role}${u.is_active?'':' · désactivé'}</div><div style="display:flex;gap:5px;margin-top:3px"><span class="verify-badge ${u.is_verified?'ok':'pending'}">${u.is_verified?'✓ Email vérifié':'⏳ Email non vérifié'}</span>${_badgePieces(u)}</div></div><div class="user-row-actions" style="flex-direction:column;gap:4px"><select onchange="modifierCompteAdmin(${u.id},{role:this.value})" style="font-size:11px;padding:3px;border-radius:6px">${['usager','proprietaire','admin'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${roles[x]}</option>`).join('')}</select><button class="btn btn-sm ${u.is_active?'btn-danger':'btn-success'}" onclick="modifierCompteAdmin(${u.id},{is_active:${!u.is_active}})">${u.is_active?'⛔ Désactiver':'✓ Réactiver'}</button></div></div>`).join('')}`;
   case 'residences':return`<h3 style="font-size:13px;font-weight:700;margin-bottom:12px">Toutes les résidences (${state.residences.length})</h3>${state.residences.map(r=>`<div class="res-row"><img src="${r.photo_facade_url}" style="width:44px;height:34px;object-fit:cover;border-radius:6px" onerror="this.style.display='none'"/><div class="res-row-info"><div class="res-row-title">${r.titre}</div><div class="res-row-meta">${r.ville} · ${r.type_logement} · ${starsDisplay(r.note_moyenne)}</div></div><div><div class="res-row-price">${formatPrice(r.prix_par_nuit,r.devise)}</div><span class="verify-badge ${r.disponible?'ok':'refused'}" style="margin-top:3px;display:block">${r.disponible?'Actif':'Inactif'}</span></div><button class="btn btn-danger btn-sm" onclick="retirerResidenceAdmin(${r.id})" style="margin-left:7px" title="Retirer">✗</button></div>`).join('')}`;
   case 'stats':{
     const n=state.residences.length;
@@ -12172,7 +12277,7 @@ const SAV_MESSAGES=[{from:'support',text:"👋 Bonjour ! Bienvenue sur le suppor
 const SAV_SUGGESTIONS=['J\'ai un problème avec ma réservation','Je n\'ai pas reçu ma confirmation de paiement','Je veux signaler une résidence','Mon propriétaire ne répond pas','Demande de remboursement'];
 const SAV_REPONSES={0:'Nous sommes désolés. Donnez-nous votre numéro de réservation et nous allons vérifier immédiatement.',1:'Votre paiement a été enregistré. La confirmation est envoyée dans 5 minutes. Vérifiez vos SMS et le dossier spam.',2:'Merci de signaler. Notre équipe examinera l\'annonce sous 24h.',3:'Nous allons contacter le propriétaire. Si pas de réponse sous 2h, une alternative vous sera proposée.',4:'Pour un remboursement, communiquez-nous votre référence de paiement.'};
 function ouvrirSAV(){ ouvrirSupport(); }   // l'ancien support à réponses automatiques est remplacé par une vraie conversation
-function renderSAV(){document.getElementById('sav-root').innerHTML=`<div style="display:flex;flex-direction:column;height:100%"><div style="padding:14px 18px;background:linear-gradient(135deg,#1a0a35,#0b0f1a);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:20px">🎧</div><div><div style="font-size:14px;font-weight:700">Support REZI</div><div class="sav-status">En ligne · Répond en moins de 5 min</div></div></div><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-sav')">×</button></div><div id="sav-chat-body" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;background:var(--bg)">${SAV_MESSAGES.map(m=>renderSAVMessage(m)).join('')}<div id="sav-suggestions" style="display:flex;flex-direction:column;gap:5px;margin-top:6px"><div style="font-size:10px;color:var(--text-muted);text-align:center;margin-bottom:3px">Sélectionnez un sujet</div>${SAV_SUGGESTIONS.map((s,i)=>`<button onclick="envoyerSAVSuggestion(${i})" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:20px;padding:7px 12px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;transition:all .15s" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">💬 ${s}</button>`).join('')}</div></div><div style="padding:8px 14px;border-top:1px solid var(--border);background:var(--surface2);display:flex;gap:6px;flex-shrink:0;justify-content:center">
+function renderSAV(){document.getElementById('sav-root').innerHTML=`<div style="display:flex;flex-direction:column;height:100%"><div style="padding:14px 18px;background:linear-gradient(135deg,#1a0a35,#0b0f1a);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:20px">🎧</div><div><div style="font-size:14px;font-weight:700">Support REZI</div><div class="sav-status">En ligne · Répond en moins de 5 min</div></div></div><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-sav')">×</button></div><div id="sav-chat-body" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;background:var(--bg)">${SAV_MESSAGES.map(m=>renderSAVMessage(m)).join('')}<div id="sav-suggestions" style="display:flex;flex-direction:column;gap:5px;margin-top:6px"><div style="font-size:10px;color:var(--text-muted);text-align:center;margin-bottom:3px">Sélectionnez un sujet</div>${SAV_SUGGESTIONS.map((s,i)=>`<button onclick="envoyerSAVSuggestion(${i})" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:20px;padding:7px 12px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">💬 ${s}</button>`).join('')}</div></div><div style="padding:8px 14px;border-top:1px solid var(--border);background:var(--surface2);display:flex;gap:6px;flex-shrink:0;justify-content:center">
   <a href="https://wa.me/2250700000000?text=Bonjour%20REZI%2C%20j%27ai%20besoin%20d%27aide" target="_blank"
     style="display:flex;align-items:center;gap:5px;background:#25D366;color:#fff;border-radius:20px;padding:6px 12px;font-size:11px;font-weight:700;text-decoration:none">
     <i class="fab fa-whatsapp"></i> WhatsApp

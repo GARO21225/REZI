@@ -47,6 +47,8 @@ app.conf.update(
     worker_hijack_root_logger=False,
     beat_schedule={
         "passage-planifie": {"task": "rezi.passage_planifie", "schedule": float(settings.PLANIFICATEUR_INTERVALLE)},
+        # infrastructures OSM : vérifié toutes les heures, téléchargé seulement si absent ou vieux d'un mois
+        "infrastructures": {"task": "rezi.infrastructures", "schedule": 3600.0},
     },
 )
 
@@ -75,3 +77,20 @@ def signaler_a_la_supervision(resultats: dict):
     except Exception as e:      # la supervision ne doit jamais faire échouer la tâche
         logger.warning("Supervision injoignable : %s", type(e).__name__)
 
+
+@app.task(name="rezi.infrastructures", soft_time_limit=1800)
+def infrastructures() -> dict:
+    _chemin_backend()
+    import registre_modeles
+    registre_modeles.charger()
+    from services.planificateur import infrastructures_si_besoin
+    return infrastructures_si_besoin()
+
+
+from celery.signals import worker_ready  # noqa: E402
+
+
+@worker_ready.connect
+def _au_demarrage(sender=None, **_):
+    """Dès le démarrage du conteneur : carte des infrastructures remplie sans attendre une heure."""
+    infrastructures.delay()

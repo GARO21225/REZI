@@ -169,6 +169,8 @@ def exporter(couche: str = Query(...), format: str = "geojson", organisation_id:
             q = q.filter(M.organisation_id == organisation_id)
         if categories:   # ex. « ecole,sante » (carte des infrastructures)
             q = q.filter(attr.in_([c.strip() for c in categories.split(",") if c.strip()]))
+        elif couche != "zones":
+            q = q.filter(attr != "quartier")   # noms de lieux (recherche) : pas des infrastructures
         if enveloppe is not None:
             q = q.filter(func.ST_Intersects(M.geom, enveloppe))
         lignes = [(r[0], r[1], {"nom": r[2], "type" if couche == "zones" else "categorie": r[3], "source": r[4]})
@@ -201,7 +203,7 @@ def environnement(bien_id: int, rayon_m: int = Query(1000, ge=50, le=10000), use
     g = cast(PointInteret.geom, Geometry)
     pois = _visibilite(db.query(PointInteret.nom, PointInteret.categorie, dist, func.ST_Y(g), func.ST_X(g), PointInteret.source),
                        PointInteret, user, db, b.organisation_id)\
-        .filter(func.ST_DWithin(PointInteret.geom, b.geom, rayon_m)).order_by(dist).limit(200).all()
+        .filter(PointInteret.categorie != "quartier", func.ST_DWithin(PointInteret.geom, b.geom, rayon_m)).order_by(dist).limit(200).all()
     par_categorie = {}
     for nom, cat, d, lat, lng, src in pois:
         par_categorie.setdefault(cat, []).append({"nom": nom, "distance_m": round(d), "lat": lat, "lng": lng, "source": src})
@@ -227,7 +229,8 @@ def autour(lat: float, lng: float, rayon_m: int = Query(1500, ge=50, le=10000), 
     dist = func.ST_Distance(PointInteret.geom, p)
     g = cast(PointInteret.geom, Geometry)
     pois = db.query(PointInteret.nom, PointInteret.categorie, dist, func.ST_Y(g), func.ST_X(g), PointInteret.source)\
-        .filter(PointInteret.organisation_id.is_(None), func.ST_DWithin(PointInteret.geom, p, rayon_m))\
+        .filter(PointInteret.organisation_id.is_(None), PointInteret.categorie != "quartier",
+                func.ST_DWithin(PointInteret.geom, p, rayon_m))\
         .order_by(dist).limit(200).all()
     par_categorie = {}
     for nom, cat, d, la, lo, src in pois:
@@ -241,6 +244,52 @@ def autour(lat: float, lng: float, rayon_m: int = Query(1500, ge=50, le=10000), 
         "avertissement": "Données issues des couches publiques et de leurs sources ; elles ne remplacent ni un "
                          "certificat d'urbanisme ni une vérification sur place.",
     }
+
+
+_ACCENTS = ("àâäáãéèêëíìîïóòôöõúùûüçñÀÂÄÁÃÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜÇÑ'’-", "aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn   ")
+
+
+def _normal(col):
+    """Comparaison sans casse ni accents (« Cocody » = « cocody », « Bouaké » = « bouake »)."""
+    return func.translate(func.lower(col), _ACCENTS[0].lower(), _ACCENTS[1][:len(_ACCENTS[0].lower())])
+
+
+def _normal_txt(t: str) -> str:
+    t = t.lower()
+    src, dst = _ACCENTS[0].lower(), _ACCENTS[1][:len(_ACCENTS[0].lower())]
+    return "".join(dst[src.index(c)] if c in src else c for c in t)
+
+
+@router.get("/recherche")
+def recherche_lieux(q: str = Query(..., min_length=2, max_length=100), limit: int = Query(12, ge=1, le=30),
+                    db: Session = Depends(get_db)):
+    """Recherche d'un lieu dans les données de REZI : villes, communes et quartiers des annonces, puis infrastructures
+    (écoles, hôpitaux, marchés… importées d'OpenStreetMap). Sans service extérieur, sans accents ni casse."""
+    from models.residence import Residence
+    motif = "%" + _normal_txt(q.strip()).replace("\\", "").replace("%", "").replace("_", " ") + "%"
+    resultats, vus = [], set()
+    # Zones habitées (quartier → commune → ville) : centre = moyenne des annonces publiées
+    for col, type_ in ((Residence.quartier, "quartier"), (Residence.commune, "commune"), (Residence.ville, "ville")):
+        lignes = db.query(col, func.avg(Residence.latitude), func.avg(Residence.longitude), func.count(Residence.id))\
+            .filter(Residence.archived_at.is_(None), col.isnot(None), _normal(col).like(motif))\
+            .group_by(col).order_by(func.count(Residence.id).desc()).limit(5).all()
+        for nom, la, lo, n in lignes:
+            cle = (type_, (nom or "").lower())
+            if nom and la is not None and cle not in vus:
+                vus.add(cle)
+                resultats.append({"nom": nom, "type": type_, "lat": float(la), "lng": float(lo), "nb_logements": n, "source": "REZI"})
+    g = cast(PointInteret.geom, Geometry)
+    pois = db.query(PointInteret.nom, PointInteret.categorie, func.ST_Y(g), func.ST_X(g), PointInteret.source)\
+        .filter(PointInteret.organisation_id.is_(None), _normal(PointInteret.nom).like(motif))\
+        .order_by(func.length(PointInteret.nom)).limit(limit).all()
+    for nom, cat, la, lo, src in pois:
+        cle = ("lieu", (nom or "").lower())
+        if cat == "quartier" and (("quartier", cle[1]) in vus or ("commune", cle[1]) in vus or ("ville", cle[1]) in vus):
+            continue
+        resultats.append({"nom": nom, "type": "quartier" if cat == "quartier" else "poi", "categorie": cat,
+                          "lat": la, "lng": lo, "source": src})
+    resultats.sort(key=lambda r: 0 if r["type"] in ("quartier", "commune", "ville") else 1)
+    return resultats[:limit]
 
 
 @router.get("/distance")

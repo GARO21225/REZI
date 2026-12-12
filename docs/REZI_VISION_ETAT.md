@@ -1,4 +1,4 @@
-# REZI — Cahier des charges → application réelle (état au 11/12/2026)
+# REZI — Cahier des charges → application réelle (état au 12/12/2026)
 
 Une seule application : **le site d'origine** (carte, séjours, Yango, itinéraires) à la racine. Le compte de
 chaque utilisateur contient ses séjours, achats/ventes, locations et, pour les professionnels, l'**Espace agence**.
@@ -81,6 +81,16 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 
 Reste côté plateformes : paiement Mobile Money réel (comptes marchands à ouvrir), remboursement automatique
 (dépend du paiement), tarifs par saison / week-end, messages automatiques avant l'arrivée, application mobile.
+
+## Accueil, recherche, pièces d'identité, infrastructures — 12/12/2026
+
+| Sujet | Avant | Maintenant |
+|---|---|---|
+| Accueil | Carte d'abord ; panneau de filtres chargé ; 4 annonces seulement dans la liste latérale ; photos de stock pour les annonces sans photo | Liste par défaut (dernier choix retenu), barre unique Destination · Arrivée · Départ · Voyageurs, catégories issues des vraies annonces, grandes cartes (« Nouveau » au lieu de 5 étoiles vides, total du séjour si dates), bouton flottant Carte / Liste |
+| Recherche par lieu | Clic souris sans effet sur les suggestions ; la liste passait sous les champs du panneau ; taper un lieu vidait la liste ; quartier cherché seulement dans l'adresse | Suggestions depuis REZI (`/api/sig/recherche` : quartiers, communes, villes, infrastructures, sans accents ni casse) puis OpenStreetMap ; choisir un lieu = logements autour (rayon selon le lieu) |
+| Pièces d'identité | « Analyse IA » appelée depuis le navigateur sans clé, toujours en échec, validait n'importe quelle image ; pièce jamais envoyée ; « vérifié » stocké dans le navigateur | Envoi au serveur (espace privé), admin prévenu, consultation journalisée, Valider / Refuser avec motif montré à la personne, statut dans le profil |
+| Infrastructures sur la carte | Import manuel jamais lancé | Import automatique au démarrage puis mensuel (+ quartiers, villes, villages pour la recherche) |
+| Ergonomie (principes Emil Kowalski) | 55 `transition: all`, survols collés au tactile, champs < 16 px (zoom iPhone), pas de « réduire les animations » | Propriétés animées précises, survol réservé à la souris, appui = léger rétrécissement, champs 16 px au tactile, animations coupées si demandé |
 
 ## Prochaines étapes, dans l'ordre
 

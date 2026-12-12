@@ -134,3 +134,30 @@ def test_import_osm_carte_des_infrastructures_et_autour(client, carte):
     env = client.get(f"/api/sig/biens/{bien}/environnement?rayon_m=1500").json()
     assert env["plus_proches"]["ecole"]["lng"] == -3.9585 and env["plus_proches"]["ecole"]["source"] == osm.SOURCE_OSM
     assert client.get("/api/sig/autour?lat=95&lng=0").status_code == 400
+
+
+def test_recherche_de_lieux_sans_accents_ni_casse(client):
+    """« cocody » trouve le quartier des annonces et les infrastructures ; « bouake » trouve « Bouaké »."""
+    from conftest import creer_utilisateur, creer_residence
+    from database import SessionLocal
+    from modules.sig import osm
+    from models.residence import Residence
+    _, h = creer_utilisateur(email="h@rezi.ci", role="proprietaire")
+    rid = creer_residence(client, h, titre="Studio Riviera")
+    db = SessionLocal()
+    r = db.query(Residence).get(rid); r.quartier, r.commune = "Riviera Palmeraie", "Cocody"; db.commit()
+    osm.importer(db, [
+        {"type": "node", "id": 1, "lat": 5.35, "lon": -3.97, "tags": {"amenity": "hospital", "name": "CHU de Cocody"}},
+        {"type": "node", "id": 2, "lat": 7.69, "lon": -5.03, "tags": {"place": "city", "name": "Bouaké"}},
+        {"type": "node", "id": 3, "lat": 5.3, "lon": -4.0, "tags": {"place": "suburb"}},          # sans nom : ignoré
+    ])
+    db.close()
+    noms = [(x["nom"], x["type"]) for x in client.get("/api/sig/recherche?q=COCODY").json()]
+    assert ("Cocody", "commune") in noms and ("CHU de Cocody", "poi") in noms
+    assert noms.index(("Cocody", "commune")) < noms.index(("CHU de Cocody", "poi"))     # les lieux d'abord
+    assert [x["nom"] for x in client.get("/api/sig/recherche?q=bouake").json()] == ["Bouaké"]
+    assert client.get("/api/sig/recherche?q=palmeraie").json()[0]["type"] == "quartier"
+    # les noms de lieux ne sont pas des infrastructures
+    autour = client.get("/api/sig/autour?lat=7.69&lng=-5.03&rayon_m=2000").json()
+    assert "quartier" not in autour["points_interet"]
+    assert all(f["properties"]["categorie"] != "quartier" for f in client.get("/api/sig/export?couche=poi").json()["features"])

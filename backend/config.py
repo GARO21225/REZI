@@ -118,6 +118,8 @@ class Settings:
 
         # ── Tâches périodiques (rappels de loyers impayés, relances CRM) ──
         self.PLANIFICATEUR_ACTIF = os.getenv("PLANIFICATEUR_ACTIF", "false" if self.ENV == "test" else "true").lower() == "true"
+        # Import automatique des infrastructures OpenStreetMap (1re fois, puis chaque mois)
+        self.INFRA_IMPORT_AUTO = os.getenv("INFRA_IMPORT_AUTO", "false" if self.ENV == "test" else "true").lower() == "true"
         self.PLANIFICATEUR_INTERVALLE = max(60, int(os.getenv("PLANIFICATEUR_INTERVALLE", "900")))
         # File de messages Valkey pour Celery (ex. redis://valkey:6379/0). Si elle est définie, les
         # tâches périodiques tournent dans le conteneur « taches » et plus dans l'API.
