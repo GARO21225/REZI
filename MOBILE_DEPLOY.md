@@ -1,3 +1,7 @@
+> **Application REZI actuelle : voir [`mobile/README.md`](mobile/README.md).** L'APK affiche le site du serveur
+> (une seule interface) et se télécharge ici : https://github.com/GARO21225/REZI/releases/latest/download/REZI.apk
+> Le guide ci-dessous concerne l'ancien projet « PCR ou Loger » (capacitor.config.ts à la racine), conservé pour mémoire.
+
 # 📱 Guide de publication mobile — PCR ou Loger
 
 ## Prérequis
