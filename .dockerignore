@@ -1,0 +1,10 @@
+# Contexte de construction de l'image du site (nginx/Dockerfile.site) : UNIQUEMENT les fichiers publics
+# et la configuration nginx. Jamais .env, .git, le code ni les tuiles (montées à part).
+*
+!index.html
+!manifest.json
+!sw.js
+!nginx.conf
+!nginx/site.conf
+!nginx/https.conf.modele
+!nginx/activer-https.sh

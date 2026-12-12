@@ -93,3 +93,19 @@ jobs:
             const blocs = [...html.matchAll(/<script(?![^>]*src=)(?![^>]*importmap)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
             blocs.forEach((code, i) => { try { new Function(code); } catch (e) { console.error("Bloc", i, e.message); process.exit(1); } });
             console.log(blocs.length + " bloc(s) de script valides");'
+
+  # Image du site (index.html + nginx) : c'est elle que « docker compose up -d --build » redémarre à chaque
+  # mise à jour. Avant, les fichiers étaient montés un par un et le site restait figé après git pull.
+  image-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image du site
+        run: docker build -f nginx/Dockerfile.site -t rezi-site .
+      - name: Le site et la configuration sont dans l'image, nginx l'accepte
+        run: |
+          docker run --rm rezi-site sh -c '
+            test -s /usr/share/nginx/legacy/index.html && test -s /etc/nginx/rezi/site.conf && \
+            test -x /docker-entrypoint.d/40-rezi-https.sh && nginx -t'
+          # le fichier servi est bien celui du dépôt
+          docker run --rm rezi-site cat /usr/share/nginx/legacy/index.html | cmp - index.html

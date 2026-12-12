@@ -55,12 +55,21 @@ class ApiService {
         if (token != null) 'Authorization': 'Bearer $token',
       };
 
+  static String jour(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Logements : avec des dates, seuls ceux qui sont LIBRES sur toute la période (vérifié par le serveur :
+  /// réservations, dates bloquées par l'hôte, calendriers d'autres plateformes, séjour minimum).
   Future<List<Residence>> fetchResidences({
     String? type,
     double? prixMax,
     double? lat,
     double? lng,
     double? rayonKm,
+    DateTime? dateDebut,
+    DateTime? dateFin,
+    int? voyageurs,
+    String? tri,
   }) async {
     final qp = <String, String>{
       if (type != null) 'type': type,
@@ -68,6 +77,11 @@ class ApiService {
       if (lat != null) 'lat': lat.toString(),
       if (lng != null) 'lng': lng.toString(),
       if (rayonKm != null) 'rayon_km': rayonKm.toString(),
+      if (dateDebut != null && dateFin != null) 'date_debut': jour(dateDebut),
+      if (dateDebut != null && dateFin != null) 'date_fin': jour(dateFin),
+      if (voyageurs != null && voyageurs > 0) 'voyageurs': voyageurs.toString(),
+      if (tri != null) 'tri': tri,
+      'limit': '300',
     };
     // Slash final obligatoire : sans lui, FastAPI répond 307 et son Location
     // ne réinclut pas le port 8081, ce qui casse le fetch depuis le navigateur.
@@ -310,14 +324,16 @@ class ApiService {
     required String residenceId,
     required DateTime debut,
     required DateTime fin,
+    int nbPersonnes = 1,
   }) async {
     final res = await http.post(
       Uri.parse('$baseUrl/reservations/'),
       headers: _headers(await _token),
       body: jsonEncode({
         'residence_id': int.parse(residenceId),
-        'date_debut': debut.toIso8601String(),
-        'date_fin': fin.toIso8601String(),
+        'date_debut': jour(debut),
+        'date_fin': jour(fin),
+        'nb_personnes': nbPersonnes,
       }),
     );
     if (res.statusCode != 200 && res.statusCode != 201) {
@@ -442,6 +458,59 @@ class ApiService {
         .cast<Map<String, dynamic>>();
   }
 
+  // ── Recherche de lieux (données REZI : quartiers, communes, villes, infrastructures ; sans accents ni casse) ──
+  Future<List<LieuRecherche>> lieux(String q) async {
+    if (q.trim().length < 2) return [];
+    try {
+      final d = await _json('GET', '/sig/recherche', query: {'q': q.trim(), 'limit': '12'});
+      return (d as List).map((e) => LieuRecherche.fromJson(e as Map<String, dynamic>)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Écoles, santé, marchés… autour d'un point (OpenStreetMap, importé par le serveur).
+  Future<Map<String, dynamic>> autour(double lat, double lng, {int rayonM = 1500}) async =>
+      (await _json('GET', '/sig/autour', query: {'lat': '$lat', 'lng': '$lng', 'rayon_m': '$rayonM'})) as Map<String, dynamic>;
+
+  // ── Séjour : prix calculé par le serveur, annulation selon les conditions de l'hôte ──
+  Future<Devis> devis(String residenceId, DateTime debut, DateTime fin, int nbPersonnes) async => Devis.fromJson(
+      (await _json('GET', '/residences/$residenceId/devis',
+          query: {'date_debut': jour(debut), 'date_fin': jour(fin), 'nb_personnes': '$nbPersonnes'})) as Map<String, dynamic>);
+
+  Future<Map<String, dynamic>> apercuAnnulation(String reservationId) async =>
+      (await _json('GET', '/reservations/$reservationId/annulation')) as Map<String, dynamic>;
+
+  Future<Reservation> annulerReservation(String reservationId) async =>
+      Reservation.fromJson((await _json('POST', '/reservations/$reservationId/annuler', corps: {})) as Map<String, dynamic>);
+
+  // ── Vérification d'identité : pièce envoyée au serveur (privée), contrôlée par un administrateur ──
+  Future<Map<String, dynamic>> mesPieces() async => (await _json('GET', '/users/me/pieces')) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> envoyerPiece(String type, Uint8List octets, String nomFichier) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/users/me/pieces'));
+    final t = await _token;
+    if (t != null) req.headers['Authorization'] = 'Bearer $t';
+    req.fields['type'] = type;
+    req.files.add(http.MultipartFile.fromBytes('fichier', octets, filename: nomFichier));
+    final res = await http.Response.fromStream(await req.send());
+    final texte = utf8.decode(res.bodyBytes);
+    if (res.statusCode >= 400) {
+      String message = 'Envoi impossible (${res.statusCode})';
+      try {
+        final d = jsonDecode(texte)['detail'];
+        if (d is String) message = d;
+      } catch (_) {}
+      throw Exception(message);
+    }
+    return jsonDecode(texte) as Map<String, dynamic>;
+  }
+
+  // ── Supprimer soi-même ──
+  Future<void> supprimerMonCompte(String motDePasse) => _json('POST', '/users/me/supprimer', corps: {'mot_de_passe': motDePasse});
+  Future<void> supprimerConversation(String id) => _json('DELETE', '/messages/conversations/$id');
+  Future<void> supprimerMessage(String id) => _json('DELETE', '/messages/$id');
+
   // ── Notifications push ──
   /// Enregistre le token FCM/APNs de l'appareil auprès du backend.
   /// Nécessite le package `firebase_messaging` configuré côté Flutter
@@ -466,6 +535,7 @@ class ApiService {
     final res = switch (methode) {
       'POST' => await http.post(uri, headers: h, body: body),
       'PUT' => await http.put(uri, headers: h, body: body),
+      'DELETE' => await http.delete(uri, headers: h, body: body),
       _ => await http.get(uri, headers: h),
     };
     final texte = utf8.decode(res.bodyBytes);

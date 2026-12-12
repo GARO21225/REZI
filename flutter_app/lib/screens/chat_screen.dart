@@ -43,6 +43,12 @@ class _ChatScreenState extends State<ChatScreen> {
         _channel = WebSocketChannel.connect(uri);
         _channel!.stream.listen((event) {
           final data = jsonDecode(event);
+          // Message retiré par son auteur (ici ou sur un autre appareil)
+          if (data['type'] == 'message_supprime' && data['conversation_id'].toString() == widget.conversationId) {
+            final k = _messages.indexWhere((m) => m.id == data['id'].toString());
+            if (k >= 0 && mounted) setState(() => _messages[k] = _messageSupprime(_messages[k]));
+            return;
+          }
           // Seuls les messages de CETTE conversation (ignorer présence, saisie, pong…).
           if (data['type'] != 'message' || data['conversation_id'].toString() != widget.conversationId) return;
           if (!mounted) return;
@@ -51,6 +57,30 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     } catch (e) {
       setState(() => _loading = false);
+    }
+  }
+
+  ChatMessage _messageSupprime(ChatMessage m) =>
+      ChatMessage(id: m.id, expediteurId: m.expediteurId, contenu: '🚫 Message supprimé', date: m.date, lu: m.lu);
+
+  Future<void> _supprimer(int i) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer ce message pour tout le monde ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Garder')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _api.supprimerMessage(_messages[i].id);
+      if (mounted) setState(() => _messages[i] = _messageSupprime(_messages[i]));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     }
   }
 
@@ -87,9 +117,13 @@ class _ChatScreenState extends State<ChatScreen> {
                     itemBuilder: (context, i) {
                       final m = _messages[i];
                       final deMoi = m.expediteurId == _moi;
+                      final supprime = m.contenu == '🚫 Message supprimé';
                       return Align(
                         alignment: deMoi ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
+                        child: GestureDetector(
+                          // Appui long sur SON message : le retirer pour tout le monde
+                          onLongPress: deMoi && !supprime ? () => _supprimer(i) : null,
+                          child: Container(
                           margin: const EdgeInsets.symmetric(vertical: 4),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
@@ -98,7 +132,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                 : Theme.of(context).colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(ReziTokens.radiusMd),
                           ),
-                          child: Text(m.contenu),
+                          child: Text(m.contenu, style: supprime ? const TextStyle(fontStyle: FontStyle.italic) : null),
+                        ),
                         ),
                       );
                     },

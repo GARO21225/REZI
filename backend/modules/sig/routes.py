@@ -246,6 +246,25 @@ def autour(lat: float, lng: float, rayon_m: int = Query(1500, ge=50, le=10000), 
     }
 
 
+@router.get("/infrastructures/etat")
+def etat_infrastructures(db: Session = Depends(get_db)):
+    """Combien d'infrastructures sont en base, par catégorie, et résultat du dernier import automatique."""
+    import json
+    import os
+    from config import settings
+    from modules.sig import osm
+    lignes = db.query(PointInteret.categorie, func.count(PointInteret.id))\
+        .filter(PointInteret.organisation_id.is_(None), PointInteret.categorie != "quartier").group_by(PointInteret.categorie).all()
+    dernier = None
+    try:
+        with open(os.path.join(settings.UPLOAD_DIR, ".infrastructures_osm.etat.json")) as f:
+            dernier = json.load(f)
+    except (OSError, ValueError):
+        pass
+    return {"total": sum(n for _, n in lignes), "par_categorie": {c: n for c, n in lignes},
+            "import_automatique": settings.INFRA_IMPORT_AUTO, "dernier_import": dernier, "source": osm.SOURCE_OSM}
+
+
 _ACCENTS = ("àâäáãéèêëíìîïóòôöõúùûüçñÀÂÄÁÃÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜÇÑ'’-", "aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn   ")
 
 

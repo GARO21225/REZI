@@ -156,23 +156,20 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: nginx:alpine
+    # Image construite avec le site et la configuration nginx (voir nginx/Dockerfile.site : les fichiers
+    # montés un par un restaient figés sur leur première version après `git pull`).
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile.site
     container_name: rezi_frontend
     ports:
       # 8081 : site (HTTP, ou HTTPS une fois scripts/activer-https.sh lancé → REZI_PORT_CIBLE=443 dans .env)
       - "8081:${REZI_PORT_CIBLE:-80}"
     volumes:
-      # Seulement les fichiers publics du site historique (jamais la racine du dépôt)
-      - ./index.html:/usr/share/nginx/legacy/index.html:ro
-      - ./manifest.json:/usr/share/nginx/legacy/manifest.json:ro
-      - ./sw.js:/usr/share/nginx/legacy/sw.js:ro
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # Dossiers seulement (un dossier monté suit bien les changements, contrairement à un fichier seul)
       # Fond de carte auto-hébergé (rempli par scripts/fond-de-carte.sh, vide sinon)
       - ./tuiles:/usr/share/nginx/tuiles:ro
-      # HTTPS (scripts/activer-https.sh) : règles communes, modèle du serveur 443, certificats
-      - ./nginx/site.conf:/etc/nginx/rezi/site.conf:ro
-      - ./nginx/https.conf.modele:/etc/nginx/rezi/https.conf.modele:ro
-      - ./nginx/activer-https.sh:/docker-entrypoint.d/40-rezi-https.sh:ro
+      # HTTPS : certificats (scripts/activer-https.sh)
       - ./certificats:/etc/nginx/certificats:ro
     depends_on:
       - backend

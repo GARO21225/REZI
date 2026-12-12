@@ -5101,8 +5101,8 @@ function switchToMap() {
     const fab = document.getElementById('mobile-fab');
     if(fab) fab.style.display = 'flex';
   }
-  // Forcer le recalcul de la carte
-  setTimeout(()=>map.invalidateSize(), 100);
+  // Forcer le recalcul de la carte (puis les infrastructures de la zone visible)
+  setTimeout(()=>{ map.invalidateSize(); if(_infraAffichee) chargerInfrastructures(); }, 100);
 }
 
 function sortListe(type) {
@@ -11138,6 +11138,7 @@ const _distTexte = m => m < 1000 ? `${m} m` : `${(m/1000).toFixed(1).replace('.'
 
 function basculerInfrastructures(){
   _infraAffichee = !_infraAffichee;
+  localStorage.setItem('rezi_infra_visible', _infraAffichee ? 'oui' : 'non');
   document.getElementById('btn-infra')?.classList.toggle('actif', _infraAffichee);
   const p = document.getElementById('panneau-infra');
   if(p) p.style.display = _infraAffichee ? 'block' : 'none';
@@ -11145,6 +11146,11 @@ function basculerInfrastructures(){
   if(_infraAffichee){ dessinerPanneauInfra(); chargerInfrastructures(); map.on('moveend', _infraPlanifier); }
   else { _infraCouche.clearLayers(); map.off('moveend', _infraPlanifier); }
 }
+// Calque ACTIF PAR DÉFAUT (avant : caché derrière le bouton 🏫, donc jamais vu) ; le choix est retenu.
+window.addEventListener('load', () => {
+  if(localStorage.getItem('rezi_infra_visible') === 'non') return;
+  setTimeout(() => { if(!_infraAffichee && typeof map !== 'undefined') basculerInfrastructures(); }, 1200);
+});
 function _infraPlanifier(){ clearTimeout(_infraMinuteur); _infraMinuteur = setTimeout(chargerInfrastructures, 350); }
 function dessinerPanneauInfra(n){
   const p = document.getElementById('panneau-infra'); if(!p) return;
@@ -11177,7 +11183,16 @@ async function chargerInfrastructures(){
         .addTo(_infraCouche);
     });
     const nb = (g.features||[]).length;
-    etat(nb ? `${nb} lieu(x) dans cette zone${nb>=10000?' (affichage limité : rapprochez-vous)':''}` : "Aucune donnée importée dans cette zone pour ces catégories.");
+    if(!nb){
+      // Rien ici : la base est-elle vide (import pas encore fait / en échec) ou la zone sans données ?
+      const e = await fetch(`${API}/sig/infrastructures/etat`).then(r=>r.ok?r.json():null).catch(()=>null);
+      if(e && !e.total){
+        const d = e.dernier_import;
+        return etat(d && d.statut === 'échec' ? `Import OpenStreetMap en échec (${d.erreur||''}). Nouvel essai automatique dans quelques heures.`
+          : 'Les infrastructures ne sont pas encore importées sur ce serveur (import automatique en cours, quelques minutes).');
+      }
+    }
+    etat(nb ? `${nb} lieu(x) dans cette zone${nb>=10000?' (affichage limité : rapprochez-vous)':''}` : "Aucune infrastructure connue dans cette zone pour ces catégories.");
   } catch(e){ etat("Les infrastructures n'ont pas pu être chargées."); }
 }
 
