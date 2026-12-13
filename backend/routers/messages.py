@@ -174,6 +174,9 @@ async def websocket_endpoint(websocket: WebSocket, user_id: int, token: str = Qu
                     _marquer_lu(db, conv.id, user_id)
             elif msg_type == "ping":
                 await websocket.send_json({"type": "pong"})
+            elif isinstance(msg_type, str) and msg_type.startswith("appel."):
+                from routers import appels
+                await appels.recevoir(user_id, data)
     except WebSocketDisconnect:
         pass
     except Exception as e:
@@ -183,6 +186,8 @@ async def websocket_endpoint(websocket: WebSocket, user_id: int, token: str = Qu
         manager.disconnect(user_id, websocket)
         if not manager.is_online(user_id):
             await _notify_online_status(user_id, False, db)
+            from routers import appels
+            await appels.deconnexion(user_id)
 
 
 async def handle_new_message(sender_id: int, data: dict, db: Session):

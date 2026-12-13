@@ -55,9 +55,13 @@ services:
       # Battement envoyé à Uptime Kuma après chaque passage réussi (moniteur « Push ») : alerte si les
       # rappels s'arrêtent. Vide tant que le moniteur n'est pas créé.
       SUPERVISION_PUSH_URL: ${SUPERVISION_PUSH_URL:-}
+      # Relais des appels vidéo (service « turn ») : par défaut l'hôte de APP_URL, port 3478
+      TURN_HOST: ${TURN_HOST:-}
       PORT: 8000
     volumes:
       - uploads:/app/uploads
+      # Secret partagé avec le relais d'appels (coturn) : écrit par le service « turn », lu ici
+      - turn_secret:/run/turn:ro
     depends_on:
       db:
         condition: service_healthy
@@ -78,6 +82,37 @@ services:
         alembic upgrade head &&
         uvicorn main:app --host 0.0.0.0 --port 8000
       "
+
+  # Relais des appels audio / vidéo intégrés (coturn, BSD-3) : utilisé seulement quand deux téléphones ne
+  # peuvent pas se joindre directement (réseaux mobiles). Le flux reste chiffré de bout en bout (WebRTC).
+  # Réseau de l'hôte : ports 3478 (TCP/UDP) et 49160-49200 (UDP) — à ouvrir dans le pare-feu si besoin.
+  # Le secret des identifiants temporaires est généré au premier démarrage (volume turn_secret, lu par le backend).
+  # Adresses privées interdites comme destination (--denied-peer-ip) : le relais ne peut pas servir à entrer
+  # dans le réseau interne du serveur.
+  turn:
+    image: coturn/coturn:4.19.2-alpine
+    container_name: rezi_turn
+    network_mode: host
+    user: "0"
+    volumes:
+      - turn_secret:/run/turn
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        [ -s /run/turn/cle ] || (head -c 32 /dev/urandom | base64 | tr -d '\n/+=' > /run/turn/cle && chmod 644 /run/turn/cle);
+        exec turnserver -n --listening-port=3478 --min-port=49160 --max-port=49200
+        --use-auth-secret --static-auth-secret="$$(cat /run/turn/cle)" --realm=rezi
+        --fingerprint --no-cli --no-tls --no-dtls --no-multicast-peers
+        --user-quota=4 --total-quota=40 --log-file=stdout --simple-log
+        --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255
+        --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255
+        --denied-peer-ip=169.254.0.0-169.254.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255
+        --denied-peer-ip=192.168.0.0-192.168.255.255
+        --proc-user=nobody --proc-group=nogroup
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
 
   # File de messages des tâches de fond. Valkey (BSD-3), successeur libre de Redis.
   # Aucun port publié : seuls backend et taches le joignent, sur le réseau interne.
@@ -181,4 +216,5 @@ volumes:
   pgdata:
   uploads:
   valkey:
+  turn_secret:
   supervision:
