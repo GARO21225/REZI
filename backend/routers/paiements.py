@@ -40,6 +40,8 @@ NOMS_OPERATEURS = {
     "mtn_momo": "MTN MoMo",
     "wave": "Wave",
     "moov_money": "Moov Money",
+    "cinetpay": "CinetPay",
+    "paydunya": "PayDunya",
 }
 
 
@@ -176,7 +178,9 @@ async def initier_paiement(
     description = f"REZI - Réservation #{reservation.id}"
 
     try:
-        resultat = await mobile_money.initier(operateur, numero, montant_total, reference, description)
+        resultat = await mobile_money.initier(operateur, numero, montant_total, reference, description,
+                                              client={"nom": current_user.nom, "prenom": current_user.prenom,
+                                                      "email": current_user.email})
     except OperateurIndisponible:
         raise HTTPException(503, f"Le paiement {NOMS_OPERATEURS[operateur]} n'est pas disponible pour le moment")
     if not resultat.get("succes"):
@@ -221,6 +225,8 @@ def _get_instruction(operateur: str, numero: str, montant: float) -> str:
         "mtn_momo": f"Vous allez recevoir une demande MoMo sur le {numero}. Entrez votre code PIN pour valider {montant_str} FCFA",
         "wave": f"Ouvrez l'application Wave et confirmez le paiement de {montant_str} FCFA",
         "moov_money": f"Validez {montant_str} FCFA sur votre téléphone Moov ({numero})",
+        "cinetpay": f"Sur la page CinetPay, choisissez Orange, MTN, Moov, Wave ou carte et payez {montant_str} FCFA",
+        "paydunya": f"Sur la page PayDunya, choisissez votre moyen de paiement et payez {montant_str} FCFA",
     }
     return instructions.get(operateur, "Suivez les instructions sur votre téléphone")
 
@@ -333,6 +339,72 @@ async def webhook_wave(request: Request, db: Session = Depends(get_db)):
     else:
         db.commit()
     return {"status": "ok"}
+
+
+# ══ Agrégateurs : notifications et retour de la personne ══
+async def _donnees_requete(request: Request) -> dict:
+    """Corps d'une notification, en formulaire ou en JSON (enregistré tel quel pour le suivi)."""
+    brut = await request.body()
+    if "json" in (request.headers.get("content-type") or ""):
+        try:
+            return json.loads(brut or b"{}")
+        except ValueError:
+            return {}
+    form = await request.form()
+    return {k: v for k, v in form.items()}
+
+
+@router.get("/webhook/cinetpay")
+def webhook_cinetpay_ping():
+    """CinetPay peut tester que l'adresse de notification répond : rien n'est modifié."""
+    return {"ok": True}
+
+
+@router.post("/webhook/cinetpay")
+async def webhook_cinetpay(request: Request, db: Session = Depends(get_db)):
+    """Notification CinetPay : déclenche une vérification serveur-à-serveur (le contenu reçu ne fait jamais foi)."""
+    _refuser_webhook("cinetpay")
+    from services.agregateurs import cinetpay_xtoken_valide
+    d = await _donnees_requete(request)
+    if not cinetpay_xtoken_valide(d, request.headers.get("x-token", "")):
+        raise HTTPException(401, "Signature x-token invalide")
+    if str(d.get("cpm_site_id") or "") != str(settings.CINETPAY_SITE_ID):
+        raise HTTPException(400, "Site inconnu")
+    paiement = db.query(Paiement).filter(Paiement.reference_interne == str(d.get("cpm_trans_id") or ""),
+                                         Paiement.operateur == "cinetpay").first()
+    if not paiement:
+        return {"ok": True}       # transaction inconnue : rien à faire (pas d'information divulguée)
+    paiement.callback_recu = json.dumps(d, default=str)[:4000]
+    db.commit()
+    resultat = await mobile_money.verifier_statut_paiement("cinetpay", paiement.reference_externe)
+    appliquer_statut(db, paiement, resultat.get("statut"), resultat.get("montant"), source="CinetPay")
+    return {"ok": True}
+
+
+@router.post("/webhook/paydunya")
+async def webhook_paydunya(request: Request, db: Session = Depends(get_db)):
+    """Notification PayDunya (IPN) : on relit la facture chez PayDunya avec nos clés avant toute décision."""
+    _refuser_webhook("paydunya")
+    from services.agregateurs import paydunya_jeton
+    d = await _donnees_requete(request)
+    jeton = paydunya_jeton(d)
+    paiement = db.query(Paiement).filter(Paiement.reference_externe == jeton, Paiement.operateur == "paydunya").first() if jeton else None
+    if not paiement:
+        return {"ok": True}
+    paiement.callback_recu = json.dumps(d, default=str)[:4000]
+    db.commit()
+    resultat = await mobile_money.verifier_statut_paiement("paydunya", paiement.reference_externe)
+    appliquer_statut(db, paiement, resultat.get("statut"), resultat.get("montant"), source="PayDunya")
+    return {"ok": True}
+
+
+@router.api_route("/retour/{reference}", methods=["GET", "POST"])
+def retour_paiement(reference: str):
+    """La page de l'agrégateur renvoie ici (parfois en POST) : on ramène la personne sur le site,
+    qui affiche le statut réel du paiement (jamais déduit de ce retour)."""
+    from fastapi.responses import RedirectResponse
+    ref = re.sub(r"[^A-Za-z0-9\-]", "", reference)[:60]
+    return RedirectResponse(f"{settings.APP_URL or ''}/?paiement={ref}", status_code=303)
 
 
 @router.get("/mes-paiements")
