@@ -2782,6 +2782,33 @@ nav button.active{background:var(--surface2);color:var(--text)}
 .zone-danger-form{display:flex;gap:8px;flex-wrap:wrap}
 .zone-danger-form .form-input{flex:1;min-width:180px}
 
+/* ── Graphiques d'évolution (tableau de bord agence) ── */
+.graphes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.graphe{margin:0;padding:14px 14px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);--serie:#c77700}
+:root:not([data-theme="light"]) .graphe{--serie:#d4860f}
+.graphe figcaption{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 8px;margin-bottom:8px}
+.graphe figcaption span{font-size:13px;color:var(--text-muted)}
+.graphe figcaption b{font-size:18px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.graphe figcaption small{grid-column:1/-1;font-size:11.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.graphe-zone{position:relative}
+.graphe svg{display:block;width:100%;height:auto;overflow:visible}
+.graphe-col path{fill:var(--serie);transition:opacity 150ms ease}
+.graphe-zone:hover .graphe-col:not(.actif) path,.graphe-zone:focus-within .graphe-col:not(.actif) path{opacity:.45}
+.graphe-col{outline:none;cursor:default}
+.graphe-col:focus-visible rect{stroke:var(--accent);stroke-width:1.5}
+.graphe-base{stroke:var(--border);stroke-width:1}
+.graphe-axe text{font-size:10px;fill:var(--text-muted);font-family:var(--police)}
+.graphe-bulle{position:absolute;top:-6px;transform:translate(-50%,-100%);pointer-events:none;background:var(--text);color:var(--bg);
+  border-radius:var(--r-xs);padding:5px 9px;font-size:12px;white-space:nowrap;display:flex;flex-direction:column;align-items:center;box-shadow:var(--ombre-2)}
+.graphe-bulle[hidden]{display:none}
+.graphe-bulle b{font-variant-numeric:tabular-nums}
+.graphe-vide{font-size:12.5px;color:var(--text-muted);padding:22px 0 14px}
+.graphe-table{margin-top:6px;font-size:12px}
+.graphe-table summary{cursor:pointer;color:var(--text-muted);padding:4px 0;min-height:28px}
+.graphe-table table{width:100%;border-collapse:collapse;margin-top:4px}
+.graphe-table td{padding:3px 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+.graphe-table td:last-child{text-align:right}
+
 /* ── Mouvement réduit : on garde les fondus (compréhension), on retire les déplacements ── */
 @media (prefers-reduced-motion:reduce){
   .modal,.modal-overlay:not(.open) .modal{transform:none !important}
@@ -10499,6 +10526,51 @@ async function agenceCreerEnvoyer(f, cle){
   catch(e){ showToast('error', e.message); f.querySelector('button').disabled = false; }
 }
 
+// ══ Graphiques d'évolution (12 mois, données réelles de /crm/{org}/evolution) ══
+// Une mesure par graphique (jamais deux échelles sur un même axe), une seule couleur validée
+// (clair #c77700, sombre #d4860f), barres ≤ 24 px arrondies en haut, valeur au survol / au toucher,
+// et un tableau pour lire les chiffres sans le graphique.
+const _MOIS_COURTS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const _moisLib = (c, long) => { const [a, m] = c.split('-').map(Number); return long ? new Date(a, m-1, 1).toLocaleDateString('fr-FR', {month:'long', year:'numeric'}) : _MOIS_COURTS[m-1]; };
+function _grapheMois(titre, cles, vals, argent){
+  const fmt = v => argent ? formatPrice(v) : String(v);
+  const total = vals.reduce((x, y) => x + y, 0);
+  const W = 300, H = 118, B = 96, n = vals.length, pas = W / n, larg = Math.min(24, pas - 2), max = Math.max(...vals, 0);
+  const id = 'g' + Math.random().toString(36).slice(2, 8);
+  if(!total) return `<figure class="graphe"><figcaption><span>${esc(titre)}</span><b>${fmt(0)}</b></figcaption><p class="graphe-vide">Aucune activité enregistrée sur ${n} mois.</p></figure>`;
+  const barres = vals.map((v, i) => {
+    const h = v ? Math.max(3, Math.round((v / max) * (B - 14))) : 0, x = i * pas + (pas - larg) / 2, y = B - h, r = Math.min(4, h, larg / 2);
+    const chemin = h ? `M${x},${B} V${y + r} Q${x},${y} ${x + r},${y} H${x + larg - r} Q${x + larg},${y} ${x + larg},${y + r} V${B} Z` : '';
+    return `<g class="graphe-col" tabindex="0" data-lib="${esc(_moisLib(cles[i], true))}" data-val="${esc(fmt(v))}"><rect x="${i * pas}" y="0" width="${pas}" height="${H}" fill="transparent"/>${chemin ? `<path d="${chemin}"/>` : ''}<title>${esc(_moisLib(cles[i], true))} : ${esc(fmt(v))}</title></g>`;
+  }).join('');
+  const reperes = [0, Math.floor(n / 2), n - 1].map(i => `<text x="${i * pas + pas / 2}" y="${H - 4}" text-anchor="middle">${_moisLib(cles[i])}</text>`).join('');
+  return `<figure class="graphe" id="${id}"><figcaption><span>${esc(titre)}</span><b>${fmt(total)}</b><small>sur ${n} mois · max ${fmt(max)}</small></figcaption>
+    <div class="graphe-zone"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titre)}, ${n} derniers mois"><line x1="0" x2="${W}" y1="${B + .5}" y2="${B + .5}" class="graphe-base"/>${barres}<g class="graphe-axe">${reperes}</g></svg><div class="graphe-bulle" hidden></div></div>
+    <details class="graphe-table"><summary>Voir les chiffres</summary><table><tbody>${cles.map((c, i) => `<tr><td>${esc(_moisLib(c, true))}</td><td>${esc(fmt(vals[i]))}</td></tr>`).join('')}</tbody></table></details></figure>`;
+}
+function _activerGraphes(z){
+  z.querySelectorAll('.graphe-zone').forEach(zone => {
+    const bulle = zone.querySelector('.graphe-bulle');
+    const montrer = g => { const r = g.getBoundingClientRect(), zr = zone.getBoundingClientRect();
+      bulle.innerHTML = `<span>${g.dataset.lib}</span><b>${g.dataset.val}</b>`; bulle.hidden = false;
+      bulle.style.left = Math.min(Math.max(r.left - zr.left + r.width / 2, 50), zr.width - 50) + 'px';
+      zone.querySelectorAll('.graphe-col').forEach(x => x.classList.toggle('actif', x === g)); };
+    const cacher = () => { bulle.hidden = true; zone.querySelectorAll('.graphe-col.actif').forEach(x => x.classList.remove('actif')); };
+    zone.querySelectorAll('.graphe-col').forEach(g => { g.addEventListener('pointerenter', () => montrer(g)); g.addEventListener('focus', () => montrer(g)); g.addEventListener('click', () => montrer(g)); });
+    zone.addEventListener('pointerleave', cacher); zone.addEventListener('focusout', e => { if(!zone.contains(e.relatedTarget)) cacher(); });
+  });
+}
+async function agenceEvolution(z){
+  try {
+    const e = await apiCompte(`/crm/${_orgId}/evolution?mois=12`), s = e.series;
+    z.innerHTML = `<h3>Évolution sur 12 mois</h3><div class="graphes">
+      ${_grapheMois('Demandes reçues', e.mois, s.demandes)}${_grapheMois('Visites réalisées', e.mois, s.visites)}
+      ${_grapheMois('Affaires gagnées', e.mois, s.affaires)}${_grapheMois('Commissions', e.mois, s.commissions, true)}
+      ${_grapheMois('Ventes finalisées', e.mois, s.ventes)}${_grapheMois('Loyers encaissés', e.mois, s.loyers, true)}</div>`;
+    _activerGraphes(z);
+  } catch(err){ z.innerHTML = ''; }
+}
+
 async function agenceTdb(a){
   const d = await apiCompte(`/crm/${_orgId}/tableau-de-bord`);
   const k = (v,l,o)=>`<div class="dash-kpi" ${o?`style="cursor:pointer" onclick="_sousOnglet='${o}';compteAgence()"`:''}><div class="k-val">${v}</div><div class="k-lbl">${l}</div></div>`;
@@ -10511,6 +10583,7 @@ async function agenceTdb(a){
       <div style="font-size:11px;color:var(--text-muted)">commissions · volume d'affaires ${formatPrice(d.volume_affaires)}</div>
       ${d.relances_en_retard>0?`<div class="alert alert-error" style="margin-top:8px;cursor:pointer" onclick="_sousOnglet='agenda';compteAgence()">${d.relances_en_retard} relance(s) en retard — voir l'agenda</div>`:''}</div>
     <div class="dash-section"><h3>Performance des agents</h3>${d.agents.length?`<div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;color:var(--text-muted);font-size:10px"><th>Agent</th><th>Prospects</th><th>Visites</th><th>Affaires</th><th style="text-align:right">Commissions</th></tr>${d.agents.map(x=>`<tr style="border-top:1px solid var(--border)"><td style="padding:5px 0">${esc(x.nom)}</td><td>${x.leads}</td><td>${x.visites_realisees}</td><td>${x.affaires_gagnees}</td><td style="text-align:right">${formatPrice(x.commissions)}</td></tr>`).join('')}</table></div>`:'<p style="font-size:12px;color:var(--text-muted)">Aucune activité enregistrée.</p>'}</div>`;
+  const ev = document.createElement('div'); ev.className = 'dash-section'; a.appendChild(ev); agenceEvolution(ev);
 }
 
 async function agenceDemandes(a){

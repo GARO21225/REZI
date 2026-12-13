@@ -116,3 +116,22 @@ def test_demande_publique_de_visite(client, org):
     assert notifs[0]["titre"] == "Demande de visite" and "Kouamé" in notifs[0]["texte"]
     # un brouillon ou un bien inconnu n'accepte pas de demande
     assert client.post("/api/crm/contact", json={**corps, "bien_id": 99999}).status_code == 404
+
+
+def test_evolution_mensuelle_donnees_reelles(client, org):
+    o, resp, agent, aid, bien_id = org
+    vide = client.get(f"/api/crm/{o}/evolution?mois=6", headers=agent).json()
+    assert len(vide["mois"]) == 6 and vide["mois"][-1] == datetime.now(timezone.utc).strftime("%Y-%m")
+    assert all(sum(v) == 0 for v in vide["series"].values())           # aucune valeur inventée
+    c = client.post(f"/api/crm/{o}/clients", headers=agent, json={"nom": "Kouassi", "telephone": "0101010101"}).json()
+    ld = client.post(f"/api/crm/{o}/leads", headers=agent, json={"client_id": c["id"], "bien_id": bien_id}).json()
+    opp = client.post(f"/api/crm/{o}/leads/{ld['id']}/convertir", headers=agent, json={"titre": "Achat", "montant_estime": "1000000"}).json()
+    client.post(f"/api/crm/{o}/opportunites/{opp['id']}/etape", headers=agent,
+                json={"etape": "gagnee", "montant_final": "1000000", "commission": "50000"})
+    e = client.get(f"/api/crm/{o}/evolution", headers=agent).json()
+    assert len(e["mois"]) == 12
+    assert e["series"]["demandes"][-1] == 1
+    assert e["series"]["affaires"][-1] == 1 and e["series"]["commissions"][-1] == 50000
+    # cloisonnement : une autre organisation ne lit pas ces chiffres
+    _, autre = creer_utilisateur(email="intrus@ailleurs.ci")
+    assert client.get(f"/api/crm/{o}/evolution", headers=autre).status_code in (403, 404)

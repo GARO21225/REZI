@@ -631,6 +631,59 @@ def tableau_de_bord(org_id: int, debut: Optional[date] = None, fin: Optional[dat
     }
 
 
+
+# ══ Évolution mois par mois (graphiques du tableau de bord) ══
+def _mois_precedents(n: int) -> List[str]:
+    """Les n derniers mois, du plus ancien au mois en cours, au format AAAA-MM."""
+    a, m = datetime.now(timezone.utc).year, datetime.now(timezone.utc).month
+    out = []
+    for _ in range(n):
+        out.append(f"{a:04d}-{m:02d}")
+        m -= 1
+        if m == 0:
+            a, m = a - 1, 12
+    return out[::-1]
+
+
+def _cle_mois(v) -> Optional[str]:
+    return f"{v.year:04d}-{v.month:02d}" if v else None
+
+
+@router.get("/{org_id}/evolution")
+def evolution(org_id: int, mois: int = 12, user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    """Séries mensuelles RÉELLES de l'organisation (aucune valeur estimée) : demandes reçues, visites réalisées,
+    affaires gagnées et commissions, ventes finalisées, loyers encaissés. Mois sans activité = 0."""
+    from modules.location.models import Bail, Encaissement
+    from modules.transactions.models import Transaction
+    _lecture(db, user, org_id)
+    mois = max(3, min(mois, 24))
+    cles = _mois_precedents(mois)
+    a0, m0 = map(int, cles[0].split("-"))
+    debut = datetime(a0, m0, 1, tzinfo=timezone.utc)
+    series = {k: {c: 0 for c in cles} for k in ("demandes", "visites", "affaires", "commissions", "ventes", "loyers")}
+
+    def ajouter(serie, quand, valeur=1):
+        c = _cle_mois(quand)
+        if c in series[serie]:
+            series[serie][c] += float(valeur or 0) if serie in ("commissions", "loyers") else 1
+
+    for (q,) in db.query(Lead.created_at).filter(Lead.organisation_id == org_id, Lead.created_at >= debut):
+        ajouter("demandes", q)
+    for (q,) in db.query(RendezVous.debut).filter(RendezVous.organisation_id == org_id, RendezVous.type == "visite",
+                                                   RendezVous.statut == "realise", RendezVous.debut >= debut):
+        ajouter("visites", q)
+    for q, com in db.query(Opportunite.date_cloture, Opportunite.commission).filter(
+            Opportunite.organisation_id == org_id, Opportunite.etape == "gagnee", Opportunite.date_cloture >= debut):
+        ajouter("affaires", q)
+        ajouter("commissions", q, com)
+    for (q,) in db.query(Transaction.cloturee_le).filter(Transaction.organisation_id == org_id, Transaction.statut == "finalisee",
+                                                         Transaction.cloturee_le >= debut):
+        ajouter("ventes", q)
+    for q, montant in db.query(Encaissement.date_paiement, Encaissement.montant).join(Bail, Bail.id == Encaissement.bail_id).filter(
+            Bail.organisation_id == org_id, Encaissement.date_paiement >= debut.date()):
+        ajouter("loyers", q, montant)
+    return {"mois": cles, "series": {k: [v[c] for c in cles] for k, v in series.items()}}
+
 def _dossiers(db, org_id, statut, debut_dt, fin_dt):
     from modules.transactions.models import Transaction
     q = db.query(Transaction).filter(Transaction.organisation_id == org_id, Transaction.statut == statut)
