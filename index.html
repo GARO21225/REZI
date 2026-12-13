@@ -27,7 +27,7 @@ if (window.REZI_NATIF) document.write('<base href="' + window.REZI_SERVEUR + '/"
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
@@ -62,8 +62,9 @@ if (window.REZI_NATIF) document.write('<base href="' + window.REZI_SERVEUR + '/"
   color-scheme: light;
 }
 
-/* Transition douce entre les thèmes */
-*, *::before, *::after {
+/* Transition douce entre les thèmes : UNIQUEMENT pendant le changement (classe posée 320 ms par setTheme).
+   Avant, elle s'appliquait en permanence à tout (!important) et annulait les transitions des composants. */
+html.theme-transition *, html.theme-transition *::before, html.theme-transition *::after {
   transition: background-color .25s ease, border-color .2s ease, color .15s ease !important;
 }
 /* Exclure les transitions sur les animations déjà définies */
@@ -2531,6 +2532,255 @@ body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none 
 @media (prefers-reduced-motion:no-preference){#presentation .pr-scene>*{animation:prEntree .25s cubic-bezier(.23,1,.32,1)}}
 @keyframes prEntree{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
 </style>
+<style id="design-rezi">
+/* ═══════════════════════════════════════════════════════════════════════════════
+   REZI — système de design (déc. 2026), principes Emil Kowalski (/emil-design-eng)
+   Couche placée APRÈS les anciens styles : elle les remplace sans les supprimer.
+   - Couleurs : nuit (#0b0f1a) + or ; mode jour en ivoire chaud plutôt qu'en gris-bleu générique.
+   - Mouvement : seulement transform / opacity, courbes fortes, < 300 ms ; rien sur les actions répétées.
+   - Survol réservé aux souris (@media hover) ; appui = scale(.97) ; cibles tactiles ≥ 44 px.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#0b0f1a; --surface:#121826; --surface2:#1a2233; --surface3:#222c41; --border:#263048; --border-fort:#34405c;
+  --text:#eef1f7; --text-muted:#919bb3; --accent:#f5a623; --accent2:#e8855a; --accent-encre:#f7b84a;
+  --success:#34c58a; --danger:#ef5b5b;
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-in-out:cubic-bezier(.77,0,.175,1); --ease-drawer:cubic-bezier(.32,.72,0,1);
+  --r-xs:8px; --r-sm:10px; --r-md:14px; --r-lg:20px; --r-pill:999px;
+  --ombre-1:0 1px 2px rgba(0,0,0,.25); --ombre-2:0 1px 2px rgba(0,0,0,.2),0 8px 24px rgba(0,0,0,.28);
+  --ombre-3:0 2px 6px rgba(0,0,0,.25),0 24px 64px rgba(0,0,0,.45);
+  --zone-haut:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));
+  --zone-bas:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));
+  --police-titre:'Playfair Display',Georgia,serif; --police:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+:root[data-theme="light"]{
+  --bg:#f7f5f0; --surface:#ffffff; --surface2:#f2efe8; --surface3:#e9e4d8; --border:#e6e0d3; --border-fort:#d4ccbb;
+  --text:#1c1a16; --text-muted:#6e685c; --accent:#ef9a12; --accent2:#e0703a; --accent-encre:#a85f00;
+  --success:#1f9d6a; --danger:#d64545;
+  --ombre-1:0 1px 2px rgba(28,26,22,.06); --ombre-2:0 1px 2px rgba(28,26,22,.05),0 8px 24px rgba(28,26,22,.08);
+  --ombre-3:0 2px 6px rgba(28,26,22,.06),0 24px 64px rgba(28,26,22,.16);
+}
+
+/* ── Fondations ── */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-family:var(--police);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-optical-sizing:auto}
+*{-webkit-tap-highlight-color:transparent}
+button,[role=button],a,select,summary{touch-action:manipulation}
+h1,h2,h3,.modal h2{text-wrap:balance}
+p{text-wrap:pretty}
+::selection{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:focus:not(:focus-visible){outline:none}
+.lc-prix,.price-row,.res-row-price,.dash-kpi .k-val,.card-price,.cc-price,.nav-badge,.bnav-badge{font-variant-numeric:tabular-nums}
+
+/* ── En-tête ── */
+header{min-height:64px;padding:0 20px;padding-top:var(--zone-haut);gap:14px;background:color-mix(in srgb,var(--surface) 88%,transparent);
+  backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--border)}
+.logo{gap:10px}
+.logo-icon{width:36px;height:36px;border-radius:10px;color:#1c1a16;box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}
+.logo-text{font-size:19px;color:var(--text)}
+nav{gap:4px}
+nav button{font-size:13px;font-weight:600;padding:8px 12px;border-radius:var(--r-pill);color:var(--text-muted);transition:background-color 150ms ease,color 150ms ease}
+nav button.active{background:var(--surface2);color:var(--text)}
+.entete-outils{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.outil-btn{width:40px;height:40px;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--surface);color:var(--text);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;line-height:1;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease,border-color 150ms ease}
+.outil-btn:active{transform:scale(.94)}
+:root:not([data-theme="light"]) .ico-lune, :root[data-theme="light"] .ico-soleil{display:none}
+
+/* ── Boutons ── */
+.btn{min-height:40px;padding:10px 16px;border-radius:var(--r-sm);font-family:var(--police);font-size:14px;font-weight:600;letter-spacing:.005em;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease,border-color 150ms ease,color 150ms ease,box-shadow 150ms ease}
+.btn-sm{min-height:36px;padding:8px 14px;font-size:13px}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(0,0,0,.15);text-shadow:0 1px 0 rgba(0,0,0,.08)}
+.btn-outline{border:1px solid var(--border-fort);background:var(--surface);color:var(--text)}
+.btn-danger{background:var(--danger)}
+.btn:active,.map-btn:active,.btn-chercher:active,.btn-primary:hover:active{transform:scale(.97) !important;transition:transform 100ms var(--ease-out) !important}
+.btn-primary:hover{transform:none}
+.btn:disabled,.btn[disabled]{opacity:.5;cursor:not-allowed;transform:none !important}
+@media (hover:hover) and (pointer:fine){
+  .btn-primary:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 18px color-mix(in srgb,var(--accent) 35%,transparent)}
+  .btn-outline:hover{border-color:var(--text);color:var(--text);background:var(--surface2)}
+  nav button:hover{background:var(--surface2);color:var(--text)}
+  .outil-btn:hover{background:var(--surface2);border-color:var(--border-fort)}
+}
+/* sur écran tactile, les anciens :hover (translateY, couleurs) collaient après le toucher */
+@media (hover:none){
+  .btn-primary:hover,.transport-btn:hover,.card:hover,.fav-btn:hover,.carousel-card:hover,.op-card:hover{transform:none !important;box-shadow:none}
+  .btn-outline:hover{border-color:var(--border-fort);color:var(--text)}
+}
+@media (pointer:coarse){ .btn{min-height:44px} .btn-sm{min-height:40px} }
+
+/* ── Champs ── */
+.form-group label{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--text);margin-bottom:6px}
+.form-group input,.form-group select,.form-group textarea,.form-input{min-height:46px;padding:11px 14px;border-radius:var(--r-sm);border:1px solid var(--border-fort);
+  background:var(--surface);color:var(--text);font-size:15px;font-family:var(--police);transition:border-color 150ms ease,box-shadow 150ms ease}
+.form-group textarea,textarea.form-input{min-height:96px}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus,.form-input:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.tab-switcher{border-radius:var(--r-md);padding:4px;background:var(--surface2)}
+.tab-btn{min-height:40px;border-radius:var(--r-sm);font-size:14px;font-weight:600;transition:background-color 150ms ease,color 150ms ease,box-shadow 150ms ease}
+.tab-btn.active{background:var(--surface);color:var(--text);box-shadow:var(--ombre-1)}
+
+/* ── Fenêtres (modales) : entrée 220 ms ease-out depuis .96, sortie plus rapide ── */
+.modal-overlay{background:rgba(8,10,16,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity 180ms ease !important}
+.modal-overlay:not(.open){transition-duration:140ms !important}
+.modal{border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--ombre-3);padding:28px;
+  transform-origin:center;transition:transform 220ms var(--ease-out),opacity 180ms ease !important}
+.modal-overlay:not(.open) .modal{transform:scale(.96);opacity:0;transition-duration:140ms !important}
+.modal-overlay.open .modal{transform:none;opacity:1}
+.modal h2{font-family:var(--police-titre);font-weight:700;font-size:24px;letter-spacing:-.01em;line-height:1.2}
+.modal-close{width:40px;height:40px;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;
+  background:var(--surface2);border:1px solid var(--border);color:var(--text);transition:transform 160ms var(--ease-out),background-color 150ms ease}
+.modal-close:active{transform:scale(.92)}
+@media (max-width:768px){
+  /* Sur téléphone : feuille qui monte du bas (courbe « tiroir » iOS), pleine largeur, poignée */
+  .modal-overlay{align-items:flex-end}
+  .modal,.modal-lg{width:100% !important;max-width:100% !important;max-height:calc(100dvh - var(--zone-haut) - 12px) !important;
+    border-radius:var(--r-lg) var(--r-lg) 0 0 !important;border-bottom:0;padding:22px 18px calc(22px + var(--zone-bas)) !important;
+    transition:transform 320ms var(--ease-drawer),opacity 200ms ease !important}
+  .modal::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--border-fort);margin:-10px auto 14px}
+  .modal-overlay:not(.open) .modal{transform:translateY(100%);opacity:1;transition-duration:200ms !important}
+  .modal h2{font-size:22px}
+}
+
+/* ── Recherche & catégories ── */
+.barre-recherche{border-color:var(--border);box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 28px rgba(0,0,0,.08)}
+.br-champ span{font-size:12px;font-weight:600}
+.br-go{height:50px;padding:0 22px;font-size:15px}
+.categories{gap:30px}
+.cat{gap:7px;font-size:12.5px;font-weight:500;padding:8px 2px 12px;opacity:.72;transition:opacity 150ms ease,border-color 150ms ease,transform 160ms var(--ease-out)}
+.cat-ico{display:inline-flex;filter:none;font-size:0;line-height:0}
+.cat.active{opacity:1;font-weight:600;border-bottom-color:var(--text)}
+@media (hover:hover) and (pointer:fine){ .cat:hover{opacity:1} }
+
+/* ── Cartes de logement ── */
+#vue-liste{gap:36px 24px}
+.lc{gap:12px}
+.lc-photo{border-radius:var(--r-md);background:var(--surface2);isolation:isolate}
+.lc-sans-photo{flex-direction:column;gap:6px;font-size:0;opacity:1;color:var(--text-muted);
+  background:repeating-linear-gradient(135deg,transparent 0 14px,color-mix(in srgb,var(--border) 45%,transparent) 14px 15px)}
+.lc-sans-photo svg{opacity:.55}
+.lc-sans-photo small{font-size:12px;font-weight:500;opacity:.8}
+.lc-photo img + .lc-sans-photo{display:none}
+.lc-fav{width:40px;height:40px;background:rgba(255,255,255,.94);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.lc-fav:active{transform:scale(.88)}
+.lc-etiquette{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:5px 10px;background:rgba(255,255,255,.96);color:#1c1a16}
+.lc-titre{font-size:15px;font-weight:600;letter-spacing:-.005em}
+.lc-lieu,.lc-carac{font-size:13.5px}
+.lc-prix{font-size:14.5px;margin-top:6px}
+.lc:active .lc-photo{transform:scale(.985);transition:transform 120ms var(--ease-out)}
+.lc-photo{transition:transform 200ms var(--ease-out)}
+@media (max-width:860px){ .lc-photo{aspect-ratio:4/3} #vue-liste{gap:28px} }
+
+/* bouton flottant « Carte » : sur téléphone l'onglet « Carte » existe déjà en bas */
+.br-loupe{display:inline-flex;color:var(--text)}
+.bascule-carte{background:var(--text);color:var(--bg);font-weight:600;padding:14px 22px;box-shadow:var(--ombre-2)}
+@media (max-width:768px){ body .bascule-carte{display:none !important} }
+
+/* ── Fiche du logement ── */
+.fiche-tete{margin:0 44px 16px 0}
+.fiche-titre{font-family:var(--police-titre);font-size:26px;font-weight:700;line-height:1.15;letter-spacing:-.01em;margin:0 0 8px}
+.fiche-sous{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13.5px;color:var(--text-muted)}
+.fiche-note{display:inline-flex;align-items:center;gap:6px}
+.fiche-note b{color:var(--text);font-variant-numeric:tabular-nums}
+.fiche-note i{font-size:11px}
+.fiche-pastille{font-size:12px;font-weight:600;padding:3px 10px;border-radius:var(--r-pill)}
+.fiche-pastille.ok{color:var(--success);background:color-mix(in srgb,var(--success) 14%,transparent)}
+.fiche-pastille.non{color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.gallery-grid{height:auto;aspect-ratio:16/9;max-height:360px;border-radius:var(--r-md);gap:6px;background:var(--surface2)}
+.gallery-grid.g1{grid-template-columns:1fr;grid-template-rows:1fr}
+.gallery-grid.g2{grid-template-columns:2fr 1fr;grid-template-rows:1fr}
+.gallery-grid.g2 .main-photo{grid-row:auto}
+.gallery-grid .main-photo{background:var(--surface2)}
+.gallery-grid .main-photo img{position:relative;z-index:1}
+.galerie-vide{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--text-muted)}
+.galerie-vide small{font-size:12px}
+.gallery-grid.sans-photo .galerie-vide{display:flex}
+.gallery-grid .main-photo img,.gallery-grid .thumb-photo img{transition:transform 300ms var(--ease-out)}
+@media (hover:none){ .gallery-grid:hover .main-photo img,.gallery-grid:hover .thumb-photo img{transform:none} }
+.gallery-grid .see-all-btn{min-height:36px;padding:6px 14px;border-radius:var(--r-pill);background:rgba(255,255,255,.95);color:#1c1a16;border:0;font-size:12.5px;font-weight:600;box-shadow:var(--ombre-1)}
+.fiche-carac{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0}
+.fiche-carac li{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--border);border-radius:var(--r-pill);font-size:13.5px;color:var(--text-muted)}
+.fiche-carac li b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.fiche-carac i{color:var(--text-muted);width:16px;text-align:center}
+.detail-section{border-top:1px solid var(--border);padding-top:20px;margin-top:20px}
+.detail-section h3{font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.detail-section h3 i{color:var(--text-muted) !important;font-size:14px}
+.transport-grid{gap:10px}
+.transport-btn{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;min-height:56px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);text-align:left;
+  display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:0;align-items:center;
+  transition:transform 160ms var(--ease-out),border-color 150ms ease,background-color 150ms ease}
+.transport-btn.yango{border-color:var(--border)}
+.transport-icon{grid-row:1 / 3;width:36px;height:36px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;background:var(--surface2);font-size:17px;color:var(--text)}
+.transport-btn.yango .transport-icon{background:#ffdd00;color:#1c1a16}
+.transport-btn.nav-waze .transport-icon{background:#33ccff;color:#fff}
+.transport-btn.nav-gmaps .transport-icon{background:#e8f0fe;color:#1a73e8}
+.transport-btn.nav-apple .transport-icon{background:#1c1a16;color:#fff}
+.transport-label{font-size:14px;font-weight:600}
+.transport-sub{font-size:12px;color:var(--text-muted)}
+.transport-btn:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){ .transport-btn:hover{transform:none;box-shadow:none;border-color:var(--border-fort);background:var(--surface2)} }
+
+/* ── Barre de navigation du téléphone ── */
+#bottom-nav{height:calc(64px + var(--zone-bas));padding:0 6px var(--zone-bas);box-shadow:none;border-top:1px solid var(--border);
+  background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:saturate(1.4) blur(16px);-webkit-backdrop-filter:saturate(1.4) blur(16px)}
+.bnav-btn{gap:4px;padding:8px 2px 6px;color:var(--text-muted);transition:color 150ms ease}
+.bnav-btn i{font-size:20px;transition:transform 160ms var(--ease-out)}
+.bnav-btn span{font-size:11px;font-weight:500;letter-spacing:0}
+.bnav-btn.active{color:var(--text)}
+.bnav-btn.active i{transform:none;color:var(--accent)}
+.bnav-btn.active span{font-weight:600}
+.bnav-btn.active::after{display:none}
+.bnav-btn:active i{transform:scale(.9)}
+.bnav-badge{top:4px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;font-size:10.5px;line-height:18px;border-radius:9px;border:2px solid var(--surface)}
+@media (max-width:768px){
+  body{padding-bottom:calc(64px + var(--zone-bas))}
+  header{padding:var(--zone-haut) 14px 0;min-height:calc(58px + var(--zone-haut))}
+  .logo-text{font-size:17px}
+  .entete-outils{gap:4px}
+  .outil-btn{width:38px;height:38px}
+  #auth-btns .btn-primary{display:none}
+}
+
+/* ── Notifications éphémères ── */
+.toast{border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--ombre-2);padding:12px 16px;font-size:14px;animation:none;
+  transition:transform 260ms var(--ease-out),opacity 200ms ease}
+@starting-style{ .toast{transform:translateY(12px);opacity:0} }
+
+/* ── Favoris (ancien cœur) : plus de « transition: all » ni de rebond ── */
+.fav-btn{transition:transform 160ms var(--ease-out),background-color 150ms ease,border-color 150ms ease,color 150ms ease !important}
+.fav-btn:active{transform:scale(.9)}
+
+/* ── Espace compte (tableau de bord) ── */
+.dash-sidebar{background:var(--surface)}
+@media (min-width:769px){ .dash-sidebar,#modal-profile .dash-sidebar{width:224px} }
+.dash-nav-item{min-height:42px;margin:1px 8px;padding:10px 12px;border-left:0;border-radius:var(--r-sm);font-size:13.5px;font-weight:500;color:var(--text-muted);
+  transition:background-color 150ms ease,color 150ms ease}
+.dash-nav-item.active{background:var(--surface2);color:var(--text);font-weight:600}
+.dash-nav-item.active i{color:var(--accent)}
+.dash-title{font-family:var(--police-titre);font-size:24px;letter-spacing:-.01em}
+.dash-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.dash-kpi{text-align:left;padding:16px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);
+  display:grid;grid-template-columns:1fr auto;grid-template-areas:"val ico" "lbl lbl";align-items:start;row-gap:2px}
+.dash-kpi .k-val{grid-area:val;font-family:var(--police);font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1;color:var(--text)}
+.dash-kpi .k-lbl{grid-area:lbl;font-size:13px;margin:0}
+.dash-kpi .k-icon{grid-area:ico;font-size:16px;margin:0;opacity:.85}
+@media (hover:hover) and (pointer:fine){ .dash-nav-item:hover{background:var(--surface2);color:var(--text)} }
+@media (max-width:768px){
+  .dash-sidebar{padding:8px 56px 8px 10px !important;background:var(--surface) !important}
+  .dash-nav-item{margin:0 !important;font-size:11.5px !important;padding:8px 12px !important;min-height:56px;justify-content:center}
+  .dash-grid{grid-template-columns:repeat(2,1fr)}
+  .dash-title{font-size:22px}
+}
+
+/* ── Mouvement réduit : on garde les fondus (compréhension), on retire les déplacements ── */
+@media (prefers-reduced-motion:reduce){
+  .modal,.modal-overlay:not(.open) .modal{transform:none !important}
+  .lc:active .lc-photo,.btn:active,.transport-btn:active{transform:none !important}
+}
+</style>
 </head>
 <body>
 
@@ -2541,11 +2791,11 @@ body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none 
     <div class="logo-text" style="font-family:'Playfair Display',serif;letter-spacing:2px;font-weight:900">REZI</div>
   </div>
   <nav>
-    <button class="active" onclick="showView(this)">🗺️ Carte</button>
-    <button onclick="showView(this)">☰ Liste</button>
-    <button id="btn-dashboard" onclick="ouvrirDashboard()" style="display:none">📊 Tableau de bord</button>
-    <button id="btn-messagerie" onclick="ouvrirMessagerie()" style="display:none">💬 Messages <span id="badge-msg" class="nav-badge" style="display:none">0</span></button>
-    <button id="btn-admin" onclick="ouvrirAdmin()" style="display:none">🛡️ Admin</button>
+    <button class="active" onclick="showView(this)"><i class="fas fa-map" aria-hidden="true"></i> Carte</button>
+    <button onclick="showView(this)"><i class="fas fa-list-ul" aria-hidden="true"></i> Liste</button>
+    <button id="btn-dashboard" onclick="ouvrirDashboard()" style="display:none"><i class="fas fa-chart-simple" aria-hidden="true"></i> Tableau de bord</button>
+    <button id="btn-messagerie" onclick="ouvrirMessagerie()" style="display:none"><i class="far fa-comment" aria-hidden="true"></i> Messages <span id="badge-msg" class="nav-badge" style="display:none">0</span></button>
+    <button id="btn-admin" onclick="ouvrirAdmin()" style="display:none"><i class="fas fa-shield-halved" aria-hidden="true"></i> Admin</button>
   </nav>
   <div class="header-right">
     <div id="auth-btns">
@@ -2575,23 +2825,13 @@ body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none 
       </button>
     </div>
   </div>
-  <!-- Toggle Thème + Langue (toujours visibles) -->
-  <div style="display:flex;align-items:center;gap:6px;margin-left:4px">
-    <!-- Sélecteur Thème -->
-    <div style="display:flex;align-items:center;background:var(--surface2);border:1.5px solid var(--border);border-radius:20px;padding:3px;gap:2px">
-      <button onclick="setTheme('dark')" id="btn-theme-dark"
-        style="border:none;cursor:pointer;border-radius:16px;padding:5px 9px;font-size:13px;
-               font-weight:700;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;background:var(--accent);color:#fff"
-        title="Mode sombre">🌙</button>
-      <button onclick="setTheme('light')" id="btn-theme-light"
-        style="border:none;cursor:pointer;border-radius:16px;padding:5px 9px;font-size:13px;
-               font-weight:700;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;background:transparent;color:var(--text-muted)"
-        title="Mode clair">☀️</button>
-    </div>
-    <!-- Langue -->
-    <button id="lang-btn" onclick="cycleLang()" title="Langue"
-      style="background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;
-             padding:5px 9px;font-size:14px;cursor:pointer;color:var(--text)">🇫🇷</button>
+  <!-- Thème + langue (toujours visibles) : deux boutons compacts -->
+  <div class="entete-outils">
+    <button type="button" class="outil-btn" id="btn-theme" onclick="toggleTheme()" aria-label="Changer de thème" title="Changer de thème">
+      <svg class="ico-lune" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <svg class="ico-soleil" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+    <button type="button" class="outil-btn outil-langue" id="lang-btn" onclick="cycleLang()" aria-label="Changer de langue" title="Langue">🇫🇷</button>
   </div>
 </header>
 
@@ -2919,7 +3159,7 @@ body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none 
 <div class="liste-toolbar" id="liste-toolbar">
   <!-- Recherche unique, comme sur les plateformes de réservation : destination, dates, voyageurs -->
   <button type="button" class="br-resume" id="br-resume" onclick="brOuvrir()" aria-expanded="false" aria-controls="barre-recherche">
-    <span class="br-loupe" aria-hidden="true">🔍</span>
+    <span class="br-loupe" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
     <span class="br-resume-txt"><b id="br-resume-dest">Où allez-vous ?</b><small id="br-resume-info">Dates · voyageurs</small></span>
   </button>
   <form class="barre-recherche" id="barre-recherche" role="search" onsubmit="event.preventDefault();brLancer()">
@@ -2929,7 +3169,7 @@ body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none 
     <label class="br-champ"><span>Arrivée</span><input id="br-debut" type="date" onchange="brSync()"/></label>
     <label class="br-champ"><span>Départ</span><input id="br-fin" type="date" onchange="brSync()"/></label>
     <label class="br-champ br-voy"><span>Voyageurs</span><input id="br-voy" type="number" inputmode="numeric" min="1" max="50" placeholder="Ajouter" oninput="brSync()"/></label>
-    <button class="br-go" type="submit" aria-label="Rechercher"><span aria-hidden="true">🔍</span><span class="br-go-txt">Rechercher</span></button>
+    <button class="br-go" type="submit" aria-label="Rechercher"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="br-go-txt">Rechercher</span></button>
   </form>
   <div class="categories" id="categories" role="tablist" aria-label="Catégories de logement"></div>
   <div class="liste-entete">
@@ -2939,7 +3179,7 @@ body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none 
       <option value="prix_desc">Prix décroissant</option><option value="note">Mieux notés</option></select></label>
   </div>
 </div>
-<button type="button" class="bascule-carte" id="bascule-carte" onclick="basculerVue()" aria-label="Afficher la carte"><span aria-hidden="true">🗺️</span> <span id="bascule-carte-txt">Carte</span></button>
+<button type="button" class="bascule-carte" id="bascule-carte" onclick="basculerVue()" aria-label="Afficher la carte"><i class="fas fa-map" aria-hidden="true"></i> <span id="bascule-carte-txt">Carte</span></button>
 <!-- ══ VUE LISTE PLEIN ÉCRAN ══ -->
 <div id="vue-liste"></div>
 
@@ -3317,11 +3557,9 @@ body.nav-active .bascule-carte, body.modal-ouverte .bascule-carte{ display:none 
     <span>Carte</span>
   </button>
   <button class="bnav-btn" id="bnav-notifs" onclick="bnavSwitch('notifs')">
-    <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;margin-top:-20px;box-shadow:0 4px 16px rgba(245,166,35,.5);position:relative">
-      <i class="fas fa-bell" style="font-size:18px;color:#fff"></i>
-      <span class="bnav-badge" id="bnav-badge-notifs" style="top:-4px;right:-4px">0</span>
-    </div>
-    <span style="margin-top:2px">Notifs</span>
+    <i class="fas fa-bell"></i>
+    <span>Notifs</span>
+    <span class="bnav-badge" id="bnav-badge-notifs">0</span>
   </button>
   <button class="bnav-btn" id="bnav-reservations" onclick="bnavSwitch('reservations')">
     <i class="fas fa-calendar-check"></i>
@@ -5124,19 +5362,33 @@ function sortListe(type) {
 }
 
 // Catégories construites sur les annonces RÉELLES (aucune catégorie vide affichée)
+// Pictogrammes au trait (tracés Lucide, licence ISC) : remplacent les émojis, rendus identiques partout.
+const _ICO = {
+  tout:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  villa:'<path d="M17 21v-8.5a.5.5 0 0 0-.5-.5h-9a.5.5 0 0 0-.5.5V21"/><path d="M2 21h20"/><path d="M4 21V9.5L12 4l8 5.5V21"/><path d="M10 16h4"/>',
+  appartement:'<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>',
+  studio:'<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2M20 18v2"/>',
+  maison:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  duplex:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M5 13h14"/><path d="M9 21v-4h6v4"/><path d="M9 9h.01M15 9h.01"/>',
+  hotel:'<path d="M10 22v-6.57"/><path d="M12 11h.01M12 7h.01M14 15.43V22"/><path d="M15 16a5 5 0 0 0-6 0"/><path d="M16 11h.01M16 7h.01M8 11h.01M8 7h.01"/><rect x="4" y="2" width="16" height="20" rx="2"/>',
+  chambre:'<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+  piscine:'<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  instant:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+};
+const icone = (n, t = 22) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_ICO[n] || _ICO.tout}</svg>`;
 const _CATEGORIES = [
-  {id:'', label:'Tout', icone:'🏠'},
-  {id:'villa', label:'Villas', icone:'🏖️'}, {id:'appartement', label:'Appartements', icone:'🏢'},
-  {id:'studio', label:'Studios', icone:'🛋️'}, {id:'maison', label:'Maisons', icone:'🏡'},
-  {id:'duplex', label:'Duplex', icone:'🏘️'}, {id:'hotel', label:'Hôtels', icone:'🏨'}, {id:'chambre', label:'Chambres', icone:'🛏️'},
-  {id:'@piscine', label:'Piscine', icone:'🏊', test:r=>(r.equipements||[]).some(e=>/piscine/i.test(e))},
-  {id:'@instant', label:'Réservation instantanée', icone:'⚡', test:r=>!!r.reservation_instantanee},
+  {id:'', label:'Tout', icone:'tout'},
+  {id:'villa', label:'Villas', icone:'villa'}, {id:'appartement', label:'Appartements', icone:'appartement'},
+  {id:'studio', label:'Studios', icone:'studio'}, {id:'maison', label:'Maisons', icone:'maison'},
+  {id:'duplex', label:'Duplex', icone:'duplex'}, {id:'hotel', label:'Hôtels', icone:'hotel'}, {id:'chambre', label:'Chambres', icone:'chambre'},
+  {id:'@piscine', label:'Piscine', icone:'piscine', test:r=>(r.equipements||[]).some(e=>/piscine/i.test(e))},
+  {id:'@instant', label:'Réservation instantanée', icone:'instant', test:r=>!!r.reservation_instantanee},
 ];
 function renderCategories(){
   const z = document.getElementById('categories'); if(!z) return;
   const actuel = state.categorie || document.getElementById('filter-type')?.value || '';
   z.innerHTML = _CATEGORIES.filter(c=>!c.id || state.residences.some(r=>!r._bien && (c.test ? c.test(r) : r.type_logement===c.id)))
-    .map(c=>`<button type="button" role="tab" aria-selected="${actuel===c.id}" class="cat${actuel===c.id?' active':''}" onclick="choisirCategorie('${c.id}')"><span class="cat-ico" aria-hidden="true">${c.icone}</span><span>${c.label}</span></button>`).join('');
+    .map(c=>`<button type="button" role="tab" aria-selected="${actuel===c.id}" class="cat${actuel===c.id?' active':''}" onclick="choisirCategorie('${c.id}')"><span class="cat-ico">${icone(c.icone)}</span><span>${c.label}</span></button>`).join('');
 }
 function choisirCategorie(id){
   state.categorie = id;
@@ -5218,10 +5470,10 @@ function renderVueListe() {
     return `<article class="lc" onclick="selectResidence(${Number(r.id)});openDetail(${Number(r.id)})" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" aria-label="${esc(r.titre)}">
       <div class="lc-photo">
         ${photos.length ? `<img src="${esc(photos[0])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"/>` : ''}
-        <div class="lc-sans-photo" aria-hidden="true">🏠</div>
+        <div class="lc-sans-photo" aria-hidden="true">${icone("maison", 40)}<small>Photo à venir</small></div>
         ${!r._bien ? `<button type="button" class="lc-fav${estFavori(r.id)?' active':''}" data-fav-id="${Number(r.id)}" onclick="event.stopPropagation();toggleFavori(${Number(r.id)},event)" aria-label="${estFavori(r.id)?'Retirer des favoris':'Ajouter aux favoris'}"><i class="${estFavori(r.id)?'fas':'far'} fa-heart"></i></button>` : ''}
         ${r.disponible ? '' : '<span class="lc-etiquette">Indisponible</span>'}
-        ${r.reservation_instantanee ? '<span class="lc-etiquette lc-instant">⚡ Instantanée</span>' : ''}
+        ${r.reservation_instantanee ? `<span class="lc-etiquette lc-instant">${icone('instant', 12)} Instantanée</span>` : ''}
         ${photos.length > 1 ? `<span class="lc-nb-photos" aria-label="${photos.length} photos">1 / ${photos.length}</span>` : ''}
       </div>
       <div class="lc-info">
@@ -5786,6 +6038,8 @@ function applyTheme(theme) {
   localStorage.setItem(THEME_KEY, theme);
 
   // Mettre à jour le bouton
+  const tb = document.getElementById('btn-theme');
+  if(tb) tb.setAttribute('aria-label', theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre');
   const btn = document.getElementById('theme-toggle-btn');
   if(btn) {
     btn.innerHTML = theme === 'dark'
@@ -5802,23 +6056,17 @@ function applyTheme(theme) {
 }
 
 function setTheme(theme) {
-  const isDark = theme === 'dark';
-  document.documentElement.setAttribute('data-theme', isDark ? '' : 'light');
-  localStorage.setItem('rezi_theme', theme);
-  // Mettre à jour les boutons
-  const darkBtn  = document.getElementById('btn-theme-dark');
-  const lightBtn = document.getElementById('btn-theme-light');
-  if(darkBtn)  { darkBtn.style.background  = isDark ? 'var(--accent)' : 'transparent'; darkBtn.style.color  = isDark ? '#fff' : 'var(--text-muted)'; }
-  if(lightBtn) { lightBtn.style.background = !isDark ? 'var(--accent)' : 'transparent'; lightBtn.style.color = !isDark ? '#fff' : 'var(--text-muted)'; }
-  // Tuiles carte
-  if(carteCreee()) poserFondCarte(isDark ? 'dark' : 'light');
+  // Fondu des couleurs seulement pendant le changement (voir html.theme-transition dans le style)
+  const racine = document.documentElement;
+  racine.classList.add('theme-transition'); clearTimeout(setTheme._t);
+  setTheme._t = setTimeout(() => racine.classList.remove('theme-transition'), 320);
+  applyTheme(theme === 'dark' ? 'dark' : 'light');
 }
 
 function toggleTheme() {
   const current = getTheme();
   const next    = current === 'dark' ? 'light' : 'dark';
-  applyTheme(next);
-  showToast('success', next === 'dark' ? '🌙 Mode nuit activé' : '☀️ Mode jour activé');
+  setTheme(next);
 }
 
 // Appliquer le thème sauvegardé au chargement
@@ -5863,8 +6111,8 @@ const TRANSLATIONS = {
     residences: 'résidence(s)',
     sort_price: 'Prix',
     sort_note: 'Note',
-    map_view: '🗺️ Carte',
-    list_view: '☰ Liste',
+    map_view: 'Carte',
+    list_view: 'Liste',
     login: 'Connexion',
     register: 'Inscription',
     logout: 'Déconnexion',
@@ -5919,8 +6167,8 @@ const TRANSLATIONS = {
     residences: 'residence(s)',
     sort_price: 'Price',
     sort_note: 'Rating',
-    map_view: '🗺️ Map',
-    list_view: '☰ List',
+    map_view: 'Map',
+    list_view: 'List',
     login: 'Login',
     register: 'Sign up',
     logout: 'Logout',
@@ -5975,8 +6223,8 @@ const TRANSLATIONS = {
     residences: 'sigiyɔrɔ',
     sort_price: 'Wari',
     sort_note: 'Hakɛ',
-    map_view: '🗺️ Karti',
-    list_view: '☰ Lisi',
+    map_view: 'Karti',
+    list_view: 'Lisi',
     login: 'Don',
     register: 'Sɛbɛn',
     logout: 'Bɔ',
@@ -6052,8 +6300,8 @@ function applyTranslations() {
   });
   // Boutons de navigation
   const navBtns = document.querySelectorAll('nav button');
-  if(navBtns[0]) navBtns[0].textContent = t('map_view');
-  if(navBtns[1]) navBtns[1].textContent = t('list_view');
+  if(navBtns[0]) navBtns[0].innerHTML = '<i class="fas fa-map" aria-hidden="true"></i> ' + esc(t('map_view'));
+  if(navBtns[1]) navBtns[1].innerHTML = '<i class="fas fa-list-ul" aria-hidden="true"></i> ' + esc(t('list_view'));
   // Placeholder recherche
   const searchInput = document.getElementById('search-input');
   if(searchInput) searchInput.placeholder = t('search_placeholder');
@@ -8351,44 +8599,33 @@ function openDetail(id){
   const gmapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${r.latitude},${r.longitude}&travelmode=driving`;
 
   document.getElementById('detail-content').innerHTML=`
-    <h2 style="font-family:'Playfair Display',serif;font-size:22px;margin-bottom:4px">${r.titre}</h2>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-      <div style="display:flex;gap:2px">${starsDisplay(r.note_moyenne)}</div>
-      <span style="font-size:12px;color:var(--text-muted)">${r.note_moyenne.toFixed(1)}/5 · ${r.nb_avis} avis</span>
-      <span class="card-badge ${r.disponible?'dispo':'indispo'}" style="position:static">${r.disponible?'✓ Disponible':'✗ Indisponible'}</span>
-      ${r.distance_km?`<span style="font-size:11px;color:var(--text-muted)">📍 ${r.distance_km} km de vous</span>`:''}
-    </div>
-    <!-- Bouton partager -->
-    <button class="btn-share-loc" onclick="partagerPosition(${r.id});closeModal('modal-detail')">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="flex-shrink:0"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967c-.273-.099-.471-.148-.67.15c-.197.297-.767.966-.94 1.164c-.173.199-.347.223-.644.075c-.297-.15-1.255-.463-2.39-1.475c-.883-.788-1.48-1.761-1.653-2.059c-.173-.297-.018-.458.13-.606c.134-.133.298-.347.446-.52c.149-.174.198-.298.298-.497c.099-.198.05-.371-.025-.52c-.075-.149-.669-1.612-.916-2.207c-.242-.579-.487-.5-.669-.51c-.173-.008-.371-.01-.57-.01c-.198 0-.52.074-.792.372c-.272.297-1.04 1.016-1.04 2.479c0 1.462 1.065 2.875 1.213 3.074c.149.198 2.096 3.2 5.077 4.487c.709.306 1.262.489 1.694.625c.712.227 1.36.195 1.871.118c.571-.085 1.758-.719 2.006-1.413c.248-.694.248-1.289.173-1.413c-.074-.124-.272-.198-.57-.347z"/></svg>
-      📍 Partager la localisation
-    </button>
-
-    <!-- Galerie photos grille cliquable -->
-    <div class="gallery-grid" onclick="ouvrirLightbox(photos,0,'${r.titre}')">
-      <div class="main-photo">
-        <img src="${photos[0]}" alt="${r.titre}"
-          onerror="this.src='https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800'"/>
+    <div class="fiche-tete">
+      <h2 class="fiche-titre">${esc(r.titre)}</h2>
+      <div class="fiche-sous">
+        <span class="fiche-note">${starsDisplay(r.note_moyenne)} <b>${r.note_moyenne.toFixed(1)}</b> · ${r.nb_avis} avis</span>
+        <span class="fiche-pastille ${r.disponible?'ok':'non'}">${r.disponible?'Disponible':'Indisponible'}</span>
+        ${r.distance_km?`<span>${String(r.distance_km).replace('.',',')} km de vous</span>`:''}
       </div>
-      ${totalPhotos>1?`<div class="thumb-photo">
-        <img src="${photos[1]}" alt="Photo 2" onerror="this.style.opacity='.2'"/>
-      </div>`:'<div style="background:var(--surface2)"></div>'}
-      ${totalPhotos>2?`<div class="thumb-photo">
-        <img src="${photos[2]}" alt="Photo 3" onerror="this.style.opacity='.2'"/>
-      </div>`:'<div style="background:var(--surface2)"></div>'}
-      ${totalPhotos>1?`<button class="see-all-btn" onclick="event.stopPropagation();ouvrirLightbox(photos,0,'${r.titre}')">
-        <i class="fas fa-images"></i> Voir les ${totalPhotos} photos
-      </button>`:''}
-      <div class="photo-count">📸 ${totalPhotos}</div>
+    </div>
+
+    <!-- Galerie : la disposition suit le nombre de photos (1, 2 ou 3 et plus), jamais de cases vides -->
+    <div class="gallery-grid g${Math.min(totalPhotos,3)}" onclick="ouvrirLightbox(photos,0,'${esc(r.titre).replace(/'/g,"\\'")}')">
+      <div class="main-photo">
+        <img src="${esc(photos[0])}" alt="${esc(r.titre)}" onerror="this.closest('.gallery-grid').classList.add('sans-photo');this.remove()"/>
+        <div class="galerie-vide" aria-hidden="true">${icone('maison', 40)}<small>Photo à venir</small></div>
+      </div>
+      ${totalPhotos>1?`<div class="thumb-photo"><img src="${esc(photos[1])}" alt="Photo 2" loading="lazy" onerror="this.style.opacity='.2'"/></div>`:''}
+      ${totalPhotos>2?`<div class="thumb-photo"><img src="${esc(photos[2])}" alt="Photo 3" loading="lazy" onerror="this.style.opacity='.2'"/></div>`:''}
+      ${totalPhotos>1?`<button class="see-all-btn" onclick="event.stopPropagation();ouvrirLightbox(photos,0,'${esc(r.titre).replace(/'/g,"\\'")}')"><i class="fas fa-images"></i> Voir les ${totalPhotos} photos</button>`:''}
     </div>
     <div id="immersion-r${r.id}" class="immersion-zone"></div>
     <div id="autour-r${r.id}"></div>
-    <div class="detail-info">
-      <div class="detail-stat"><div class="val">${r.nb_chambres}</div><div class="lbl">Chambre(s)</div></div>
-      <div class="detail-stat"><div class="val">${r.capacite}</div><div class="lbl">Personnes max</div></div>
-      <div class="detail-stat"><div class="val">${r.nb_salles_bain||1}</div><div class="lbl">Salle(s) de bain</div></div>
-      <div class="detail-stat"><div class="val">${r.superficie||'—'}</div><div class="lbl">m²</div></div>
-    </div>
+    <ul class="fiche-carac">
+      <li>${icone('chambre',18)}<span><b>${Number(r.nb_chambres)||0}</b> chambre${(r.nb_chambres||0)>1?'s':''}</span></li>
+      <li><i class="fas fa-user-group" aria-hidden="true"></i><span><b>${Number(r.capacite)||1}</b> voyageur${(r.capacite||1)>1?'s':''}</span></li>
+      <li><i class="fas fa-bath" aria-hidden="true"></i><span><b>${Number(r.nb_salles_bain)||1}</b> salle${(r.nb_salles_bain||1)>1?'s':''} de bain</span></li>
+      ${r.superficie?`<li><i class="fas fa-ruler-combined" aria-hidden="true"></i><span><b>${esc(String(r.superficie))}</b> m²</span></li>`:''}
+    </ul>
     ${r.equipements?.length?`<div class="detail-section"><h3><i class="fas fa-star" style="color:var(--accent)"></i> Équipements (${r.equipements.length})</h3>${renderEquipements(r.equipements)}</div>`:''}
     ${r.description?`<div class="detail-section"><h3><i class="fas fa-align-left" style="color:var(--accent)"></i> Description</h3><p style="font-size:13px;color:var(--text-muted);line-height:1.7">${r.description}</p></div>`:''}
 
@@ -8398,10 +8635,10 @@ function openDetail(id){
       <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px"><i class="fas fa-location-dot"></i> ${r.adresse}, ${r.ville}</p>
       ${state.userLat?`<button onclick="afficherItineraire(${r.id})" class="btn btn-outline" style="width:100%;padding:10px;font-size:12px;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:7px"><i class="fas fa-map-marked-alt" style="color:var(--accent)"></i>Voir le chemin sur la carte${r.distance_km?' ('+r.distance_km+' km)':''}</button>`:`<button onclick="afficherItineraire(${r.id})" class="btn btn-outline" style="width:100%;padding:10px;font-size:12px;margin-bottom:8px"><i class="fas fa-location-crosshairs"></i> Trouver le chemin</button>`}
       <div class="transport-grid">
-        <button class="transport-btn yango" onclick="commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\\'")}')"><div class="transport-icon">🚕</div><div class="transport-label">Yango</div><div class="transport-sub">Taxi</div></button>
-        <button class="transport-btn nav-waze" onclick="ouvrirNavigation('waze',${r.latitude},${r.longitude})"><div class="transport-icon">🔵</div><div class="transport-label">Waze</div><div class="transport-sub">Navigation</div></button>
-        <button class="transport-btn nav-gmaps" onclick="ouvrirNavigation('gmaps',${r.latitude},${r.longitude})"><div class="transport-icon"><i class="fab fa-google" style="font-size:20px;color:#4285f4"></i></div><div class="transport-label">Google Maps</div><div class="transport-sub">Itinéraire</div></button>
-        <button class="transport-btn nav-apple" onclick="ouvrirNavigation('apple',${r.latitude},${r.longitude})"><div class="transport-icon">🍎</div><div class="transport-label">Plans Apple</div><div class="transport-sub">iOS</div></button>
+        <button class="transport-btn yango" onclick="commanderYango(${r.latitude},${r.longitude},'${r.titre.replace(/'/g,"\\'")}')"><div class="transport-icon"><i class="fas fa-taxi"></i></div><div class="transport-label">Yango</div><div class="transport-sub">Taxi</div></button>
+        <button class="transport-btn nav-waze" onclick="ouvrirNavigation('waze',${r.latitude},${r.longitude})"><div class="transport-icon"><i class="fab fa-waze"></i></div><div class="transport-label">Waze</div><div class="transport-sub">Navigation</div></button>
+        <button class="transport-btn nav-gmaps" onclick="ouvrirNavigation('gmaps',${r.latitude},${r.longitude})"><div class="transport-icon"><i class="fab fa-google"></i></div><div class="transport-label">Google Maps</div><div class="transport-sub">Itinéraire</div></button>
+        <button class="transport-btn nav-apple" onclick="ouvrirNavigation('apple',${r.latitude},${r.longitude})"><div class="transport-icon"><i class="fab fa-apple"></i></div><div class="transport-label">Plans Apple</div><div class="transport-sub">iOS</div></button>
       </div>
     </div>
 
