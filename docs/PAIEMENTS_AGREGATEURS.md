@@ -29,21 +29,12 @@ client (0 par défaut = REZI absorbe la commission).
 
 1. Ouvrir un compte marchand (CinetPay : https://cinetpay.com — PayDunya : https://paydunya.com) et récupérer
    les clés (CinetPay : espace marchand → Intégrations ; PayDunya : Intégrer notre API → application).
-2. Dans `/opt/stacks/REZI/.env` :
-   ```
-   PAYMENT_MODE=live
-   APP_URL=https://204.168.229.74:8081
-   CALLBACK_BASE_URL=https://204.168.229.74:8081
-   CINETPAY_API_KEY=…
-   CINETPAY_SITE_ID=…
-   # et/ou
-   PAYDUNYA_MODE=test
-   PAYDUNYA_MASTER_KEY=…
-   PAYDUNYA_PRIVATE_KEY=…
-   PAYDUNYA_TOKEN=…
-   ```
-3. `docker compose up -d backend` : le moyen apparaît alors tout seul dans « Payer avec » (il n'est proposé que
-   si sa configuration est complète).
+2. Dans l'application : **Administration → ⚙️ Paramètres** (compte administrateur). Renseigner « Adresse
+   publique du site » et « Adresse publique de l'API » (`https://204.168.229.74:8081`), les clés CinetPay et/ou
+   PayDunya, puis « Paiement en ligne » = `live`. Enregistrer : pris en compte en moins de 30 s, sans redémarrage.
+   Les clés sont chiffrées en base et ne sont jamais réaffichées. (Le fichier `.env` reste possible : une case
+   laissée vide dans Paramètres utilise la valeur de `.env`.)
+3. Le moyen apparaît alors tout seul dans « Payer avec » (il n'est proposé que si sa configuration est complète).
 4. Adresses à déclarer chez l'agrégateur si demandé :
    - notification CinetPay : `https://204.168.229.74:8081/api/paiements/webhook/cinetpay`
    - notification PayDunya (IPN) : `https://204.168.229.74:8081/api/paiements/webhook/paydunya`

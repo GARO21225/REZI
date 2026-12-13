@@ -133,7 +133,7 @@ def operateurs_disponibles():
         "mode": settings.PAYMENT_MODE,
         "operateurs": [
             {"id": op, "nom": nom, "disponible": mobile_money.operateur_disponible(op),
-             "frais": mobile_money.FRAIS_OPERATEURS.get(op)}
+             "frais": mobile_money.taux_frais(op)}
             for op, nom in NOMS_OPERATEURS.items()
         ],
     }

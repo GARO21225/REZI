@@ -269,15 +269,21 @@ FRAIS_OPERATEURS = {
     "mtn_momo": 0.015,
     "wave": 0.01,
     "moov_money": 0.02,
-    # Agrégateurs : frais ajoutés au client fixés par REZI dans .env (0 = REZI absorbe la commission)
-    "cinetpay": settings.CINETPAY_FRAIS_CLIENT,
-    "paydunya": settings.PAYDUNYA_FRAIS_CLIENT,
 }
+
+
+def taux_frais(operateur: str) -> float:
+    """Agrégateurs : frais ajoutés au client fixés par REZI (Paramètres ou .env ; 0 = REZI absorbe la commission)."""
+    if operateur == "cinetpay":
+        return settings.CINETPAY_FRAIS_CLIENT
+    if operateur == "paydunya":
+        return settings.PAYDUNYA_FRAIS_CLIENT
+    return FRAIS_OPERATEURS.get(operateur, 0.02)
 
 
 def calculer_frais(montant, operateur: str) -> Decimal:
     """Frais en FCFA entiers (calcul exact, arrondi au franc le plus proche)."""
-    taux = Decimal(str(FRAIS_OPERATEURS.get(operateur, 0.02)))
+    taux = Decimal(str(taux_frais(operateur)))
     frais = (Decimal(montant) * taux).quantize(Decimal(1), rounding=ROUND_HALF_UP)
     if operateur == "cinetpay":
         # CinetPay exige un montant multiple de 5 : les frais complètent au multiple de 5 supérieur.

@@ -61,6 +61,16 @@ class EnTetesFichiers(BaseHTTPMiddleware):
         return response
 
 
+class ParametresAJour(BaseHTTPMiddleware):
+    """Réglages de l'administration (Paramètres) relus au plus toutes les 30 s, sans redémarrage."""
+    async def dispatch(self, request, call_next):
+        from starlette.concurrency import run_in_threadpool
+        from services.parametres import rafraichir_si_besoin
+        await run_in_threadpool(rafraichir_si_besoin)
+        return await call_next(request)
+
+
+app.add_middleware(ParametresAJour)
 app.add_middleware(EnTetesFichiers)
 app.add_middleware(journalisation.JournalRequetes)
 
