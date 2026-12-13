@@ -2818,6 +2818,31 @@ nav button.active{background:var(--surface2);color:var(--text)}
 .param-effacer{display:flex !important;align-items:center;gap:6px;font-size:12px !important;font-weight:400 !important;color:var(--text-muted) !important;margin-top:6px}
 .param-actions{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;padding:12px 0;background:var(--surface)}
 
+/* ── Appel audio / vidéo (plein écran) : entrée 240 ms ease-out, boutons ronds 64 px, appui scale(.94) ── */
+.appel{position:fixed;inset:0;z-index:12000;background:#05070d;color:#fff;display:flex;flex-direction:column;justify-content:space-between;
+  padding:calc(24px + var(--zone-haut)) 20px calc(28px + var(--zone-bas));overflow:hidden;
+  animation:appelEntree 240ms var(--ease-out)}
+@keyframes appelEntree{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+.appel-distant{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#05070d}
+.appel-haut{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6vh;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.appel-avatar{width:104px;height:104px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;margin-bottom:10px}
+.appel-nom{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.appel-etat{font-size:15px;opacity:.8;font-variant-numeric:tabular-nums}
+.appel-local{position:absolute;z-index:2;right:16px;top:calc(16px + var(--zone-haut));width:28vw;max-width:150px;aspect-ratio:3/4;object-fit:cover;
+  border-radius:14px;border:2px solid rgba(255,255,255,.6);transform:scaleX(-1);background:#111}
+.appel-bas{position:relative;z-index:1;display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+.appel-btn{width:64px;height:64px;border-radius:50%;border:0;font-size:22px;color:#fff;background:rgba(255,255,255,.16);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:transform 140ms var(--ease-out),background-color 150ms ease}
+.appel-btn:active{transform:scale(.94)}
+.appel-btn.actif{background:#fff;color:#111}
+.appel-btn.rouge{background:#e5484d}
+.appel-btn.vert{background:#30a46c}
+body.appel-actif #bottom-nav{display:none}
+.appel [hidden]{display:none !important}
+@media (prefers-reduced-motion:reduce){ .appel{animation:none} }
+
 /* ── Mouvement réduit : on garde les fondus (compréhension), on retire les déplacements ── */
 @media (prefers-reduced-motion:reduce){
   .modal,.modal-overlay:not(.open) .modal{transform:none !important}
@@ -11933,6 +11958,143 @@ let wsReconnectDelay = 2000;
 let convActive = null;
 let convsList = [];
 
+// ══ APPELS AUDIO / VIDÉO INTÉGRÉS (WebRTC, personne à personne) ══
+// La vidéo passe directement entre les deux appareils (chiffrée) ; REZI ne fait que la mise en relation par la
+// connexion temps réel ; quand les réseaux l'empêchent, le relais coturn de NOTRE serveur prend le relais.
+let _appel = null;
+const _sendWs = o => { if(ws && ws.readyState === WebSocket.OPEN){ ws.send(JSON.stringify(o)); return true; } return false; };
+function _sonnerie(on){
+  clearInterval(_sonnerie._t); try { _sonnerie._ctx?.close(); } catch(e){} _sonnerie._ctx = null;
+  if(navigator.vibrate) navigator.vibrate(0);
+  if(!on) return;
+  const bip = () => { try {
+      const c = _sonnerie._ctx || (_sonnerie._ctx = new (window.AudioContext||window.webkitAudioContext)());
+      [0, .25].forEach(t => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .08;
+        o.connect(g); g.connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + .18); });
+    } catch(e){}
+    if(navigator.vibrate) navigator.vibrate([300, 200, 300]); };
+  bip(); _sonnerie._t = setInterval(bip, 2200);
+}
+function _fermerUiAppel(){ document.getElementById('appel-ecran')?.remove(); document.body.classList.remove('appel-actif'); }
+function _nettoyerAppel(message){
+  if(!_appel) return;
+  _sonnerie(false); clearInterval(_appel.minuteur); clearTimeout(_appel.attente);
+  try { _appel.pc?.close(); } catch(e){}
+  _appel.local?.getTracks().forEach(t => t.stop());
+  _appel = null; _fermerUiAppel();
+  if(message) showToast('success', message);
+}
+function _uiAppel(){
+  const a = _appel; if(!a) return;
+  let z = document.getElementById('appel-ecran');
+  if(!z){ z = document.createElement('div'); z.id = 'appel-ecran'; z.className = 'appel'; z.setAttribute('role','dialog'); z.setAttribute('aria-modal','true');
+    z.setAttribute('aria-label', 'Appel avec ' + a.nom); document.body.appendChild(z); document.body.classList.add('appel-actif'); }
+  const initiales = (a.nom||'?').split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();
+  const etats = {sortant:'Appel en cours…', entrant: a.video ? 'Appel vidéo entrant' : 'Appel audio entrant', connexion:'Connexion…', en_cours:'', echec:'Connexion impossible'};
+  z.innerHTML = `
+    <video class="appel-distant" id="appel-distant" autoplay playsinline ${a.video?'':'hidden'}></video>
+    <div class="appel-haut"><div class="appel-avatar" ${a.etat==='en_cours'&&a.video?'hidden':''}>${esc(initiales)}</div>
+      <div class="appel-nom">${esc(a.nom)}</div><div class="appel-etat" id="appel-etat">${etats[a.etat]||''}</div></div>
+    <video class="appel-local" id="appel-local" autoplay playsinline muted ${a.video&&a.etat!=='entrant'?'':'hidden'}></video>
+    <div class="appel-bas">${a.etat==='entrant'
+      ? `<button class="appel-btn rouge" onclick="refuserAppel()" aria-label="Refuser"><i class="fas fa-phone-slash"></i></button>
+         <button class="appel-btn vert" onclick="accepterAppel()" aria-label="Décrocher"><i class="fas fa-${a.video?'video':'phone'}"></i></button>`
+      : `<button class="appel-btn ${a.micCoupe?'actif':''}" onclick="appelMicro()" aria-label="${a.micCoupe?'Réactiver le micro':'Couper le micro'}"><i class="fas fa-microphone${a.micCoupe?'-slash':''}"></i></button>
+         ${a.video?`<button class="appel-btn ${a.camCoupee?'actif':''}" onclick="appelCamera()" aria-label="${a.camCoupee?'Réactiver la caméra':'Couper la caméra'}"><i class="fas fa-video${a.camCoupee?'-slash':''}"></i></button>
+         <button class="appel-btn" onclick="appelRetourner()" aria-label="Changer de caméra"><i class="fas fa-rotate"></i></button>`:''}
+         <button class="appel-btn rouge" onclick="raccrocherAppel()" aria-label="Raccrocher"><i class="fas fa-phone-slash"></i></button>`}</div>`;
+  if(a.local){ const l = document.getElementById('appel-local'); if(l) l.srcObject = a.local; }
+  if(a.distant){ const d = document.getElementById('appel-distant'); if(d) d.srcObject = a.distant; }
+}
+async function _media(video){
+  if(!navigator.mediaDevices?.getUserMedia) throw new Error('Appareil non compatible avec les appels (mettez à jour le navigateur ou l\'application).');
+  try { return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}, video: video ? {facingMode:'user', width:{ideal:1280}, height:{ideal:720}} : false}); }
+  catch(e){ throw new Error(e.name === 'NotAllowedError' ? 'Autorisez le micro' + (video?' et la caméra':'') + ' pour appeler (réglages du téléphone ou du navigateur).' : 'Micro ou caméra indisponible.'); }
+}
+function _creerPc(){
+  const a = _appel;
+  const pc = new RTCPeerConnection({iceServers: a.ice || []});
+  a.local.getTracks().forEach(t => pc.addTrack(t, a.local));
+  pc.onicecandidate = e => { if(e.candidate) _sendWs({type:'appel.signal', appel_id:a.id, donnees:{candidate:e.candidate.toJSON()}}); };
+  pc.ontrack = e => { a.distant = e.streams[0]; const d = document.getElementById('appel-distant'); if(d) d.srcObject = a.distant; };
+  pc.onconnectionstatechange = () => {
+    if(!_appel) return;
+    if(pc.connectionState === 'connected' && a.etat !== 'en_cours'){ a.etat = 'en_cours'; a.debut = Date.now(); _uiAppel();
+      a.minuteur = setInterval(() => { const s = Math.floor((Date.now()-a.debut)/1000), e = document.getElementById('appel-etat');
+        if(e) e.textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }, 1000); }
+    if(pc.connectionState === 'failed'){ a.etat = 'echec'; _uiAppel(); setTimeout(() => raccrocherAppel('Connexion impossible : réseau trop restrictif.'), 2500); }
+  };
+  a.pc = pc; a.fileCandidats = [];
+  return pc;
+}
+async function demarrerAppel(convId, video){
+  if(_appel) return showToast('error', 'Un appel est déjà en cours');
+  if(!_sendWs({type:'ping'})) return showToast('error', 'Connexion au serveur en cours, réessayez dans un instant');
+  const conv = (typeof convsList !== "undefined" ? convsList : []).find(c => c.id === convId), autre = conv?.other_user;
+  let local; try { local = await _media(video); } catch(e){ return showToast('error', e.message); }
+  _appel = {conv: convId, video, local, nom: autre ? `${autre.prenom||''} ${autre.nom||''}`.trim() : 'Votre contact', etat:'sortant', entrant:false};
+  _uiAppel(); _sonnerie(false);
+  try {
+    const r = await apiCompte('/appels/', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({conversation_id: convId, video})});
+    if(!_appel) return;
+    _appel.id = r.appel_id; _appel.ice = r.ice_servers;
+    if(!r.en_ligne){ const e = document.getElementById('appel-etat'); if(e) e.textContent = 'Hors ligne — notification envoyée…'; }
+  } catch(e){ _nettoyerAppel(); showToast('error', e.message); }
+}
+async function recevoirAppel(d){
+  if(d.type === 'appel.entrant'){
+    if(_appel){ _sendWs({type:'appel.refuser', appel_id: d.appel_id}); return; }   // déjà en ligne : occupé
+    _appel = {id: d.appel_id, conv: d.conversation_id, video: d.video, nom: d.de?.nom || 'Quelqu\'un', etat:'entrant', entrant:true};
+    _uiAppel(); _sonnerie(true);
+    return;
+  }
+  if(!_appel || d.appel_id !== _appel.id) return;
+  if(d.type === 'appel.accepte' && !_appel.entrant){             // l'appelant crée l'offre une fois décroché
+    _appel.etat = 'connexion'; _uiAppel();
+    const pc = _creerPc(); const offre = await pc.createOffer(); await pc.setLocalDescription(offre);
+    _sendWs({type:'appel.signal', appel_id:_appel.id, donnees:{sdp: pc.localDescription.toJSON()}});
+  } else if(d.type === 'appel.signal'){
+    const a = _appel, x = d.donnees || {};
+    if(x.sdp){
+      if(x.sdp.type === 'offer'){ if(!a.pc) _creerPc(); await a.pc.setRemoteDescription(x.sdp);
+        const rep = await a.pc.createAnswer(); await a.pc.setLocalDescription(rep);
+        _sendWs({type:'appel.signal', appel_id:a.id, donnees:{sdp: a.pc.localDescription.toJSON()}}); }
+      else if(x.sdp.type === 'answer' && a.pc) await a.pc.setRemoteDescription(x.sdp);
+      for(const c of a.fileCandidats || []) await a.pc.addIceCandidate(c).catch(()=>{});
+      a.fileCandidats = [];
+    } else if(x.candidate){
+      if(a.pc?.remoteDescription) await a.pc.addIceCandidate(x.candidate).catch(()=>{});
+      else (a.fileCandidats = a.fileCandidats || []).push(x.candidate);
+    }
+  } else if(d.type === 'appel.fin'){
+    _nettoyerAppel({refuse:'Appel refusé', manque:'Pas de réponse', termine:'Appel terminé'}[d.raison] || 'Appel terminé');
+  }
+}
+async function accepterAppel(){
+  const a = _appel; if(!a) return;
+  _sonnerie(false); a.etat = 'connexion'; _uiAppel();
+  try {
+    const [loc, ice] = await Promise.all([_media(a.video), apiCompte('/appels/ice').catch(()=>({ice_servers:[]}))]);
+    if(!_appel) { loc.getTracks().forEach(t=>t.stop()); return; }
+    a.local = loc; a.ice = ice.ice_servers; _uiAppel(); _creerPc();
+    _sendWs({type:'appel.accepter', appel_id: a.id});
+  } catch(e){ refuserAppel(); showToast('error', e.message); }
+}
+function refuserAppel(){ if(!_appel) return; _sendWs({type:'appel.refuser', appel_id:_appel.id}); _nettoyerAppel(); }
+function raccrocherAppel(message){ if(!_appel) return; if(_appel.id) _sendWs({type:'appel.raccrocher', appel_id:_appel.id}); _nettoyerAppel(typeof message === 'string' ? message : 'Appel terminé'); }
+function appelMicro(){ const a = _appel; if(!a?.local) return; a.micCoupe = !a.micCoupe; a.local.getAudioTracks().forEach(t => t.enabled = !a.micCoupe); _uiAppel(); }
+function appelCamera(){ const a = _appel; if(!a?.local) return; a.camCoupee = !a.camCoupee; a.local.getVideoTracks().forEach(t => t.enabled = !a.camCoupee); _uiAppel(); }
+async function appelRetourner(){
+  const a = _appel; if(!a?.local || !a.pc) return;
+  a.face = a.face === 'environment' ? 'user' : 'environment';
+  try { const nv = await navigator.mediaDevices.getUserMedia({video:{facingMode:a.face}});
+    const piste = nv.getVideoTracks()[0], ancienne = a.local.getVideoTracks()[0];
+    await a.pc.getSenders().find(s => s.track?.kind === 'video')?.replaceTrack(piste);
+    a.local.removeTrack(ancienne); ancienne.stop(); a.local.addTrack(piste); _uiAppel();
+  } catch(e){ showToast('error', 'Changement de caméra impossible'); }
+}
+window.addEventListener('beforeunload', () => { if(_appel?.id) _sendWs({type: _appel.etat==='entrant'?'appel.refuser':'appel.raccrocher', appel_id:_appel.id}); });
+
 // ── Connexion WebSocket ──
 function connectWS() {
   if(!state.token || !state.user) return;
@@ -11989,6 +12151,8 @@ function handleWsMessage(data) {
       onTypingUpdate(data); break;
     case 'presence':
       onPresenceUpdate(data); break;
+    case 'appel.entrant': case 'appel.accepte': case 'appel.signal': case 'appel.fin':
+      recevoirAppel(data); break;
     case 'notification':
       ajouterNotifServeur(data, true); break;
     case 'pong':
@@ -12420,7 +12584,10 @@ async function ouvrirConversation(convId) {
       </div>
       ${state.apiConnected?`${convInfo.type&&convInfo.type!=='directe'?`<button class="btn btn-outline btn-sm" style="font-size:12px" title="Participants" aria-label="Participants" onclick="participantsConversation(${convId})">👥</button>`:''}
       <label class="btn btn-outline btn-sm" style="font-size:12px;cursor:pointer" title="Joindre un fichier" aria-label="Joindre un fichier">📎<input type="file" style="display:none" onchange="envoyerFichierConv(${convId},this)"/></label>
-      <button class="btn btn-outline btn-sm" style="font-size:12px" title="Visioconférence" aria-label="Lancer une visioconférence" onclick="lancerVisio(${convId})">🎥</button>
+      ${convInfo.type&&convInfo.type!=='directe'
+        ?`<button class="btn btn-outline btn-sm" style="font-size:12px" title="Visioconférence de groupe" aria-label="Lancer une visioconférence de groupe" onclick="lancerVisio(${convId})">🎥</button>`
+        :`<button class="btn btn-outline btn-sm" style="font-size:12px" title="Appel audio" aria-label="Appel audio" onclick="demarrerAppel(${convId},false)">📞</button>
+          <button class="btn btn-outline btn-sm" style="font-size:12px" title="Appel vidéo" aria-label="Appel vidéo" onclick="demarrerAppel(${convId},true)">🎥</button>`}
       <button class="btn btn-outline btn-sm" style="font-size:12px" title="Supprimer la conversation" aria-label="Supprimer la conversation" onclick="supprimerConversation(${convId})">🗑️</button>`:''}
     </div>
     <div class="msg-chat-body" id="chat-body">

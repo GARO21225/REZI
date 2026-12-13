@@ -52,11 +52,11 @@ jobs:
           grep -o "window.REZI_SERVEUR = '[^']*'" www/index.html; grep -o "window.REZI_VERSION = '[^']*'" www/index.html
       - name: Projet Android (généré, jamais versionné)
         run: npx cap add android
-      - name: Permissions (position pour la carte, appareil photo pour les pièces et les annonces)
+      - name: Permissions (position pour la carte, appareil photo pour les pièces et les annonces, micro + caméra pour les appels)
         run: |
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.CAMERA" />#' "$M"
-          grep -c "ACCESS_FINE_LOCATION" "$M"
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />#' "$M"
+          grep -c "ACCESS_FINE_LOCATION" "$M" && grep -c "RECORD_AUDIO" "$M"
       - name: Numéro de version
         run: |
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"${{ inputs.version_name || '1.0.0' }}\"/" android/app/build.gradle
