@@ -24,6 +24,21 @@ router = APIRouter()
 ROLES = ("usager", "proprietaire", "admin")
 
 
+@router.post("/test-email")
+async def tester_email(admin: User = Depends(get_admin_user)):
+    """Envoie un e-mail de test à l'administrateur connecté : vérifie la configuration (Resend ou SMTP)."""
+    from services.email_service import envoyer_email, moyen_email
+    moyen = moyen_email()
+    if moyen == "aucun":
+        raise HTTPException(503, "Aucun envoi d'e-mail configuré : renseignez SMTP_HOST, SMTP_USER et SMTP_PASSWORD "
+                                 "(ou RESEND_API_KEY et RESEND_FROM) dans .env, puis redémarrez le backend.")
+    ok = await envoyer_email(admin.email, "REZI — e-mail de test",
+                             "<p>La configuration des e-mails de REZI fonctionne : les codes d'inscription partiront.</p>")
+    if not ok:
+        raise HTTPException(502, f"Échec de l'envoi par {moyen.upper()} : voir « docker compose logs backend | grep -i email ».")
+    return {"message": f"E-mail de test envoyé à {admin.email} (par {moyen.upper()})", "moyen": moyen}
+
+
 @router.get("/stats")
 def statistiques(admin: User = Depends(get_admin_user), db: Session = Depends(get_db)):
     """Indicateurs calculés sur les données réelles."""

@@ -1,6 +1,11 @@
-# ══ SERVICE EMAIL — Resend ══
+# ══ SERVICE EMAIL — Resend (domaine vérifié) ou SMTP (Gmail, Brevo… sans domaine) ══
+import asyncio
 import logging
 import secrets
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr, parseaddr
 
 import httpx
 
@@ -26,11 +31,51 @@ def _masquer(email: str) -> str:
     return (nom[:2] + "***@" + domaine) if domaine else "***"
 
 
+def moyen_email() -> str:
+    """« resend », « smtp » ou « aucun » : ce qui sera utilisé pour envoyer les e-mails."""
+    if settings.RESEND_API_KEY and settings.RESEND_FROM:
+        return "resend"
+    if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+        return "smtp"
+    return "aucun"
+
+
+def _envoyer_smtp(to: str, subject: str, html: str) -> None:
+    nom, adresse = parseaddr(settings.SMTP_FROM or settings.SMTP_USER)
+    msg = EmailMessage()
+    msg["From"] = formataddr((nom or "REZI", adresse or settings.SMTP_USER))
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content("Ouvrez ce message dans une messagerie qui affiche le HTML.")
+    msg.add_alternative(html, subtype="html")
+    contexte = ssl.create_default_context()
+    if settings.SMTP_SSL:
+        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15, context=contexte) as s:
+            s.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as s:
+            s.starttls(context=contexte)
+            s.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            s.send_message(msg)
+
+
 async def envoyer_email(to: str, subject: str, html: str) -> bool:
-    """Envoie un email via Resend. Renvoie False (sans lever) si l'envoi est impossible.
-    La clé n'a pas de valeur par défaut : sans RESEND_API_KEY, aucun email ne part."""
-    if not settings.RESEND_API_KEY or not settings.RESEND_FROM:
-        logger.warning("Email non envoyé (%s) : RESEND_API_KEY ou RESEND_FROM non configuré", _masquer(to))
+    """Envoie un email (Resend si configuré, sinon SMTP). Renvoie False (sans lever) si l'envoi est impossible.
+    Aucune clé par défaut : sans configuration, aucun email ne part (et le journal dit pourquoi)."""
+    moyen = moyen_email()
+    if moyen == "aucun":
+        logger.warning("Email non envoyé (%s) : ni Resend (RESEND_API_KEY + RESEND_FROM) ni SMTP "
+                       "(SMTP_HOST + SMTP_USER + SMTP_PASSWORD) n'est configuré", _masquer(to))
+        return False
+    if moyen == "smtp":
+        try:
+            await asyncio.to_thread(_envoyer_smtp, to, subject, html)
+            return True
+        except smtplib.SMTPAuthenticationError:
+            logger.error("SMTP : identifiant ou mot de passe refusé par %s (Gmail : mot de passe d'application)", settings.SMTP_HOST)
+        except Exception as e:  # réseau, port bloqué, TLS…
+            logger.error("Erreur d'envoi SMTP (%s) via %s:%s : %s", _masquer(to), settings.SMTP_HOST, settings.SMTP_PORT, type(e).__name__)
         return False
     try:
         async with httpx.AsyncClient() as client:

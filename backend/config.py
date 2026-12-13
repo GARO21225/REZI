@@ -62,6 +62,14 @@ class Settings:
         self.RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
         # Expéditeur sur un domaine VÉRIFIÉ dans Resend (sinon Resend refuse l'envoi).
         self.RESEND_FROM = os.getenv("RESEND_FROM", "")
+        # ── Email par SMTP (sans nom de domaine : Gmail avec mot de passe d'application, Brevo…) ──
+        # Utilisé quand Resend n'est pas configuré. Port 587 (STARTTLS) : Hetzner bloque 25 et 465 en sortie.
+        self.SMTP_HOST = os.getenv("SMTP_HOST", "")
+        self.SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+        self.SMTP_USER = os.getenv("SMTP_USER", "")
+        self.SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+        self.SMTP_FROM = os.getenv("SMTP_FROM", "")          # ex. REZI <mon.adresse@gmail.com> ; défaut : SMTP_USER
+        self.SMTP_SSL = _bool("SMTP_SSL", False)              # True : TLS direct (port 465) au lieu de STARTTLS
         # Adresse publique de l'application (liens des emails, retours de paiement).
         self.APP_URL = os.getenv("APP_URL", "").rstrip("/")
 

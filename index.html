@@ -12584,7 +12584,13 @@ async function retirerResidenceAdmin(id){
   showToast(r.ok?'success':'error',r.ok?(d.message||'Fait'):messageErreur(d, 'Erreur'));
   if(r.ok){await loadResidences();renderAdmin();}
 }
-function renderAdmin(){document.getElementById('admin-root').innerHTML=`<div><div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--bg);border-bottom:1px solid var(--border)"><div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700">🛡️ Panel Admin</div><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-admin')">×</button></div><div class="admin-tabs"><button class="admin-tab${adminTab==='users'?' active':''}" onclick="switchAdminTab('users')">👤 Utilisateurs</button><button class="admin-tab${adminTab==='residences'?' active':''}" onclick="switchAdminTab('residences')">🏠 Résidences</button><button class="admin-tab${adminTab==='stats'?' active':''}" onclick="switchAdminTab('stats')">📊 Stats</button></div><div class="admin-body" id="admin-body">${renderAdminTab(adminTab)}</div></div>`;}
+async function testerEmailAdmin(btn){
+  btn.disabled = true;
+  try { const r = await apiCompte('/admin/test-email', {method:'POST'}); showToast('success', r.message); }
+  catch(e){ showToast('error', e.message); }
+  finally { btn.disabled = false; }
+}
+function renderAdmin(){document.getElementById('admin-root').innerHTML=`<div><div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--bg);border-bottom:1px solid var(--border)"><div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700">🛡️ Panel Admin</div><button class="btn btn-outline btn-sm" style="margin-left:auto;margin-right:8px" onclick="testerEmailAdmin(this)" title="Vérifie que les codes d'inscription peuvent partir">✉️ Tester l'envoi d'e-mails</button><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-admin')">×</button></div><div class="admin-tabs"><button class="admin-tab${adminTab==='users'?' active':''}" onclick="switchAdminTab('users')">👤 Utilisateurs</button><button class="admin-tab${adminTab==='residences'?' active':''}" onclick="switchAdminTab('residences')">🏠 Résidences</button><button class="admin-tab${adminTab==='stats'?' active':''}" onclick="switchAdminTab('stats')">📊 Stats</button></div><div class="admin-body" id="admin-body">${renderAdminTab(adminTab)}</div></div>`;}
 function switchAdminTab(tab){adminTab=tab;document.querySelectorAll('.admin-tab').forEach((b,i)=>b.classList.toggle('active',['users','residences','stats'][i]===tab));document.getElementById('admin-body').innerHTML=renderAdminTab(tab);}
 function renderAdminTab(tab){
   if(!ADMIN.charge) return '<p style="color:var(--text-muted);font-size:13px">Chargement…</p>';
