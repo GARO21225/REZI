@@ -15,16 +15,16 @@ Statuts : **FONCTIONNEL** (vérifié par tests automatiques et/ou navigateur), *
 | 1 | Commercialisation | Site : Séjourner / Louer / Acheter sur la carte, fiche du bien, demande de visite, **offre d'achat** ; Agence → Biens (statut, médias, vitrine Luxury) | FONCTIONNEL | — |
 | 2 | Location et gestion locative | Agence → Loyers (baux, paiements, quittances, impayés) ; Compte → Mes locations (locataire) ; rappels automatiques (Celery) | FONCTIONNEL | — |
 | 3 | Propriétaires, clients, agences | Agence → Clients, Membres ; création d'agence ; demande « devenir propriétaire » | FONCTIONNEL | — |
-| 4 | CRM | Agence → Demandes (du site), Clients (fiche + historique), Affaires, Agenda (comptes rendus), Tableau de bord | FONCTIONNEL | Relances : créées par les tâches automatiques, pas encore d'écran de saisie |
-| 5 | Transactions | Agence → Ventes (offres, dossier) ; Compte → Mes achats & ventes | FONCTIONNEL | Modèles de déroulé personnalisés : API seulement |
+| 4 | CRM | Agence → Demandes (du site), Clients (fiche + historique), Affaires, Agenda (comptes rendus), Tableau de bord | FONCTIONNEL | — (relances automatiques + saisie à la main dans Agence → Agenda, vérifié le 13/12/2026) |
+| 5 | Transactions | Agence → Ventes (offres, dossier) ; Compte → Mes achats & ventes | FONCTIONNEL | — (déroulés personnalisés : Agence → Ventes → « Créer un déroulé », vérifié le 13/12/2026) |
 | 6 | Collaboration entre intervenants | Dossier : notaire, géomètre, expert, banque invités ; documents par rôle ; validation des étapes par le bon rôle ; discussion ; tâches | FONCTIONNEL | — |
 | 7 | Cartographie / SIG | Carte du site : **couche Infrastructures** (écoles, santé, marchés, transports… filtrables) ; fiches bien et résidence : **mini-carte « À proximité »** avec distances et zones à risque ; carte de l'agence ; import GeoJSON / KML ; PostGIS | FONCTIONNEL | Charger les données OpenStreetMap sur le serveur : `docker compose exec backend python importer_infrastructures.py` ; fond de carte : `scripts/fond-de-carte.sh` |
 | 8 | Visualisation 3D | **Visite 3D à pied** dans la maquette GLB (première personne, collisions, marches, mini-plan, pièces ; clavier / souris ou joystick tactile) : fiche, présentation, patrimoine, Luxury 360 | FONCTIONNEL | Maquettes réelles à fournir (Polycam LiDAR, Matterport, architecte) : `docs/VISITE_3D_ET_INFRASTRUCTURES.md` |
-| 9 | Visites 360° | Fiche du bien / de la résidence : plusieurs pièces, passages ; ajout par le propriétaire ou l'agence | FONCTIONNEL (web) | Application mobile Flutter : pas encore de 360° |
-| 10 | Digital Twin | Agence → Patrimoine : bâtiment, niveaux, lots, équipements, interventions, coûts, maquette 3D | FONCTIONNEL | Plans par niveau : API seulement |
+| 9 | Visites 360° | Fiche du bien / de la résidence : plusieurs pièces, passages ; ajout par le propriétaire ou l'agence | FONCTIONNEL | — (l'application Android affiche le site lui-même : mêmes visites 360°) |
+| 10 | Digital Twin | Agence → Patrimoine : bâtiment, niveaux, lots, équipements, interventions, coûts, maquette 3D | FONCTIONNEL | — (plans par niveau : Agence → Patrimoine → niveau → « Plan ») |
 | 11 | Résidences, bâtiments, appartements, équipements | Résidences (site) + Patrimoine (agence) | FONCTIONNEL | — |
-| 12 | Communication temps réel | Messagerie du site (WebSocket), discussion des dossiers, lien visio Jitsi, notifications | PARTIEL | Conversations de groupe et recherche : API seulement ; Jitsi auto-hébergé non installé (serveur public par défaut) |
-| 13 | Tableaux de bord | Compte → Vue d'ensemble ; Agence → Tableau de bord, Loyers ; Administration | FONCTIONNEL | Graphiques d'évolution (tendances mensuelles) absents |
+| 12 | Communication temps réel | Messagerie du site (WebSocket), discussion des dossiers, lien visio Jitsi, notifications | FONCTIONNEL | Groupes (« Nouveau groupe ») et recherche dans la messagerie, vérifiés le 13/12/2026 ; Jitsi auto-hébergé non installé (serveur public par défaut) |
+| 13 | Tableaux de bord | Compte → Vue d'ensemble ; Agence → Tableau de bord, Loyers ; Administration | FONCTIONNEL | — (Agence → Tableau de bord : 6 graphiques sur 12 mois, données réelles, `/api/crm/{org}/evolution`) |
 | 14 | Automatisation | Celery + Valkey : rappels de loyers, relances CRM ; Activepieces prêt | À ACTIVER | Activepieces : `docs/SUPERVISION_AUTOMATISATION.md` (espace disque) |
 
 ## Les expériences
