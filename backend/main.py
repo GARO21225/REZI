@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from config import settings, verifier_configuration, ConfigurationInvalide
-from routers import auth, residences, users, reservations, paiements, messages, notifications, admin, devises, pieces
+from routers import auth, residences, users, reservations, paiements, messages, notifications, admin, devises, pieces, appli
 from services import planificateur
 
 import journalisation
@@ -83,6 +83,7 @@ app.include_router(pieces.router, prefix="/api/users", tags=["Pièces d'identit�
 app.include_router(pieces.router_admin, prefix="/api/admin/pieces", tags=["Pièces d'identité"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Administration"])
 app.include_router(devises.router, prefix="/api/devises", tags=["Devises"])
+app.include_router(appli.router, prefix="/api/appli", tags=["Application mobile"])
 
 # ── Modules métier (monolithe modulaire, voir docs/ARCHITECTURE.md) ──
 from modules.organisations.routes import router as organisations_router  # noqa: E402
