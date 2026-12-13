@@ -7752,6 +7752,28 @@ async function confirmerChangementMdpTemp() {
 }
 
 
+// ══ RETOUR D'UNE PAGE DE PAIEMENT (CinetPay, PayDunya) : « ?paiement=<référence> » ══
+// Le statut affiché est TOUJOURS relu sur le serveur (jamais déduit du retour lui-même).
+async function reprendrePaiement(ref){
+  if(!state.user || !state.token) return;
+  try {
+    const liste = await (await fetch(`${API}/paiements/mes-paiements`, {headers:{'Authorization':`Bearer ${state.token}`}})).json();
+    const p = (Array.isArray(liste) ? liste : []).find(x => x.reference_interne === ref || x.reference === ref);
+    if(!p) return;
+    paiementState = {reservationId:p.reservation_id, paiementId:p.paiement_id||p.id, operateur:p.operateur, pollingInterval:null, disponibles:[], montant:Number(p.montant)||0, nbNuits:1};
+    openModal('modal-paiement');
+    if(p.statut === 'confirme') return afficherPaiementConfirme(p.reference_interne);
+    afficherAttenteValidation({...p, payment_url:null});
+    verifierPaiement();
+  } catch(e){ console.warn('Reprise paiement :', e); }
+}
+(function detecterRetourPaiement(){
+  const ref = new URLSearchParams(location.search).get('paiement'); if(!ref) return;
+  window.history.replaceState({}, '', location.pathname);
+  const essayer = (n) => state.user ? reprendrePaiement(ref) : (n > 0 && setTimeout(() => essayer(n - 1), 700));
+  setTimeout(() => essayer(10), 800);
+})();
+
 // ══ DÉTECTION RESET MOT DE PASSE VIA URL ══
 (function detectResetToken() {
   const params = new URLSearchParams(window.location.search);
@@ -8912,7 +8934,7 @@ async function makeReservation(residenceId,prixNuit){
 
 // ══ PAIEMENT ══
 let paiementState={reservationId:null,prixNuit:null,nbNuits:0,montant:0,operateur:null,paiementId:null,pollingInterval:null};
-const OPERATEURS=[{id:'orange_money',nom:'Orange Money',logo:'🟠',frais:'2%',css:'op-orange'},{id:'mtn_momo',nom:'MTN MoMo',logo:'🟡',frais:'1.5%',css:'op-mtn'},{id:'wave',nom:'Wave',logo:'🔵',frais:'1%',css:'op-wave'},{id:'moov_money',nom:'Moov Money',logo:'💙',frais:'2%',css:'op-moov'}];
+const OPERATEURS=[{id:'cinetpay',nom:'CinetPay',logo:'💳',frais:'0%',css:'op-agregateur',sous:'Orange · MTN · Moov · Wave · carte',agregateur:true},{id:'paydunya',nom:'PayDunya',logo:'💳',frais:'0%',css:'op-agregateur',sous:'Mobile Money · carte',agregateur:true},{id:'orange_money',nom:'Orange Money',logo:'🟠',frais:'2%',css:'op-orange'},{id:'mtn_momo',nom:'MTN MoMo',logo:'🟡',frais:'1.5%',css:'op-mtn'},{id:'wave',nom:'Wave',logo:'🔵',frais:'1%',css:'op-wave'},{id:'moov_money',nom:'Moov Money',logo:'💙',frais:'2%',css:'op-moov'}];
 async function ouvrirPaiement(id,prix,nuits){
   if(!state.user){openModal('modal-auth');return;}
   paiementState={reservationId:id,prixNuit:prix,nbNuits:nuits||1,montant:prix*(nuits||1),operateur:null,paiementId:null,pollingInterval:null,disponibles:[]};
@@ -8923,6 +8945,7 @@ async function ouvrirPaiement(id,prix,nuits){
     const resp=await fetch(`${API}/paiements/operateurs`,{signal:AbortSignal.timeout(10000)});
     const data=await resp.json();
     paiementState.disponibles=(data.operateurs||[]).filter(o=>o.disponible).map(o=>o.id);
+    (data.operateurs||[]).forEach(o=>{ const op=OPERATEURS.find(x=>x.id===o.id); if(op && o.frais!=null) op.frais=(Math.round(o.frais*1000)/10)+'%'; });
   }catch(e){paiementState.disponibles=[];}
   if(!paiementState.disponibles.length){
     // Aucun faux paiement : on dit simplement que le paiement en ligne n'est pas ouvert.
@@ -8932,7 +8955,7 @@ async function ouvrirPaiement(id,prix,nuits){
   afficherEtapChoix();
 }
 function closePaiement(){clearInterval(paiementState.pollingInterval);closeModal('modal-paiement');}
-function afficherEtapChoix(){const frais=Math.round(paiementState.montant*.015);document.getElementById('paiement-content').innerHTML=`<div class="pay-step"><h2 style="font-family:'Playfair Display',serif;font-size:22px;margin-bottom:4px">Payer avec</h2><p style="color:var(--text-muted);font-size:13px;margin-bottom:14px">Mobile Money — Côte d'Ivoire</p><div class="pay-recap"><div class="pay-recap-row"><span>Séjour (${paiementState.nbNuits} nuit${paiementState.nbNuits>1?'s':''})</span><span>${formatPrice(paiementState.montant)}</span></div><div class="pay-recap-row"><span>Frais (~)</span><span>~${formatPrice(frais)}</span></div><div class="pay-recap-row total"><span>Total estimé</span><span>${formatPrice(paiementState.montant+frais)}</span></div></div><p style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Opérateur</p><div class="operateur-grid">${OPERATEURS.filter(op=>paiementState.disponibles.includes(op.id)).map(op=>`<div class="op-card ${op.css}" id="op-${op.id}" onclick="selectionnerOperateur('${op.id}')"><div class="op-logo">${op.logo}</div><div class="op-name">${op.nom}</div><div class="op-fee">Frais : ${op.frais}</div></div>`).join('')}</div><div id="phone-section" style="display:none"><div class="form-group"><label>Numéro de téléphone</label><div class="phone-wrap"><div class="indicatif" id="indicatif-display">+225</div><input type="tel" id="pay-phone" placeholder="07 00 00 00 00" style="flex:1;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:10px;font-size:13px;outline:none" onkeyup="if(event.key==='Enter')confirmerPaiement()"/></div><p class="form-hint" id="pay-instruction"></p></div><button class="btn btn-primary" style="width:100%;padding:12px" onclick="confirmerPaiement()"><i class="fas fa-lock" style="margin-right:7px"></i>Payer maintenant</button></div></div>`;}
+function afficherEtapChoix(){const frais=Math.round(paiementState.montant*.015);document.getElementById('paiement-content').innerHTML=`<div class="pay-step"><h2 style="font-family:'Playfair Display',serif;font-size:22px;margin-bottom:4px">Payer avec</h2><p style="color:var(--text-muted);font-size:13px;margin-bottom:14px">Mobile Money — Côte d'Ivoire</p><div class="pay-recap"><div class="pay-recap-row"><span>Séjour (${paiementState.nbNuits} nuit${paiementState.nbNuits>1?'s':''})</span><span>${formatPrice(paiementState.montant)}</span></div><div class="pay-recap-row"><span>Frais (~)</span><span>~${formatPrice(frais)}</span></div><div class="pay-recap-row total"><span>Total estimé</span><span>${formatPrice(paiementState.montant+frais)}</span></div></div><p style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Moyen de paiement</p><div class="operateur-grid">${OPERATEURS.filter(op=>paiementState.disponibles.includes(op.id)).map(op=>`<div class="op-card ${op.css}" id="op-${op.id}" onclick="selectionnerOperateur('${op.id}')"><div class="op-logo">${op.logo}</div><div class="op-name">${op.nom}</div>${op.sous?`<div class="op-fee">${op.sous}</div>`:''}<div class="op-fee">Frais : ${op.frais}</div></div>`).join('')}</div><div id="phone-section" style="display:none"><div class="form-group"><label>Numéro de téléphone</label><div class="phone-wrap"><div class="indicatif" id="indicatif-display">+225</div><input type="tel" id="pay-phone" placeholder="07 00 00 00 00" style="flex:1;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:10px;font-size:13px;outline:none" onkeyup="if(event.key==='Enter')confirmerPaiement()"/></div><p class="form-hint" id="pay-instruction"></p></div><button class="btn btn-primary" style="width:100%;padding:12px" onclick="confirmerPaiement()"><i class="fas fa-lock" style="margin-right:7px"></i>Payer maintenant</button></div></div>`;}
 function selectionnerOperateur(opId){paiementState.operateur=opId;document.querySelectorAll('.op-card').forEach(c=>c.classList.remove('selected'));document.getElementById(`op-${opId}`)?.classList.add('selected');const op=OPERATEURS.find(o=>o.id===opId);const frais=Math.round(paiementState.montant*(parseFloat(op.frais)/100));const section=document.getElementById('phone-section');section.style.display='';document.getElementById('indicatif-display').textContent='+225';document.getElementById('pay-instruction').textContent=`Frais ${op.nom} : ${formatPrice(frais)} — Total : ${formatPrice(paiementState.montant+frais)}`;document.getElementById('pay-phone').focus();}
 async function confirmerPaiement(){
   if(!paiementState.operateur){showToast('error','Choisissez un opérateur');return;}
@@ -8968,8 +8991,8 @@ function afficherAttenteValidation(data){
   document.getElementById('paiement-content').innerHTML=`
     <div class="pay-step status-anim">
       <div class="status-icon">${op?.logo||'📱'}</div>
-      <div class="status-title">Validez sur votre téléphone</div>
-      <div class="status-msg">Un message vous a été envoyé sur votre téléphone ${op?.nom}.<br/>Composez votre code PIN pour confirmer.</div>
+      <div class="status-title">${op?.agregateur?'Finalisez sur la page sécurisée':'Validez sur votre téléphone'}</div>
+      <div class="status-msg">${op?.agregateur?`Choisissez votre moyen de paiement (${esc(op.sous)}) sur la page ${esc(op.nom)}.<br/>Le paiement est confirmé ici dès que ${esc(op.nom)} nous le signale.`:`Un message vous a été envoyé sur votre téléphone ${op?.nom}.<br/>Composez votre code PIN pour confirmer.`}</div>
       ${data?.simule?`<div class="status-ref" style="color:var(--danger)">⚠️ Paiement de TEST (simulation, aucun argent réel)</div>`:''}
       ${data?.payment_url||data?.wave_launch_url?`<a href="${esc(data.payment_url||data.wave_launch_url)}" target="_blank" rel="noopener" class="btn btn-primary" style="width:100%;margin-top:10px;display:block;text-align:center">Ouvrir la page de paiement</a>`:''}
       ${data?.reference_interne?`<div class="status-ref">Réf : ${esc(data.reference_interne)}</div>`:''}
@@ -8980,6 +9003,11 @@ function afficherAttenteValidation(data){
       </div>
     </div>`;
 
+  // Agrégateur, sur le web : on emmène directement la personne sur la page sécurisée ; elle revient sur
+  // REZI par /api/paiements/retour/<réf> → « ?paiement=<réf> », où le statut réel est relu (reprendrePaiement).
+  if(op?.agregateur && data?.payment_url && !data?.simule && !window.REZI_NATIF){
+    setTimeout(()=>{ location.href = data.payment_url; }, 900);
+  }
   // Polling automatique si API connectée
   if(data&&(data.paiement_id||data.id)){
     paiementState.pollingInterval=setInterval(()=>verifierPaiement(),6000);

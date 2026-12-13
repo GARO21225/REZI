@@ -1,5 +1,6 @@
 """
-Intégrations Mobile Money (Côte d'Ivoire) : Orange Money, MTN MoMo, Wave, Moov Money.
+Intégrations Mobile Money (Côte d'Ivoire) : Orange Money, MTN MoMo, Wave, Moov Money,
+et agrégateurs CinetPay / PayDunya (services/agregateurs.py).
 
 Trois modes, choisis par PAYMENT_MODE (voir config.py) :
   - disabled   : aucun paiement en ligne (défaut en production tant que rien n'est configuré) ;
@@ -210,7 +211,13 @@ async def initier_paiement_moov(numero: str, montant: float, reference: str, des
     return {"succes": False, "message": "Moov Money n'est pas encore disponible"}
 
 
+from services import agregateurs  # noqa: E402
+
+AGREGATEURS = ("cinetpay", "paydunya")
+
 INITIATEURS = {
+    "cinetpay": agregateurs.cinetpay_initier,
+    "paydunya": agregateurs.paydunya_initier,
     "orange_money": initier_paiement_orange_money,
     "mtn_momo": initier_paiement_mtn_momo,
     "wave": initier_paiement_wave,
@@ -218,12 +225,15 @@ INITIATEURS = {
 }
 
 
-async def initier(operateur: str, numero: str, montant: float, reference: str, description: str) -> dict:
+async def initier(operateur: str, numero: str, montant: float, reference: str, description: str, client: dict = None) -> dict:
     if not operateur_disponible(operateur):
         raise OperateurIndisponible(operateur)
     if settings.PAYMENT_MODE == "simulation":
         return _simulation(operateur, reference)
     try:
+        if operateur in AGREGATEURS:
+            return await INITIATEURS[operateur](numero=numero, montant=montant, reference=reference,
+                                                description=description, client=client)
         return await INITIATEURS[operateur](numero=numero, montant=montant, reference=reference, description=description)
     except httpx.HTTPError:
         return {"succes": False, "message": "Opérateur injoignable, réessayez dans un instant"}
@@ -243,7 +253,11 @@ async def verifier_statut_paiement(operateur: str, reference_externe: str, simul
             return await statut_mtn(reference_externe)
         if operateur == "wave":
             return await statut_wave(reference_externe)
-    except httpx.HTTPError:
+        if operateur == "cinetpay":   # référence externe « CINETPAY-<notre référence> »
+            return await agregateurs.cinetpay_statut(reference_externe.removeprefix("CINETPAY-"))
+        if operateur == "paydunya":
+            return await agregateurs.paydunya_statut(reference_externe)
+    except (httpx.HTTPError, ValueError):
         pass
     # Orange : la confirmation arrive par notification (webhook) uniquement.
     return {"statut": "initie"}
@@ -255,10 +269,19 @@ FRAIS_OPERATEURS = {
     "mtn_momo": 0.015,
     "wave": 0.01,
     "moov_money": 0.02,
+    # Agrégateurs : frais ajoutés au client fixés par REZI dans .env (0 = REZI absorbe la commission)
+    "cinetpay": settings.CINETPAY_FRAIS_CLIENT,
+    "paydunya": settings.PAYDUNYA_FRAIS_CLIENT,
 }
 
 
 def calculer_frais(montant, operateur: str) -> Decimal:
     """Frais en FCFA entiers (calcul exact, arrondi au franc le plus proche)."""
     taux = Decimal(str(FRAIS_OPERATEURS.get(operateur, 0.02)))
-    return (Decimal(montant) * taux).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    frais = (Decimal(montant) * taux).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    if operateur == "cinetpay":
+        # CinetPay exige un montant multiple de 5 : les frais complètent au multiple de 5 supérieur.
+        reste = (Decimal(montant) + frais) % 5
+        if reste:
+            frais += 5 - reste
+    return frais

@@ -10,6 +10,9 @@ class OperateurMobile(str, enum.Enum):
     mtn_momo = "mtn_momo"
     wave = "wave"
     moov_money = "moov_money"
+    # Agrégateurs : la personne choisit son moyen (Orange, MTN, Moov, Wave, carte) sur leur page sécurisée
+    cinetpay = "cinetpay"
+    paydunya = "paydunya"
 
 
 class StatutPaiement(str, enum.Enum):

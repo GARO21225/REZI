@@ -116,6 +116,21 @@ class Settings:
         # Secret de signature des webhooks (tableau de bord Wave Business).
         self.WAVE_WEBHOOK_SECRET = os.getenv("WAVE_WEBHOOK_SECRET", "")
 
+        # ── Agrégateurs (une seule intégration pour Orange, MTN, Moov, Wave et cartes) ──
+        # CinetPay (https://cinetpay.com) : clés de l'espace marchand → Intégrations.
+        self.CINETPAY_URL = os.getenv("CINETPAY_URL", "https://api-checkout.cinetpay.com/v2")
+        self.CINETPAY_API_KEY = os.getenv("CINETPAY_API_KEY", "")
+        self.CINETPAY_SITE_ID = os.getenv("CINETPAY_SITE_ID", "")
+        self.CINETPAY_SECRET_KEY = os.getenv("CINETPAY_SECRET_KEY", "")   # facultatif : vérifie l'en-tête x-token
+        self.CINETPAY_CANAUX = os.getenv("CINETPAY_CANAUX", "ALL")         # ALL | MOBILE_MONEY | CREDIT_CARD | WALLET
+        self.CINETPAY_FRAIS_CLIENT = float(os.getenv("CINETPAY_FRAIS_CLIENT", "0"))   # ex. 0.03 = 3 % ajoutés au client
+        # PayDunya (https://paydunya.com) : clés de l'application → Intégrer notre API.
+        self.PAYDUNYA_MODE = os.getenv("PAYDUNYA_MODE", "test")             # test (bac à sable) | live
+        self.PAYDUNYA_MASTER_KEY = os.getenv("PAYDUNYA_MASTER_KEY", "")
+        self.PAYDUNYA_PRIVATE_KEY = os.getenv("PAYDUNYA_PRIVATE_KEY", "")
+        self.PAYDUNYA_TOKEN = os.getenv("PAYDUNYA_TOKEN", "")
+        self.PAYDUNYA_FRAIS_CLIENT = float(os.getenv("PAYDUNYA_FRAIS_CLIENT", "0"))
+
         # ── Tâches périodiques (rappels de loyers impayés, relances CRM) ──
         self.PLANIFICATEUR_ACTIF = os.getenv("PLANIFICATEUR_ACTIF", "false" if self.ENV == "test" else "true").lower() == "true"
         # Import automatique des infrastructures OpenStreetMap (1re fois, puis chaque mois)
@@ -144,6 +159,9 @@ class Settings:
             "mtn_momo": bool(self.MTN_MOMO_SUBSCRIPTION_KEY and self.MTN_MOMO_USER_ID and self.MTN_MOMO_API_KEY),
             "wave": bool(self.WAVE_API_KEY and self.WAVE_WEBHOOK_SECRET and self.CALLBACK_BASE_URL and self.APP_URL),
             "moov_money": False,  # aucune intégration Moov n'existe
+            "cinetpay": bool(self.CINETPAY_API_KEY and self.CINETPAY_SITE_ID and self.CALLBACK_BASE_URL and self.APP_URL),
+            "paydunya": bool(self.PAYDUNYA_MASTER_KEY and self.PAYDUNYA_PRIVATE_KEY and self.PAYDUNYA_TOKEN
+                             and self.CALLBACK_BASE_URL and self.APP_URL),
         }
 
 
