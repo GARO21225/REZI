@@ -2775,6 +2775,13 @@ nav button.active{background:var(--surface2);color:var(--text)}
   .dash-title{font-size:22px}
 }
 
+/* ── Zone de suppression (action irréversible) ── */
+.zone-danger{border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);border-radius:var(--r-md);padding:16px;margin-top:20px}
+.zone-danger h3{color:var(--danger)}
+.zone-danger p{font-size:13.5px;color:var(--text-muted);margin-bottom:8px}
+.zone-danger-form{display:flex;gap:8px;flex-wrap:wrap}
+.zone-danger-form .form-input{flex:1;min-width:180px}
+
 /* ── Mouvement réduit : on garde les fondus (compréhension), on retire les déplacements ── */
 @media (prefers-reduced-motion:reduce){
   .modal,.modal-overlay:not(.open) .modal{transform:none !important}
@@ -10436,7 +10443,7 @@ async function compteQuittance(echeanceId){
 // ══ ESPACE AGENCE (dans le site) : agence, tableau de bord, demandes, clients, affaires, agenda ══
 // Mêmes routes que l'ancien espace /pro/ ; transféré ici pour une seule application REZI.
 let _orgs = [], _orgId = Number(localStorage.getItem('rezi_org')) || null, _sousOnglet = 'tdb';
-const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['ventes','🤝 Ventes'],['loyers','🔑 Loyers'],['factures','🧾 Factures'],['agenda','📅 Agenda'],['patrimoine','🏢 Patrimoine'],['carte','🗺️ Carte'],['membres','👤 Membres']];
+const _SOUS_ONGLETS = [['tdb','📊 Tableau de bord'],['biens','🏘️ Biens'],['demandes','📥 Demandes'],['clients','👥 Clients'],['affaires','📈 Affaires'],['ventes','🤝 Ventes'],['loyers','🔑 Loyers'],['factures','🧾 Factures'],['agenda','📅 Agenda'],['patrimoine','🏢 Patrimoine'],['carte','🗺️ Carte'],['membres','👤 Membres'],['reglages','⚙️ Réglages']];
 const _STATUT_LEAD = {nouveau:'Nouvelle', contacte:'Contacté', qualifie:'Qualifié', converti:'Convertie', perdu:'Perdue'};
 const _ETAPES_OPP = [['decouverte','Découverte'],['visite','Visite'],['offre','Offre'],['negociation','Négociation'],['accord','Accord'],['gagnee','Gagnée'],['perdue','Perdue']];
 const _cleEnvoi = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
@@ -10473,6 +10480,7 @@ async function compteAgence(){
     else if(_sousOnglet==='patrimoine') await agencePatrimoine(a);
     else if(_sousOnglet==='carte') await agenceCarte(a);
     else if(_sousOnglet==='membres') await agenceMembres(a);
+    else if(_sousOnglet==='reglages') agenceReglages(a);
     else { _sousOnglet='tdb'; await agenceTdb(a); }
   } catch(e){ a.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`; }
 }
@@ -11309,9 +11317,31 @@ async function agenceMembres(a){
       <input name="email" type="email" class="form-input" placeholder="E-mail d'un compte REZI existant" required/>
       <select name="role" class="form-input">${Object.entries(_ROLES_ORG).map(([k,v])=>`<option value="${k}" ${k==='agent'?'selected':''}>${v}</option>`).join('')}</select>
       <button class="btn btn-primary btn-sm" type="submit">Ajouter</button></form>`:''}
-    ${responsable?`<div class="dash-section" style="border:1px solid rgba(239,68,68,.35);border-radius:10px;padding:10px;margin-top:14px"><h3 style="color:var(--danger)">Supprimer l'organisation</h3>
-      <p style="font-size:11px">Sans aucune donnée (biens, clients, dossiers, baux…), elle est effacée avec sa liste de membres. Si elle a des données, elle est <b>fermée</b> : elle disparaît pour tout le monde, mais ses données sont conservées. Pour confirmer, saisissez son nom exact : <b>${esc(org.nom)}</b></p>
-      <form onsubmit="event.preventDefault();agenceSupprimer(this)" style="display:flex;gap:6px"><input name="confirmation" class="form-input" placeholder="Nom de l'organisation" required/><button class="btn btn-danger btn-sm" type="submit">Supprimer</button></form></div>`:''}`;
+    ${responsable?`<p style="font-size:12px;color:var(--text-muted);margin-top:14px">Modifier ou supprimer l'agence : onglet <a href="#" onclick="event.preventDefault();_sousOnglet='reglages';compteAgence()">⚙️ Réglages</a>.</p>`:''}`;
+}
+function agenceReglages(a){
+  const org = _orgs.find(o=>o.id===_orgId); const u = state.user;
+  const gere = ['responsable','administrateur'].includes(org.mon_role) || u.role==='admin';
+  const responsable = org.mon_role==='responsable' || u.role==='admin';
+  const ch = (n, l, t='text') => `<div class="form-group"><label>${l}</label><input name="${n}" type="${t}" class="form-input" value="${esc(org[n]||'')}" ${gere?'':'disabled'}/></div>`;
+  a.innerHTML = `<div class="dash-section"><h3>Informations de l'agence</h3>
+      <form onsubmit="event.preventDefault();agenceModifier(this)">
+        ${ch('nom','Nom')}<div class="form-row">${ch('rccm','RCCM')}${ch('ville','Ville')}</div>
+        <div class="form-row">${ch('email','E-mail','email')}${ch('telephone','Téléphone','tel')}</div>${ch('adresse','Adresse')}
+        ${gere?'<button class="btn btn-primary" type="submit">Enregistrer</button>':'<p style="font-size:12px;color:var(--text-muted)">Seuls le responsable et les administrateurs de l\'agence peuvent modifier ces informations.</p>'}
+      </form></div>
+    ${responsable?`<div class="dash-section zone-danger">
+      <h3>Supprimer l'agence</h3>
+      <p>Sans aucune donnée (biens, clients, dossiers, baux…), l'agence est <b>effacée</b> avec sa liste de membres. Si elle a des données, elle est <b>fermée</b> : elle disparaît pour tout le monde, mais ses données restent conservées (historique, acheteurs, locataires).</p>
+      <p>Pour confirmer, saisissez son nom exact : <b>${esc(org.nom)}</b></p>
+      <form onsubmit="event.preventDefault();agenceSupprimer(this)" class="zone-danger-form"><input name="confirmation" class="form-input" placeholder="Nom de l'agence" autocomplete="off" required/><button class="btn btn-danger" type="submit">Supprimer l'agence</button></form></div>`:''}`;
+}
+async function agenceModifier(f){
+  const org = _orgs.find(o=>o.id===_orgId);
+  const corps = {type: org.type}; ['nom','rccm','ville','email','telephone','adresse'].forEach(k => { const v = f[k].value.trim(); corps[k] = v || null; });
+  f.querySelector('button[type=submit]').disabled = true;
+  try { await _envoyerJson(`/organisations/${_orgId}`, corps, 'PUT'); showToast('success', 'Agence enregistrée'); compteAgence(); }
+  catch(e){ showToast('error', e.message); f.querySelector('button[type=submit]').disabled = false; }
 }
 async function agenceMembreAjouter(f){
   try { await _envoyerJson(`/organisations/${_orgId}/membres`, {email:f.email.value.trim(), role:f.role.value}); showToast('success', `${f.email.value.trim()} ajouté`); compteAgence(); }
