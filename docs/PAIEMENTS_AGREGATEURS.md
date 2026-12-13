@@ -23,7 +23,7 @@ client (0 par défaut = REZI absorbe la commission).
   à l'agrégateur avec ses clés (`/v2/payment/check` CinetPay, `checkout-invoice/confirm/<jeton>` PayDunya).
 - Le montant confirmé doit être exactement celui attendu, sinon : vérification manuelle (journal d'audit).
 - CinetPay : si `CINETPAY_SECRET_KEY` est renseignée, l'en-tête `x-token` (HMAC-SHA256) est vérifié en plus.
-- Notifications d'un agrégateur non configuré : refusées (403). Clés uniquement dans `.env` du serveur.
+- Notifications d'un agrégateur non configuré : refusées (403). Clés : Administration → Paramètres (chiffrées en base) ou `.env` du serveur, jamais dans le code.
 
 ## Activation
 
