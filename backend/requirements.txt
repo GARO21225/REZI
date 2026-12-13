@@ -17,3 +17,5 @@ email-validator==2.4.0
 defusedxml==0.7.1
 # Tâches de fond (BSD-3) ; le client redis (MIT) parle à Valkey (BSD-3)
 celery[redis]==5.7.0
+# Chiffrement des clés saisies dans Administration → Paramètres (Apache-2.0 / BSD)
+cryptography==51.0.1

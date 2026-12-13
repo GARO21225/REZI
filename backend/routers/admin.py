@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from config import settings
 from database import get_db
 from models.audit import JournalAudit
 from models.paiement import Paiement
@@ -22,6 +23,76 @@ from services.audit import journaliser
 router = APIRouter()
 
 ROLES = ("usager", "proprietaire", "admin")
+
+
+class ParametresIn(BaseModel):
+    valeurs: dict = {}          # clé → texte saisi (secret vide = inchangé)
+    effacer: list = []          # clés à remettre sur la valeur de .env
+
+
+@router.get("/parametres")
+def lire_parametres(admin: User = Depends(get_admin_user), db: Session = Depends(get_db)):
+    """Réglages modifiables. Une valeur secrète n'est JAMAIS renvoyée : seulement si elle est définie."""
+    from services import parametres as P
+    from services.email_service import moyen_email
+    en_base = P.lire_base(db)
+    out = []
+    for cle, libelle, groupe, type_, secret, aide in P.CATALOGUE:
+        v_base, v_env = en_base.get(cle, ""), P.ORIGINAUX.get(cle, "")
+        if isinstance(v_env, list):
+            v_env = ", ".join(v_env)
+        actuelle = v_base or (str(v_env) if v_env not in (None, "") else "")
+        source = "parametres" if v_base else ("serveur" if actuelle else "vide")
+        item = {"cle": cle, "libelle": libelle, "groupe": groupe, "type": type_, "secret": secret, "aide": aide,
+                "source": source, "defini": bool(actuelle)}
+        if secret:
+            item["apercu"] = ("••••" + actuelle[-4:]) if len(actuelle) > 8 else ("••••" if actuelle else "")
+        else:
+            item["valeur"] = actuelle
+        out.append(item)
+    return {"parametres": out, "email": moyen_email(),
+            "paiements": {k: v for k, v in settings.operateurs_configures().items()}, "mode_paiement": settings.PAYMENT_MODE}
+
+
+@router.put("/parametres")
+def ecrire_parametres(data: ParametresIn, request: Request, admin: User = Depends(get_admin_user), db: Session = Depends(get_db)):
+    from models.parametre import Parametre
+    from services import parametres as P
+    modifies, erreurs = [], {}
+    for cle, brut in (data.valeurs or {}).items():
+        if cle not in P.PAR_CLE:
+            erreurs[cle] = "réglage inconnu"
+            continue
+        texte = str(brut if brut is not None else "").strip()
+        if not texte:
+            continue                                   # case vide : inchangé (jamais d'effacement implicite)
+        try:
+            v = P.convertir(cle, texte)
+        except ValueError as e:
+            erreurs[cle] = str(e) or "valeur invalide"
+            continue
+        if cle == "PAYMENT_MODE" and v == "simulation" and settings.is_production:
+            erreurs[cle] = "la simulation est interdite en production"
+            continue
+        stocke = P.chiffrer(texte) if P.PAR_CLE[cle][4] else texte   # converti à la lecture (P.appliquer)
+        ligne = db.get(Parametre, cle)
+        if ligne:
+            ligne.valeur, ligne.modifie_par = stocke, admin.id
+        else:
+            db.add(Parametre(cle=cle, valeur=stocke, modifie_par=admin.id))
+        modifies.append(cle)
+    for cle in data.effacer or []:
+        if cle in P.PAR_CLE and db.get(Parametre, cle):
+            db.delete(db.get(Parametre, cle))
+            modifies.append(cle)
+    if erreurs:
+        db.rollback()
+        raise HTTPException(400, "; ".join(f"{P.PAR_CLE.get(k, (k, k))[1]} : {m}" for k, m in erreurs.items()))
+    db.commit()
+    P.rafraichir_si_besoin(force=True)
+    # Journal : les NOMS des réglages modifiés, jamais leurs valeurs.
+    journaliser(db, admin, "parametres.modifies", "parametres", None, {"cles": modifies}, request)
+    return {"message": f"{len(modifies)} réglage(s) enregistré(s)", "modifies": modifies}
 
 
 @router.post("/test-email")

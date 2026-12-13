@@ -87,7 +87,14 @@ def infrastructures() -> dict:
     return infrastructures_si_besoin()
 
 
-from celery.signals import worker_ready  # noqa: E402
+from celery.signals import task_prerun, worker_ready  # noqa: E402
+
+
+@task_prerun.connect
+def _parametres_a_jour(**_):
+    """Réglages saisis dans Administration → Paramètres (e-mails, paiement) relus avant chaque tâche."""
+    from services.parametres import rafraichir_si_besoin
+    rafraichir_si_besoin()
 
 
 @worker_ready.connect

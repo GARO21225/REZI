@@ -2809,6 +2809,15 @@ nav button.active{background:var(--surface2);color:var(--text)}
 .graphe-table td{padding:3px 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
 .graphe-table td:last-child{text-align:right}
 
+/* ── Administration → Paramètres ── */
+.param-etat{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface2)}
+.param-groupe{border:1px solid var(--border);border-radius:var(--r-md);padding:4px 14px;margin-bottom:10px;background:var(--surface)}
+.param-groupe summary{cursor:pointer;font-weight:600;font-size:14px;padding:10px 0;min-height:44px;display:flex;align-items:center}
+.param-groupe[open] summary{margin-bottom:6px}
+.param-src{font-size:11px;font-weight:500;color:var(--text-muted);margin-left:6px;padding:1px 7px;border:1px solid var(--border);border-radius:var(--r-pill)}
+.param-effacer{display:flex !important;align-items:center;gap:6px;font-size:12px !important;font-weight:400 !important;color:var(--text-muted) !important;margin-top:6px}
+.param-actions{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;padding:12px 0;background:var(--surface)}
+
 /* ── Mouvement réduit : on garde les fondus (compréhension), on retire les déplacements ── */
 @media (prefers-reduced-motion:reduce){
   .modal,.modal-overlay:not(.open) .modal{transform:none !important}
@@ -12590,8 +12599,45 @@ async function testerEmailAdmin(btn){
   catch(e){ showToast('error', e.message); }
   finally { btn.disabled = false; }
 }
-function renderAdmin(){document.getElementById('admin-root').innerHTML=`<div><div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--bg);border-bottom:1px solid var(--border)"><div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700">🛡️ Panel Admin</div><button class="btn btn-outline btn-sm" style="margin-left:auto;margin-right:8px" onclick="testerEmailAdmin(this)" title="Vérifie que les codes d'inscription peuvent partir">✉️ Tester l'envoi d'e-mails</button><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-admin')">×</button></div><div class="admin-tabs"><button class="admin-tab${adminTab==='users'?' active':''}" onclick="switchAdminTab('users')">👤 Utilisateurs</button><button class="admin-tab${adminTab==='residences'?' active':''}" onclick="switchAdminTab('residences')">🏠 Résidences</button><button class="admin-tab${adminTab==='stats'?' active':''}" onclick="switchAdminTab('stats')">📊 Stats</button></div><div class="admin-body" id="admin-body">${renderAdminTab(adminTab)}</div></div>`;}
-function switchAdminTab(tab){adminTab=tab;document.querySelectorAll('.admin-tab').forEach((b,i)=>b.classList.toggle('active',['users','residences','stats'][i]===tab));document.getElementById('admin-body').innerHTML=renderAdminTab(tab);}
+function renderAdmin(){document.getElementById('admin-root').innerHTML=`<div><div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--bg);border-bottom:1px solid var(--border)"><div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:700">🛡️ Panel Admin</div><button class="btn btn-outline btn-sm" style="margin-left:auto;margin-right:8px" onclick="testerEmailAdmin(this)" title="Vérifie que les codes d'inscription peuvent partir">✉️ Tester l'envoi d'e-mails</button><button class="modal-close" style="position:static;width:28px;height:28px" onclick="closeModal('modal-admin')">×</button></div><div class="admin-tabs"><button class="admin-tab${adminTab==='users'?' active':''}" onclick="switchAdminTab('users')">👤 Utilisateurs</button><button class="admin-tab${adminTab==='residences'?' active':''}" onclick="switchAdminTab('residences')">🏠 Résidences</button><button class="admin-tab${adminTab==='stats'?' active':''}" onclick="switchAdminTab('stats')">📊 Stats</button><button class="admin-tab${adminTab==='parametres'?' active':''}" onclick="switchAdminTab('parametres')">⚙️ Paramètres</button></div><div class="admin-body" id="admin-body">${renderAdminTab(adminTab)}</div></div>`;}
+function switchAdminTab(tab){adminTab=tab;document.querySelectorAll('.admin-tab').forEach((b,i)=>b.classList.toggle('active',['users','residences','stats','parametres'][i]===tab));
+  if(tab==='parametres'){ document.getElementById('admin-body').innerHTML='<div class="empty-state"><i class="fas fa-spinner fa-spin"></i></div>'; return adminParametres(); }
+  document.getElementById('admin-body').innerHTML=renderAdminTab(tab);}
+// ══ ADMINISTRATION → PARAMÈTRES : toute la configuration dans l'application (plus besoin de .env) ══
+// Les secrets ne reviennent jamais du serveur : « Défini ••••1234 » ; laisser vide = inchangé.
+async function adminParametres(){
+  const z = document.getElementById('admin-body'); if(!z) return;
+  let d; try { d = await apiCompte('/admin/parametres'); } catch(e){ z.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`; return; }
+  const groupes = [...new Set(d.parametres.map(p=>p.groupe))];
+  const etat = `<div class="param-etat"><span>E-mails : <b>${d.email==='aucun'?'⚠️ non configurés — les inscriptions sont bloquées':d.email.toUpperCase()}</b></span>
+    <span>Paiement : <b>${esc(d.mode_paiement)}</b>${Object.entries(d.paiements).filter(([,v])=>v).map(([k])=>' · '+esc(k)).join('')}</span></div>`;
+  const champ = p => {
+    const source = p.source==='parametres' ? '<span class="param-src">enregistré ici</span>' : p.source==='serveur' ? '<span class="param-src">fichier serveur</span>' : '';
+    let saisie;
+    if(p.type.startsWith('choix:')) saisie = `<select name="${p.cle}" class="form-input"><option value="">— inchangé —</option>${p.type.slice(6).split('|').map(o=>`<option value="${o}" ${p.valeur===o?'selected':''}>${o}</option>`).join('')}</select>`;
+    else if(p.secret) saisie = `<input name="${p.cle}" type="password" class="form-input" autocomplete="new-password" placeholder="${p.defini?'Défini '+esc(p.apercu)+' — laisser vide pour ne pas changer':'Non défini'}"/>`;
+    else saisie = `<input name="${p.cle}" class="form-input" value="${esc(p.valeur||'')}" ${p.type==='entier'?'inputmode="numeric"':''}/>`;
+    return `<div class="form-group"><label>${esc(p.libelle)} ${source}</label>${saisie}${p.aide?`<div class="form-hint">${esc(p.aide)}</div>`:''}
+      ${p.source==='parametres'?`<label class="param-effacer"><input type="checkbox" name="effacer" value="${p.cle}"/> revenir à la valeur du serveur</label>`:''}</div>`;
+  };
+  z.innerHTML = `${etat}<form onsubmit="event.preventDefault();adminParametresEnregistrer(this)">
+    ${groupes.map((g,i)=>`<details class="param-groupe" ${i<3?'open':''}><summary>${esc(g)}</summary>${d.parametres.filter(p=>p.groupe===g).map(champ).join('')}</details>`).join('')}
+    <div class="param-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
+      <button class="btn btn-outline" type="button" onclick="testerEmailAdmin(this)">✉️ Tester l'envoi d'e-mails</button></div></form>`;
+  z._initial = Object.fromEntries(d.parametres.filter(p=>!p.secret).map(p=>[p.cle, p.valeur||'']));
+}
+async function adminParametresEnregistrer(f){
+  const z = document.getElementById('admin-body'), init = z._initial || {};
+  const valeurs = {};
+  [...f.elements].forEach(el => { if(!el.name || el.name==='effacer') return; const v = el.value.trim();
+    if(v && v !== (init[el.name] ?? '')) valeurs[el.name] = v; });
+  const effacer = [...f.querySelectorAll('input[name=effacer]:checked')].map(c=>c.value);
+  if(!Object.keys(valeurs).length && !effacer.length) return showToast('success', 'Aucun changement');
+  const b = f.querySelector('button[type=submit]'); b.disabled = true;
+  try { const r = await apiCompte('/admin/parametres', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({valeurs, effacer})});
+        showToast('success', r.message); adminParametres(); }
+  catch(e){ showToast('error', e.message); b.disabled = false; }
+}
 function renderAdminTab(tab){
   if(!ADMIN.charge) return '<p style="color:var(--text-muted);font-size:13px">Chargement…</p>';
   const roles={usager:'Usager',proprietaire:'Propriétaire',admin:'Admin'};
