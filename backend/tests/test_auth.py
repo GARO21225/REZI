@@ -105,3 +105,22 @@ def test_jeton_signe_avec_ancienne_cle_publique_refuse(client):
     uid, _ = creer_utilisateur()
     faux = jwt.encode({"sub": str(uid), "role": "admin"}, "rezi-super-secret-key-changez-en-prod", "HS256")
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {faux}"}).status_code == 401
+
+
+def test_email_par_smtp_sans_domaine(client, settings, monkeypatch):
+    """Sans Resend, les codes d'inscription partent par SMTP (Gmail, Brevo…) ; sans rien : 503 explicite."""
+    import services.email_service as es
+    for k in ("RESEND_API_KEY", "RESEND_FROM", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"):
+        monkeypatch.setattr(settings, k, "")
+    corps = dict(email="smtp@rezi.ci", mot_de_passe="motdepasse-solide", nom="Kone", prenom="Awa")
+    r = client.post("/api/auth/register/request-otp", data=corps)
+    assert r.status_code == 503 and "code" in r.json()["detail"]
+    envoyes = []
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.gmail.com")
+    monkeypatch.setattr(settings, "SMTP_USER", "rezi.test@gmail.com")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "mot-de-passe-application")
+    monkeypatch.setattr(es, "_envoyer_smtp", lambda to, sujet, html: envoyes.append((to, sujet, html)))
+    assert es.moyen_email() == "smtp"
+    r = client.post("/api/auth/register/request-otp", data={**corps, "email": "smtp2@rezi.ci"})
+    assert r.status_code == 200, r.text
+    assert envoyes and envoyes[0][0] == "smtp2@rezi.ci"
